@@ -40,7 +40,7 @@ class SubmissionWorkflowTest extends TestCase
 
         $submission->refresh();
         $this->assertSame(SubmissionStatus::MenungguApproval, $submission->status);
-        $this->assertMatchesRegularExpression('#^DEV/\d{4}/JNP/001$#', $submission->number);
+        $this->assertMatchesRegularExpression('#^DEV/\d{4}/C01011/001$#', $submission->number);
         $this->assertTrue($submission->requires_wet_signature);
         $this->assertSame(['area_manager', 'direktur_pt', 'gm_sd', 'direktur_utama'], $submission->steps->pluck('role.value')->all());
         $this->assertSame(ApprovalStep::STATUS_MANUAL, $submission->steps->firstWhere('role.value', 'direktur_pt')->status);

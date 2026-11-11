@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'name'])]
+#[Fillable(['company_id', 'code', 'name'])]
 class Area extends Model
 {
     use HasFactory;

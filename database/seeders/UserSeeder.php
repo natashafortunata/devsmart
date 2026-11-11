@@ -19,10 +19,10 @@ class UserSeeder extends Seeder
     {
         $ghts = Company::where('code', 'GHTS')->first();
         $gcda = Company::where('code', 'GCDA')->first();
-        $jeneponto = Branch::where('code', 'JNP')->first();
-        $banjarsari = Branch::where('code', 'BJS')->first();
-        $areaSulsel = Area::where('name', 'Area Sulawesi Selatan')->first();
-        $areaGcda = Area::where('name', 'Area GCDA Selatan')->first();
+        $jeneponto = Branch::where('code', 'C01011')->first();
+        $banjarsari = Branch::where('code', 'A01005')->first();
+        $areaSulsel = Area::where('code', '020')->first();
+        $areaGcda = Area::where('code', '016')->first();
 
         $users = [
             ['admin', 'Admin Pusat', Role::Admin, 'Admin SMART (Head Office)', []],
@@ -30,12 +30,12 @@ class UserSeeder extends Seeder
 
             ['teller.jnp', 'Teller Jeneponto', Role::Teller, null, ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id, 'branch_id' => $jeneponto->id]],
             ['kacab.jnp', 'Muh Suharto', Role::KepalaCabang, 'Kepala Cabang Jeneponto', ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id, 'branch_id' => $jeneponto->id]],
-            ['am.sulsel', 'Muh Nur Fajri', Role::AreaManager, 'Area Manager Sulawesi Selatan', ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id]],
+            ['am.sulsel', 'Muh Nur Fajri', Role::AreaManager, 'Area Manager GHTS Jeneponto', ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id]],
             ['aom.sulsel', 'Area Operation Manager Sulsel', Role::AreaManager, 'Area Operation Manager', ['company_id' => $ghts->id, 'is_alternate' => true]],
 
             ['teller.bjs', 'Teller Banjarsari', Role::Teller, null, ['company_id' => $gcda->id, 'area_id' => $areaGcda->id, 'branch_id' => $banjarsari->id]],
             ['kacab.bjs', 'Yoni Gustian', Role::KepalaCabang, 'Kepala Cabang Banjarsari', ['company_id' => $gcda->id, 'area_id' => $areaGcda->id, 'branch_id' => $banjarsari->id]],
-            ['am.gcda', 'Niko Eduard Rubenov G', Role::AreaManager, 'Area Manager GCDA Selatan', ['company_id' => $gcda->id, 'area_id' => $areaGcda->id]],
+            ['am.gcda', 'Niko Eduard Rubenov G', Role::AreaManager, 'Area Manager Jasela', ['company_id' => $gcda->id, 'area_id' => $areaGcda->id]],
             ['dir.gcda', 'Suyat', Role::DirekturPt, 'Direktur GCDA', ['company_id' => $gcda->id]],
             ['dir.gcda2', 'Direktur GCDA 2', Role::DirekturPt, 'Direktur GCDA 2', ['company_id' => $gcda->id, 'is_alternate' => true]],
 

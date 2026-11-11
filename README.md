@@ -48,6 +48,14 @@
    php artisan schedule:work
    ```
 
+## Master cabang (Gadai ERP)
+
+Perusahaan, area, dan cabang diambil dari `database/data/master_cabang_erp.csv` (ekspor *Master Cabang (Gadai ERP)*). Kode cabang ERP (mis. `C01011`) dipakai pada nomor memo `DEV/YYMM/[KODE CABANG]/XXX`. Setelah file CSV diperbarui, sinkronkan tanpa menghapus data lain:
+
+```bash
+php artisan db:seed --class=BranchMasterSeeder
+```
+
 ## Akun uji (seeder)
 
 Semua akun memakai kata sandi awal yang ditetapkan di `database/seeders/UserSeeder.php`; ganti sebelum dipakai di server produksi.

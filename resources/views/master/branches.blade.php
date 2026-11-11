@@ -3,7 +3,7 @@
         @foreach ($companies as $company)
             <div class="card overflow-hidden">
                 <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <h3 class="font-semibold">{{ $company->name }} <span class="text-sm font-normal text-slate-500">({{ $company->code }})</span></h3>
+                    <h3 class="font-semibold">{{ $company->name }} <span class="text-sm font-normal text-slate-500">({{ $company->code }}{{ $company->erp_code ? ' · ERP '.$company->erp_code : '' }}) · {{ $company->areas->sum(fn ($area) => $area->branches->count()) }} cabang</span></h3>
                     <form method="POST" action="{{ route('master.areas.store') }}" class="flex gap-2">
                         @csrf
                         <input type="hidden" name="company_id" value="{{ $company->id }}">
@@ -15,7 +15,7 @@
                     @forelse ($company->areas as $area)
                         <div class="px-5 py-4">
                             <div class="flex items-center justify-between">
-                                <p class="text-sm font-semibold text-brand-700">{{ $area->name }}</p>
+                                <p class="text-sm font-semibold text-brand-700">{{ $area->name }} @if ($area->code)<span class="ml-1 rounded bg-brand-50 px-1.5 text-xs font-medium">{{ $area->code }}</span>@endif</p>
                                 @if ($area->branches->isEmpty())
                                     <form method="POST" action="{{ route('master.areas.destroy', $area) }}" onsubmit="return confirm('Hapus area ini?')">@csrf @method('DELETE')<button class="text-xs text-rose-600 hover:underline">Hapus area</button></form>
                                 @endif

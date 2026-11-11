@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['code', 'name', 'address', 'logo_path', 'logo_color', 'director_has_access', 'is_active'])]
+#[Fillable(['code', 'erp_code', 'name', 'address', 'logo_path', 'logo_color', 'director_has_access', 'is_active'])]
 class Company extends Model
 {
     use HasFactory;
