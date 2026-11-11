@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Role;
+use App\Enums\SubmissionStatus;
+use App\Models\Submission;
+use App\Services\ApprovalRouter;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class DashboardController extends Controller
+{
+    public function __invoke(Request $request, ApprovalRouter $router): View
+    {
+        $user = $request->user();
+        $visible = fn () => Submission::query()->visibleTo($user);
+
+        $counts = $visible()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        $pendingSteps = $router->pendingFor($user);
+
+        $needsSbg = $visible()->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number')->latest('finished_at')->limit(5)->get();
+        $needsWetSignature = $user->hasRole(Role::Admin)
+            ? Submission::where('status', SubmissionStatus::Disetujui)->where('requires_wet_signature', true)->whereNull('wet_signature_path')->with('company')->get()
+            : collect();
+
+        $drafts = $user->role->isBranchUser()
+            ? $visible()->whereIn('status', [SubmissionStatus::Draf, SubmissionStatus::PerluRevisi])->latest('updated_at')->limit(5)->get()
+            : collect();
+
+        $recent = $visible()->with(['branch', 'company'])->latest('updated_at')->limit(8)->get();
+
+        return view('dashboard', compact('counts', 'pendingSteps', 'needsSbg', 'needsWetSignature', 'drafts', 'recent'));
+    }
+}

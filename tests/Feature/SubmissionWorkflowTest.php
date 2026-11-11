@@ -1,0 +1,239 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\AttachmentType;
+use App\Enums\SubmissionStatus;
+use App\Models\ApprovalStep;
+use App\Models\CollateralCategory;
+use App\Models\Delegation;
+use App\Models\Product;
+use App\Models\Submission;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class SubmissionWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SIGNATURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake();
+        $this->seed(DatabaseSeeder::class);
+    }
+
+    public function test_ltv_deviation_for_ghts_goes_through_holding_and_needs_wet_signature(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+
+        $this->actingAs($this->user('kacab.jnp'))
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_data' => self::SIGNATURE])
+            ->assertRedirect(route('submissions.show', $submission));
+
+        $submission->refresh();
+        $this->assertSame(SubmissionStatus::MenungguApproval, $submission->status);
+        $this->assertMatchesRegularExpression('#^DEV/\d{4}/JNP/001$#', $submission->number);
+        $this->assertTrue($submission->requires_wet_signature);
+        $this->assertSame(['area_manager', 'direktur_pt', 'gm_sd', 'direktur_utama'], $submission->steps->pluck('role.value')->all());
+        $this->assertSame(ApprovalStep::STATUS_MANUAL, $submission->steps->firstWhere('role.value', 'direktur_pt')->status);
+
+        foreach (['am.sulsel', 'gm.sd', 'dirut'] as $approver) {
+            $this->approveCurrentStep($submission, $approver);
+        }
+
+        $submission->refresh();
+        $this->assertSame(SubmissionStatus::Disetujui, $submission->status);
+        $this->assertNotNull($submission->final_pdf_path);
+        Storage::assertExists($submission->final_pdf_path);
+        $this->assertCount(4, $submission->signatures);
+
+        $this->actingAs($this->user('admin'))
+            ->post(route('archive.wet-signature', $submission), ['file' => UploadedFile::fake()->create('lembar1.pdf', 50, 'application/pdf')])
+            ->assertSessionHasNoErrors();
+        $this->assertNotNull($submission->fresh()->wet_signature_path);
+
+        $this->actingAs($this->user('teller.jnp'))
+            ->put(route('archive.sbg', $submission), ['sbg_number' => 'SBG-JNP-0001'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('SBG-JNP-0001', $submission->fresh()->sbg_number);
+    }
+
+    public function test_gcda_director_signs_digitally_on_sheet_one(): void
+    {
+        $submission = $this->createReadySubmission('kacab.bjs', ltv: 95);
+        $this->submit($submission, 'kacab.bjs');
+
+        $this->assertSame(['area_manager', 'direktur_pt', 'gm_sd', 'direktur_utama'], $submission->fresh()->steps->pluck('role.value')->all());
+        $this->assertFalse($submission->fresh()->requires_wet_signature);
+
+        foreach (['am.gcda', 'dir.gcda', 'gm.sd', 'dirut'] as $approver) {
+            $this->approveCurrentStep($submission, $approver);
+        }
+
+        $this->assertSame(SubmissionStatus::Disetujui, $submission->fresh()->status);
+    }
+
+    public function test_area_manager_level_stops_at_area_manager(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+        $this->submit($submission, 'kacab.jnp');
+
+        $this->assertSame(['area_manager'], $submission->fresh()->steps->pluck('role.value')->all());
+
+        $this->approveCurrentStep($submission, 'am.sulsel');
+        $this->assertSame(SubmissionStatus::Disetujui, $submission->fresh()->status);
+    }
+
+    public function test_return_for_revision_restarts_from_level_one(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+        $this->submit($submission, 'kacab.jnp');
+        $this->approveCurrentStep($submission, 'am.sulsel');
+
+        $step = $submission->fresh()->steps->firstWhere('role.value', 'gm_sd');
+        $this->actingAs($this->user('gm.sd'))->post(route('approvals.return', $step), ['note' => 'Lengkapi alasan.'])->assertSessionHasNoErrors();
+        $this->assertSame(SubmissionStatus::PerluRevisi, $submission->fresh()->status);
+
+        $this->submit($submission, 'kacab.jnp');
+        $submission->refresh();
+        $this->assertSame(1, $submission->current_sequence);
+        $this->assertSame(ApprovalStep::STATUS_WAITING, $submission->steps->firstWhere('role.value', 'area_manager')->status);
+    }
+
+    public function test_reject_and_delegation(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+        $this->submit($submission, 'kacab.jnp');
+
+        Delegation::create([
+            'from_user_id' => $this->user('am.sulsel')->id,
+            'to_user_id' => $this->user('aom.sulsel')->id,
+            'starts_on' => now()->subDay(), 'ends_on' => now()->addDay(),
+            'created_by' => $this->user('admin')->id,
+        ]);
+
+        $this->approveCurrentStep($submission, 'aom.sulsel');
+        $step = $submission->fresh()->steps->firstWhere('role.value', 'gm_sd');
+        $this->actingAs($this->user('gm.sd'))->post(route('approvals.reject', $step), ['note' => 'Risiko terlalu tinggi.'])->assertSessionHasNoErrors();
+
+        $this->assertSame(SubmissionStatus::Ditolak, $submission->fresh()->status);
+    }
+
+    public function test_wrong_password_three_times_locks_account(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+        $kacab = $this->user('kacab.jnp');
+
+        foreach (range(1, 3) as $attempt) {
+            $this->actingAs($kacab)->post(route('submissions.submit', $submission), ['password' => 'salah', 'signature_data' => self::SIGNATURE]);
+        }
+
+        $this->assertTrue($kacab->fresh()->isLocked());
+        $this->assertSame(SubmissionStatus::Draf, $submission->fresh()->status);
+    }
+
+    public function test_ltv_above_master_limit_cannot_be_submitted(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 105);
+
+        $this->actingAs($this->user('kacab.jnp'))
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_data' => self::SIGNATURE])
+            ->assertSessionHasErrors('requirements');
+    }
+
+    public function test_reminder_command_notifies_missing_sbg(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+        $this->submit($submission, 'kacab.jnp');
+        $this->approveCurrentStep($submission, 'am.sulsel');
+        $submission->update(['finished_at' => now()->subDays(2)]);
+
+        $this->artisan('smart:reminders')->assertSuccessful();
+
+        $this->assertTrue($this->user('teller.jnp')->notifications()->where('data', 'like', '%Nomor SBG belum diisi%')->exists());
+    }
+
+    public function test_pages_render_for_each_role(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+        $this->submit($submission, 'kacab.jnp');
+
+        $this->actingAs($this->user('am.sulsel'))->get(route('approvals.index'))->assertOk()->assertSee($submission->number);
+        $this->actingAs($this->user('am.sulsel'))->get(route('submissions.show', $submission))->assertOk()->assertSee('Setujui');
+        $this->actingAs($this->user('pusat'))->get(route('submissions.pdf', $submission))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->actingAs($this->user('kacab.bjs'))->get(route('submissions.show', $submission))->assertForbidden();
+
+        $admin = $this->user('admin');
+        foreach (['dashboard', 'archive.index', 'master.companies.index', 'master.branches.index', 'master.users.index', 'master.stle.index', 'master.delegations.index', 'master.audit.index'] as $route) {
+            $this->actingAs($admin)->get(route($route))->assertOk();
+        }
+        foreach (['pinjaman', 'sewa', 'ltv'] as $type) {
+            $this->actingAs($admin)->get(route('master.deviation.index', $type))->assertOk();
+        }
+
+        $code = $submission->signatures()->first()->verification_code;
+        $this->post(route('logout'));
+        $this->get(route('verify.show', $code))->assertOk()->assertSee('Tanda tangan valid');
+    }
+
+    private function createReadySubmission(string $username, float $ltv): Submission
+    {
+        $user = $this->user($username);
+
+        $this->actingAs($user)->post(route('submissions.store'), [
+            'transaction_type' => 'perpanjangan',
+            'product_id' => Product::where('code', 'REG')->value('id'),
+            'collateral_category_id' => CollateralCategory::where('sort_order', 5)->value('id'),
+            'karat' => 21,
+            'customer_name' => 'HJ NINI DG BULAENG',
+            'customer_address' => 'PATTALASSANG',
+            'collateral_description' => '1 pcs kalung 21K, berat 8,51 / 8,21 gram',
+            'disbursement' => 13_900_000,
+            'appraisal' => 15_265_469,
+            'ltv_requested' => $ltv,
+            'reasons' => ['Menarik minat masyarakat untuk menitipkan barang gadai emas.'],
+        ])->assertSessionHasNoErrors();
+
+        $submission = Submission::latest('id')->first();
+
+        foreach (AttachmentType::required() as $type) {
+            $this->actingAs($user)->post(route('attachments.store', $submission), [
+                'type' => $type->value,
+                'files' => [UploadedFile::fake()->image($type->value.'.jpg', 40, 40)],
+            ])->assertSessionHasNoErrors();
+        }
+
+        return $submission;
+    }
+
+    private function submit(Submission $submission, string $username): void
+    {
+        $this->actingAs($this->user($username))
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_data' => self::SIGNATURE])
+            ->assertSessionHasNoErrors();
+    }
+
+    private function approveCurrentStep(Submission $submission, string $username): void
+    {
+        $submission->refresh();
+        $step = $submission->steps->where('sequence', $submission->current_sequence)->firstWhere('status', ApprovalStep::STATUS_WAITING);
+        $this->assertNotNull($step, 'Tidak ada langkah yang menunggu untuk '.$username);
+
+        $this->actingAs($this->user($username))
+            ->post(route('approvals.approve', $step), ['password' => 'password', 'signature_data' => self::SIGNATURE, 'note' => 'Setuju.'])
+            ->assertSessionHasNoErrors();
+    }
+
+    private function user(string $username): User
+    {
+        return User::where('username', $username)->firstOrFail();
+    }
+}

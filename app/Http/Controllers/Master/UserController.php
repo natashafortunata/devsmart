@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Http\Controllers\Master;
+
+use App\Enums\Role;
+use App\Http\Controllers\Controller;
+use App\Models\Area;
+use App\Models\Branch;
+use App\Models\Company;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+
+class UserController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $users = User::with(['company', 'area', 'branch'])
+            ->when($request->query('q'), fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
+                ->where('name', 'like', "%{$term}%")->orWhere('username', 'like', "%{$term}%")))
+            ->when($request->query('role'), fn (Builder $query, string $role) => $query->where('role', $role))
+            ->orderBy('role')->orderBy('name')
+            ->paginate(20)->withQueryString();
+
+        return view('master.users', [
+            'users' => $users,
+            'roles' => Role::options(),
+            'companies' => Company::orderBy('code')->get(),
+            'areas' => Area::with('company')->orderBy('name')->get(),
+            'branches' => Branch::with('company')->orderBy('name')->get(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        User::create($this->validated($request) + ['is_active' => true]);
+
+        return back()->with('success', 'Pengguna ditambahkan.');
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $data = $this->validated($request, $user);
+
+        if (blank($data['password'] ?? null)) {
+            unset($data['password']);
+        }
+
+        $user->update($data + ['is_active' => $request->boolean('is_active')]);
+
+        return back()->with('success', 'Pengguna diperbarui.');
+    }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        abort_if($user->is($request->user()), 422, 'Anda tidak dapat menonaktifkan akun sendiri.');
+        $user->update(['is_active' => false]);
+
+        return back()->with('success', 'Pengguna dinonaktifkan.');
+    }
+
+    public function unlock(User $user): RedirectResponse
+    {
+        $user->forceFill(['locked_at' => null, 'failed_attempts' => 0])->save();
+
+        return back()->with('success', 'Akun '.$user->name.' sudah diaktifkan kembali.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, ?User $user = null): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'alpha_dash:ascii', 'max:50', Rule::unique('users')->ignore($user)],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
+            'role' => ['required', Rule::enum(Role::class)],
+            'position' => ['nullable', 'string', 'max:255'],
+            'company_id' => ['nullable', 'exists:companies,id'],
+            'area_id' => ['nullable', 'exists:areas,id'],
+            'branch_id' => ['nullable', 'exists:branches,id'],
+            'password' => [$user ? 'nullable' : 'required', Password::min(8)],
+        ], [], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'password' => 'kata sandi']);
+
+        if (filled($data['branch_id'] ?? null)) {
+            $branch = Branch::find($data['branch_id']);
+            $data['company_id'] = $branch->company_id;
+            $data['area_id'] = $branch->area_id;
+        } elseif (filled($data['area_id'] ?? null)) {
+            $data['company_id'] = Area::find($data['area_id'])->company_id;
+        }
+
+        return $data + ['is_alternate' => $request->boolean('is_alternate')];
+    }
+}

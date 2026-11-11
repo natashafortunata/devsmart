@@ -1,0 +1,224 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ApprovalLevel;
+use App\Enums\DeviationType;
+use App\Enums\Role;
+use App\Enums\SubmissionStatus;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+
+#[Fillable([
+    'number', 'company_id', 'branch_id', 'created_by', 'submitted_by', 'status', 'current_sequence',
+    'deviation_types', 'transaction_type', 'product_id', 'collateral_category_id', 'karat',
+    'customer_name', 'customer_address', 'collateral_description', 'disbursement', 'total_outstanding',
+    'appraisal', 'stle', 'loan_limit_normal', 'ltv_normal', 'ltv_requested', 'rate_normal', 'rate_requested',
+    'existing_facility', 'reasons', 'route_level', 'requires_wet_signature', 'wet_signature_path',
+    'wet_signature_uploaded_by', 'wet_signature_uploaded_at', 'sbg_number', 'sbg_updated_by', 'sbg_updated_at',
+    'submitted_at', 'finished_at', 'final_pdf_path',
+])]
+class Submission extends Model
+{
+    use HasFactory;
+
+    public const TRANSACTION_TYPES = [
+        'gadai_baru' => 'Gadai baru',
+        'perpanjangan' => 'Perpanjangan',
+    ];
+
+    /**
+     * Field fasilitas eksisting untuk transaksi perpanjangan (bagian 4.4a dokumen analisis).
+     *
+     * @var array<string, string>
+     */
+    public const EXISTING_FACILITY_FIELDS = [
+        'customer_since' => 'Nasabah sejak',
+        'noa_count' => 'Jumlah NoA eksisting',
+        'total_existing_loan' => 'Total pinjaman eksisting',
+        'old_sbg' => 'No. SBG lama',
+        'up_existing' => 'UP eksisting',
+        'stle_old' => 'STLE lama',
+        'ltv_old' => 'LTV lama',
+        'rate_old' => 'Rate lama',
+        'renewal_cost' => 'Total biaya perpanjangan',
+        'up_max_normal' => 'UP maksimal sesuai LTV normal',
+        'principal_reduction' => 'Kewajiban pengurangan pokok',
+        'installment_period' => 'Jangka waktu cicilan pengurangan pokok',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => SubmissionStatus::class,
+            'route_level' => ApprovalLevel::class,
+            'deviation_types' => 'array',
+            'existing_facility' => 'array',
+            'reasons' => 'array',
+            'requires_wet_signature' => 'boolean',
+            'disbursement' => 'decimal:2',
+            'total_outstanding' => 'decimal:2',
+            'appraisal' => 'decimal:2',
+            'stle' => 'decimal:2',
+            'loan_limit_normal' => 'decimal:2',
+            'ltv_normal' => 'decimal:2',
+            'ltv_requested' => 'decimal:2',
+            'rate_normal' => 'decimal:2',
+            'rate_requested' => 'decimal:2',
+            'wet_signature_uploaded_at' => 'datetime',
+            'sbg_updated_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'finished_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Company, $this>
+     */
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * @return BelongsTo<Branch, $this>
+     */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * @return BelongsTo<Product, $this>
+     */
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * @return BelongsTo<CollateralCategory, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(CollateralCategory::class, 'collateral_category_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function submitter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function sbgUpdater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sbg_updated_by');
+    }
+
+    /**
+     * @return HasMany<SubmissionAttachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(SubmissionAttachment::class);
+    }
+
+    /**
+     * @return HasMany<ApprovalStep, $this>
+     */
+    public function steps(): HasMany
+    {
+        return $this->hasMany(ApprovalStep::class)->orderBy('sequence')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<Signature, $this>
+     */
+    public function signatures(): HasMany
+    {
+        return $this->hasMany(Signature::class);
+    }
+
+    /**
+     * @return HasMany<SubmissionLog, $this>
+     */
+    public function logs(): HasMany
+    {
+        return $this->hasMany(SubmissionLog::class)->latest('created_at')->latest('id');
+    }
+
+    /**
+     * @return HasMany<ArchiveDownload, $this>
+     */
+    public function downloads(): HasMany
+    {
+        return $this->hasMany(ArchiveDownload::class);
+    }
+
+    /**
+     * @return Collection<int, DeviationType>
+     */
+    public function deviationTypeEnums(): Collection
+    {
+        return collect($this->deviation_types ?? [])->map(fn (string $type) => DeviationType::from($type));
+    }
+
+    public function perihal(): string
+    {
+        $deviations = $this->deviationTypeEnums()->map(fn (DeviationType $type) => $type->label())->implode(', ');
+
+        return ($deviations ?: 'Pengajuan deviasi').' - '.(self::TRANSACTION_TYPES[$this->transaction_type] ?? $this->transaction_type);
+    }
+
+    public function isPerpanjangan(): bool
+    {
+        return $this->transaction_type === 'perpanjangan';
+    }
+
+    public function needsSbg(): bool
+    {
+        return $this->status === SubmissionStatus::Disetujui && blank($this->sbg_number);
+    }
+
+    public function needsWetSignatureUpload(): bool
+    {
+        return $this->status === SubmissionStatus::Disetujui && $this->requires_wet_signature && blank($this->wet_signature_path);
+    }
+
+    /**
+     * Membatasi data sesuai hak akses: user cabang hanya cabangnya, Area Manager areanya, Direktur PT perusahaannya.
+     *
+     * @param  Builder<Submission>  $query
+     */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        match (true) {
+            $user->role->seesAllBranches() => null,
+            $user->role->isBranchUser() => $query->where('branch_id', $user->branch_id),
+            $user->role === Role::AreaManager => $query->whereHas('branch', fn (Builder $branch) => $branch->where('area_id', $user->area_id)),
+            $user->role === Role::DirekturPt => $query->where('company_id', $user->company_id),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+}

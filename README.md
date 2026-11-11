@@ -1,0 +1,70 @@
+# SMART
+
+**System for Management, Approval, Records & Tracking** — aplikasi web untuk pengajuan deviasi transaksi gadai (Deviasi LTV, Limit Transaksi, dan Rate), dibangun dari *Dokumentasi Analisis Sistem SMART*.
+
+## Fitur
+
+- **Pengajuan**: draf oleh Teller/Kepala Cabang, evaluasi deviasi langsung dari master, lampiran wajib, alasan bertingkat.
+- **Approval berjenjang**: Area Manager → Direktur PT (jika sampai level Direktur Utama) → GM Sales & Distribution → Direktur Utama (+ Direktur Keuangan bersamaan pada level tertinggi). Setujui memakai tanda tangan (digambar atau diunggah) + kata sandi; Revisi dan Tolak tanpa kata sandi. Akun dikunci setelah 3 kali salah kata sandi.
+- **Direktur PT tanpa akses** (GHTS): dilewati di sistem, tanda tangan basah di lembar 1, hasil pindai diunggah Admin ke arsip.
+- **PDF final tiga lembar**: memo, persetujuan lanjutan (Holding), lampiran; setiap tanda tangan memiliki QR yang dapat diverifikasi publik di `/verifikasi/{kode}`.
+- **Arsip**: pencarian (nomor memo, nomor SBG, cabang, jenis deviasi, status, tanggal), log unduhan, nomor SBG setelah disetujui, pengingat harian SBG dan unduh arsip, penghapusan arsip 1 tahun.
+- **Master (Admin)**: perusahaan, area & cabang, pengguna (buka kunci akun), Master Pinjaman, Master Sewa, Master LTV, Master STLE, delegasi, dan log audit perubahan master.
+
+## Kebutuhan
+
+- PHP 8.4 dengan ekstensi `pdo_pgsql`, `pgsql`, `gd`, `intl`, `mbstring`, `zip`
+- Composer 2, Node.js 20+
+- PostgreSQL (dikelola lewat pgAdmin 4)
+
+## Instalasi lokal
+
+1. Buat database di pgAdmin 4: login role `smart_app` (dengan kata sandi) dan database `dev_smart` milik role tersebut.
+2. Salin konfigurasi lalu isi `DB_PASSWORD`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Pasang dependensi, siapkan database, dan build aset:
+
+   ```bash
+   composer install
+   php artisan key:generate
+   php artisan migrate --seed
+   npm install
+   npm run build
+   ```
+
+4. Jalankan aplikasi di `http://localhost:8000`:
+
+   ```bash
+   php artisan serve
+   ```
+
+5. Untuk pengingat harian, jalankan scheduler (di server produksi lewat cron / Task Scheduler):
+
+   ```bash
+   php artisan schedule:work
+   ```
+
+## Akun uji (seeder)
+
+Semua akun memakai kata sandi awal yang ditetapkan di `database/seeders/UserSeeder.php`; ganti sebelum dipakai di server produksi.
+
+| Username | Peran |
+| --- | --- |
+| `admin` | Admin |
+| `pusat` | User Pusat |
+| `teller.jnp`, `kacab.jnp` | Teller dan Kepala Cabang Jeneponto (GHTS) |
+| `am.sulsel`, `aom.sulsel` | Area Manager dan Area Operation Manager (alternatif) |
+| `teller.bjs`, `kacab.bjs` | Teller dan Kepala Cabang Banjarsari (GCDA) |
+| `am.gcda`, `dir.gcda`, `dir.gcda2` | Area Manager, Direktur GCDA, Direktur GCDA 2 (alternatif) |
+| `gm.sd`, `gm.ops` | GM Sales & Distribution, GM Operasional (alternatif) |
+| `dirut`, `dirkeu`, `dir.bo` | Direktur Utama, Direktur Keuangan, Direktur Bisnis & Operasional |
+
+## Pengujian
+
+```bash
+php artisan test
+```

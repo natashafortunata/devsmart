@@ -1,0 +1,218 @@
+@php
+    use App\Models\ApprovalStep;
+    use App\Models\Submission;
+    $company = $submission->company;
+    $stepStatus = [
+        ApprovalStep::STATUS_APPROVED => 'Disetujui',
+        ApprovalStep::STATUS_REJECTED => 'Ditolak',
+        ApprovalStep::STATUS_RETURNED => 'Dikembalikan',
+        ApprovalStep::STATUS_WAITING => 'Menunggu',
+    ];
+    $sheetCount = 1 + ($sheetTwoSteps->isNotEmpty() ? 1 : 0) + ($submission->attachments->isNotEmpty() ? 1 : 0);
+    $sheetNumber = 0;
+    $number = $submission->number ?? 'DRAF-'.$submission->id;
+@endphp
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>{{ $number }}</title>
+    <style>
+        @page { margin: 28px 36px 60px; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 9.5px; color: #1a1a1a; }
+        .kop { border-bottom: 2px solid #282828; padding-bottom: 8px; margin-bottom: 10px; }
+        .logo { width: 52px; height: 34px; padding-top: 18px; border-radius: 26px; color: #fff; font-weight: bold; font-size: 12px; text-align: center; line-height: 1; }
+        .kop-name { font-size: 15px; font-weight: bold; }
+        .muted { color: #5a5a5a; }
+        h1 { font-size: 15px; text-align: center; margin: 6px 0 10px; letter-spacing: .5px; }
+        h2 { font-size: 11px; margin: 12px 0 5px; }
+        table { width: 100%; border-collapse: collapse; }
+        .grid td, .grid th { border: 1px solid #9a9a9a; padding: 4px 6px; vertical-align: middle; }
+        .grid th { background: #eeeeea; text-align: left; }
+        .header td { padding: 1.5px 0; vertical-align: top; }
+        .wet { background: #fcf8ec; }
+        img.ttd { height: 34px; }
+        table.plain td { border: 0 !important; padding: 0 !important; vertical-align: middle; }
+        .qr { width: 48px; height: 48px; }
+        .footer { position: fixed; bottom: -40px; left: 0; right: 0; border-top: 1px solid #999; padding-top: 4px; font-size: 8px; color: #5a5a5a; }
+        .page-break { page-break-before: always; }
+        .status { font-weight: bold; font-size: 10.5px; margin-top: 8px; }
+        .attachment img { max-width: 100%; max-height: 640px; }
+        .draft { position: fixed; top: 300px; left: 60px; font-size: 90px; color: rgba(0,0,0,0.06); transform: rotate(-35deg); }
+    </style>
+</head>
+<body>
+@if (! $submission->status->isFinal())<div class="draft">PRATINJAU</div>@endif
+
+{{-- ================= LEMBAR 1: MEMO ================= --}}
+@php $sheetNumber++; @endphp
+<div class="footer"><table><tr><td>{{ $number }} · Dokumen dibuat otomatis oleh SMART. Pindai barcode/QR untuk memverifikasi tanda tangan digital.</td><td style="text-align:right">{{ $company->code }} · {{ $submission->branch->name }}</td></tr></table></div>
+<div class="kop">
+    <table><tr>
+        <td style="width:62px"><div class="logo" style="background: {{ $company->logo_color }}">{{ $company->code }}</div></td>
+        <td><div class="kop-name">{{ strtoupper($company->name) }}</div><div class="muted">{{ $submission->branch->name }}{{ $submission->branch->address ? ' · '.$submission->branch->address : '' }}</div></td>
+    </tr></table>
+</div>
+<h1>MEMO PENGAJUAN DEVIASI</h1>
+<p class="muted" style="text-align:center; margin-top:-6px">Lembar {{ $sheetNumber }} dari {{ $sheetCount }}</p>
+<table class="header">
+    <tr><td style="width:90px">Nomor</td><td>: {{ $number }}</td></tr>
+    <tr><td>Tanggal</td><td>: {{ ($submission->submitted_at ?? $submission->created_at)->translatedFormat('d F Y') }}</td></tr>
+    <tr><td>Kepada</td><td>: {{ $submission->steps->map(fn ($step) => $step->roleLabel())->unique()->implode('; ') ?: '-' }}</td></tr>
+    <tr><td>Dari</td><td>: Kepala {{ $submission->branch->name }}</td></tr>
+    <tr><td>Lampiran</td><td>: {{ $submission->attachments->count() }} berkas</td></tr>
+    <tr><td>Perihal</td><td>: {{ $submission->perihal() }}</td></tr>
+</table>
+
+<h2>A. Data nasabah</h2>
+<table class="grid">
+    <tr><td style="width:30%">Nama</td><td>{{ $submission->customer_name }}</td></tr>
+    <tr><td>Alamat</td><td>{{ $submission->customer_address ?: '-' }}</td></tr>
+</table>
+
+<h2>B. Data transaksi dan deviasi</h2>
+<table class="grid">
+    <tr><td style="width:30%">Jenis transaksi / produk</td><td>{{ Submission::TRANSACTION_TYPES[$submission->transaction_type] }} / {{ $submission->product->name }}</td></tr>
+    <tr><td>Barang jaminan</td><td>{{ $submission->collateral_description }} ({{ $submission->category->name }}{{ $submission->karat ? ', '.$submission->karat.'K' : '' }})</td></tr>
+</table>
+<table class="grid" style="margin-top:6px">
+    <tr><th style="width:30%">Komponen</th><th>Normal</th><th>Diajukan</th><th>Keterangan</th></tr>
+    <tr><td>Pencairan / UP</td><td>maks. {{ rupiah($submission->loan_limit_normal, false) }}</td><td>{{ rupiah($submission->disbursement, false) }}</td><td>{{ in_array('limit', $submission->deviation_types ?? []) ? 'Deviasi Limit Transaksi' : 'Dalam limit Kepala Cabang' }}</td></tr>
+    <tr><td>Taksiran (STLE {{ rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Sesuai formulir gadai</td></tr>
+    <tr><td>LTV</td><td>{{ persen($submission->ltv_normal) }}</td><td>{{ persen($submission->ltv_requested) }}</td><td>{{ in_array('ltv', $submission->deviation_types ?? []) ? 'Deviasi LTV' : 'Normal' }}</td></tr>
+    <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal) }}</td><td>{{ persen($submission->rate_requested) }}</td><td>{{ in_array('rate', $submission->deviation_types ?? []) ? 'Deviasi Rate' : 'Normal' }}</td></tr>
+</table>
+
+@if ($submission->isPerpanjangan() && $submission->existing_facility)
+    <h2>Fasilitas eksisting</h2>
+    <table class="grid">
+        @foreach (collect(Submission::EXISTING_FACILITY_FIELDS)->filter(fn ($label, $key) => filled($submission->existing_facility[$key] ?? null))->chunk(2) as $pair)
+            <tr>@foreach ($pair as $key => $label)<td style="width:25%">{{ $label }}</td><td>{{ $submission->existing_facility[$key] }}</td>@endforeach</tr>
+        @endforeach
+    </table>
+@endif
+
+<h2>C. Alasan pengajuan</h2>
+<ol style="margin:0; padding-left:16px">
+    @foreach ($submission->reasons ?? [] as $reason)<li>{{ $reason }}</li>@endforeach
+</ol>
+
+<h2>D. Penandatanganan</h2>
+<table class="sig">
+    <tr>
+        <td style="width:50%; vertical-align:top">
+            <strong>Diajukan oleh</strong><br>
+            @if ($submitterSignature)
+                <table class="plain"><tr>
+                    <td style="width:120px">@if ($signatureImages[$submitterSignature->id])<img class="ttd" src="{{ $signatureImages[$submitterSignature->id] }}">@endif</td>
+                    <td style="width:56px"><img class="qr" src="{{ $qrCodes[$submitterSignature->id] }}"></td>
+                    <td><strong>{{ $submitterSignature->signer_name }}</strong><br>{{ $submitterSignature->signer_position }}<br><span class="muted">{{ tanggal($submitterSignature->signed_at) }}</span></td>
+                </tr></table>
+            @else
+                <span class="muted">Belum diajukan</span>
+            @endif
+        </td>
+    </tr>
+</table>
+<p style="margin:8px 0 3px"><strong>Disetujui oleh</strong></p>
+<table class="grid">
+    <tr><th style="width:6%">Level</th><th style="width:26%">Jabatan / nama</th><th style="width:32%">Keputusan dan catatan</th><th style="width:36%">Tanda tangan dan waktu</th></tr>
+    @forelse ($sheetOneSteps as $index => $step)
+        @php $signature = $step->signature; @endphp
+        <tr class="{{ $step->is_wet_signature ? 'wet' : '' }}">
+            <td>{{ $index + 1 }}</td>
+            <td>{{ $step->roleLabel() }}<br>{{ $step->decider?->name }}</td>
+            @if ($step->is_wet_signature)
+                <td>Manual (tanpa akses SMART).<br>Ditandatangani setelah persetujuan Holding.</td>
+                <td style="height:70px; vertical-align:top"><strong>Tanda tangan basah</strong><br><br><br>Nama: ..............................<br>Tanggal: ..........................</td>
+            @else
+                <td>{{ $stepStatus[$step->status] ?? $step->status }}<br>{{ $step->note }}</td>
+                <td>
+                    @if ($signature)
+                        <table class="plain"><tr>
+                            <td>@if ($signatureImages[$signature->id])<img class="ttd" src="{{ $signatureImages[$signature->id] }}">@endif<br><span class="muted">{{ tanggal($signature->signed_at) }}</span></td>
+                            <td style="width:52px"><img class="qr" src="{{ $qrCodes[$signature->id] }}"></td>
+                        </tr></table>
+                    @elseif ($step->decided_at)
+                        <span class="muted">{{ tanggal($step->decided_at) }}</span>
+                    @endif
+                </td>
+            @endif
+        </tr>
+    @empty
+        <tr><td colspan="4" class="muted">Rute approval dibentuk saat pengajuan diajukan.</td></tr>
+    @endforelse
+</table>
+@if ($sheetTwoSteps->isNotEmpty())
+    <p class="muted" style="margin-top:6px">Persetujuan lanjutan GM Sales &amp; Distribution dan Direktur Utama (Holding): lihat lembar 2.</p>
+@else
+    <p class="status">Status: {{ strtoupper($submission->status->label()) }}{{ $submission->finished_at ? ' ('.tanggal($submission->finished_at).')' : '' }}</p>
+@endif
+
+{{-- ================= LEMBAR 2: PERSETUJUAN LANJUTAN ================= --}}
+@if ($sheetTwoSteps->isNotEmpty())
+    @php $sheetNumber++; @endphp
+    <div class="page-break"></div>
+    <div class="kop">
+        <table><tr>
+            <td style="width:62px"><div class="logo" style="background: {{ $company->logo_color }}">{{ $company->code }}</div></td>
+            <td><div class="kop-name">{{ strtoupper($company->name) }}</div><div class="muted">{{ $submission->branch->name }}</div></td>
+        </tr></table>
+    </div>
+    <h1>LEMBAR PERSETUJUAN LANJUTAN</h1>
+    <p class="muted" style="text-align:center; margin-top:-6px">Persetujuan tingkat Holding · Lembar {{ $sheetNumber }} dari {{ $sheetCount }}</p>
+    <h2>Ringkasan pengajuan</h2>
+    <table class="grid">
+        <tr><td style="width:30%">Nomor memo</td><td>{{ $number }} (lembar 1)</td></tr>
+        <tr><td>Perusahaan / cabang</td><td>{{ $company->name }} / {{ $submission->branch->name }}</td></tr>
+        <tr><td>Nasabah</td><td>{{ $submission->customer_name }}</td></tr>
+        <tr><td>Perihal</td><td>{{ $submission->perihal() }}</td></tr>
+        <tr><td>Deviasi</td><td>LTV normal {{ persen($submission->ltv_normal) }}, diajukan {{ persen($submission->ltv_requested) }}; pencairan {{ rupiah($submission->disbursement, false) }}</td></tr>
+        <tr><td>Persetujuan sebelumnya</td><td>{{ $sheetOneSteps->map(fn ($step) => $step->roleLabel().': '.($step->is_wet_signature ? 'tanda tangan basah di lembar 1' : ($stepStatus[$step->status] ?? $step->status)))->implode('; ') }}</td></tr>
+    </table>
+    <h2>Persetujuan lanjutan</h2>
+    <table class="grid">
+        <tr><th style="width:6%">Level</th><th style="width:26%">Jabatan / nama</th><th style="width:32%">Keputusan dan catatan</th><th style="width:36%">Tanda tangan dan waktu</th></tr>
+        @foreach ($sheetTwoSteps as $index => $step)
+            @php $signature = $step->signature; @endphp
+            <tr>
+                <td>{{ $sheetOneSteps->count() + $index + 1 }}</td>
+                <td>{{ $step->roleLabel() }}<br>{{ $step->decider?->name }}</td>
+                <td>{{ $stepStatus[$step->status] ?? $step->status }}<br>{{ $step->note }}</td>
+                <td>
+                    @if ($signature)
+                        <table class="plain"><tr>
+                            <td>@if ($signatureImages[$signature->id])<img class="ttd" src="{{ $signatureImages[$signature->id] }}">@endif<br><span class="muted">{{ tanggal($signature->signed_at) }}</span></td>
+                            <td style="width:52px"><img class="qr" src="{{ $qrCodes[$signature->id] }}"></td>
+                        </tr></table>
+                    @elseif ($step->decided_at)
+                        <span class="muted">{{ tanggal($step->decided_at) }}</span>
+                    @endif
+                </td>
+            </tr>
+        @endforeach
+    </table>
+    <p class="status">Status akhir: {{ strtoupper($submission->status->label()) }}{{ $submission->finished_at ? ' ('.tanggal($submission->finished_at).')' : '' }}</p>
+@endif
+
+{{-- ================= LEMBAR 3: LAMPIRAN ================= --}}
+@if ($submission->attachments->isNotEmpty())
+    @php $sheetNumber++; @endphp
+    @foreach ($imageAttachments as $attachment)
+        <div class="page-break"></div>
+        <h1>LAMPIRAN {{ $loop->iteration }} · {{ strtoupper($attachment['label']) }}</h1>
+        <p class="muted" style="text-align:center">{{ $attachment['name'] }} · Lembar {{ $sheetNumber }} dari {{ $sheetCount }}</p>
+        <div class="attachment" style="text-align:center"><img src="{{ $attachment['data'] }}"></div>
+    @endforeach
+    @if ($otherAttachments->isNotEmpty())
+        <div class="page-break"></div>
+        <h1>LAMPIRAN BERKAS PDF</h1>
+        <p class="muted" style="text-align:center">Berkas berikut tersimpan di SMART dan dapat diunduh dari halaman pengajuan.</p>
+        <table class="grid">
+            <tr><th>Jenis lampiran</th><th>Nama berkas</th></tr>
+            @foreach ($otherAttachments as $attachment)<tr><td>{{ $attachment->type->label() }}</td><td>{{ $attachment->original_name }}</td></tr>@endforeach
+        </table>
+    @endif
+@endif
+</body>
+</html>
