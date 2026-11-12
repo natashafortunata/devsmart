@@ -24,7 +24,7 @@
                             </div>
                         </div>
                         <div x-show="mode === 'draw'">
-                            <div class="relative rounded-2xl border-2 border-dashed border-slate-300 bg-white">
+                            <div class="keep-white relative rounded-2xl border-2 border-dashed border-slate-300 bg-white">
                                 <canvas x-ref="canvas" class="h-44 w-full touch-none rounded-2xl"></canvas>
                                 <p x-show="empty" class="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-slate-400">Gambar tanda tangan di sini (jari, stylus, atau mouse)</p>
                             </div>

@@ -164,6 +164,49 @@ Alpine.data('submissionForm', (config) => ({
 }));
 
 /**
+ * Hari, tanggal, dan jam sistem di header. Mengikuti jam server (bukan jam perangkat) dan zona waktu aplikasi.
+ */
+Alpine.data('systemClock', (serverIso, timeZone) => ({
+    offset: new Date(serverIso).getTime() - Date.now(),
+    date: '',
+    time: '',
+    timer: null,
+
+    init() {
+        const dateFormat = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone });
+        const timeFormat = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone });
+        const tick = () => {
+            const now = new Date(Date.now() + this.offset);
+            this.date = dateFormat.format(now);
+            this.time = timeFormat.format(now).replace(/:/g, '.');
+        };
+        tick();
+        this.timer = setInterval(tick, 1000);
+    },
+
+    destroy() {
+        clearInterval(this.timer);
+    },
+}));
+
+/**
+ * Tombol mode terang / gelap; pilihan disimpan di perangkat pengguna.
+ */
+Alpine.data('themeToggle', () => ({
+    dark: document.documentElement.classList.contains('dark'),
+
+    toggle() {
+        this.dark = !this.dark;
+        document.documentElement.classList.toggle('dark', this.dark);
+        try {
+            localStorage.setItem('smart-theme', this.dark ? 'dark' : 'light');
+        } catch (error) {
+            // Penyimpanan diblokir: mode tetap berlaku sampai halaman dimuat ulang.
+        }
+    },
+}));
+
+/**
  * Area unggah lampiran dengan drag & drop.
  */
 Alpine.data('dropzone', () => ({

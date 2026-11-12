@@ -24,9 +24,87 @@
     --color-gold-600: #946f25;
 }
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 [x-cloak] {
     display: none !important;
 }
+
+/*
+ * Mode gelap. Skala slate dibalik (latar gelap, teks terang) sehingga semua halaman ikut berubah
+ * tanpa menambah kelas dark: di setiap view. Warna status (hijau, kuning, merah, oranye, biru, emas)
+ * dibuat lebih redup pada latar dan lebih terang pada teks. Elemen .keep-white tetap putih
+ * (kanvas tanda tangan dan logo perusahaan).
+ */
+html.dark {
+    color-scheme: dark;
+    --color-slate-50: oklch(25% 0.04 262);
+    --color-slate-100: oklch(15% 0.04 265);
+    --color-slate-200: oklch(31% 0.04 260);
+    --color-slate-300: oklch(40% 0.044 257);
+    --color-slate-400: oklch(56% 0.046 257);
+    --color-slate-500: oklch(70% 0.04 256);
+    --color-slate-600: oklch(80% 0.03 254);
+    --color-slate-700: oklch(87% 0.022 253);
+    --color-slate-800: oklch(93% 0.013 255);
+    --color-slate-900: oklch(97% 0.007 248);
+    --color-slate-950: oklch(98.5% 0.003 248);
+    --surface: oklch(21% 0.04 265);
+}
+
+html.dark .bg-white:not(.keep-white),
+html.dark :is(.card, .btn-secondary, .form-input) {
+    background-color: var(--surface);
+}
+
+html.dark .bg-white\/90 {
+    background-color: oklch(21% 0.04 265 / 0.9);
+}
+
+html.dark :is(.btn-secondary:hover, .form-input:disabled) {
+    background-color: var(--color-slate-50);
+}
+
+html.dark :is(.bg-slate-900\/40, .bg-slate-900\/50) {
+    background-color: oklch(10% 0.03 265 / 0.75);
+}
+
+html.dark .keep-white {
+    color: oklch(27.9% 0.041 260);
+}
+
+html.dark :is(.bg-emerald-50, .bg-emerald-100) { background-color: oklch(69.6% 0.17 162.48 / 0.16); }
+html.dark :is(.border-emerald-200, .border-emerald-300) { border-color: oklch(69.6% 0.17 162.48 / 0.4); }
+html.dark :is(.ring-emerald-200, .ring-emerald-300) { --tw-ring-color: oklch(69.6% 0.17 162.48 / 0.4); }
+html.dark :is(.text-emerald-600, .text-emerald-700, .text-emerald-800) { color: oklch(84.5% 0.143 164.98); }
+
+html.dark :is(.bg-amber-50, .bg-amber-100) { background-color: oklch(76.9% 0.188 70.08 / 0.16); }
+html.dark :is(.border-amber-200, .border-amber-300) { border-color: oklch(76.9% 0.188 70.08 / 0.4); }
+html.dark :is(.ring-amber-200, .ring-amber-300) { --tw-ring-color: oklch(76.9% 0.188 70.08 / 0.4); }
+html.dark :is(.text-amber-600, .text-amber-700, .text-amber-800) { color: oklch(87.9% 0.169 91.6); }
+
+html.dark :is(.bg-rose-50, .bg-rose-100) { background-color: oklch(64.5% 0.246 16.44 / 0.16); }
+html.dark :is(.border-rose-200, .border-rose-300) { border-color: oklch(64.5% 0.246 16.44 / 0.4); }
+html.dark :is(.ring-rose-200, .ring-rose-300) { --tw-ring-color: oklch(64.5% 0.246 16.44 / 0.4); }
+html.dark :is(.text-rose-600, .text-rose-700, .text-rose-800) { color: oklch(81% 0.117 11.64); }
+
+html.dark :is(.bg-orange-50, .bg-orange-100) { background-color: oklch(70.5% 0.213 47.6 / 0.16); }
+html.dark :is(.border-orange-200, .border-orange-300) { border-color: oklch(70.5% 0.213 47.6 / 0.4); }
+html.dark :is(.ring-orange-200, .ring-orange-300) { --tw-ring-color: oklch(70.5% 0.213 47.6 / 0.4); }
+html.dark :is(.text-orange-600, .text-orange-700, .text-orange-800) { color: oklch(83.7% 0.128 66.29); }
+
+html.dark :is(.bg-sky-50, .bg-sky-100) { background-color: oklch(68.5% 0.169 237.3 / 0.16); }
+html.dark :is(.ring-sky-200, .ring-sky-300) { --tw-ring-color: oklch(68.5% 0.169 237.3 / 0.4); }
+html.dark :is(.text-sky-600, .text-sky-700, .text-sky-800) { color: oklch(82.8% 0.111 230.3); }
+
+html.dark :is(.bg-brand-50, .bg-brand-100) { background-color: rgb(45 102 171 / 0.22); }
+html.dark :is(.border-brand-200, .border-brand-500\/40) { border-color: rgb(124 166 216 / 0.45); }
+html.dark :is(.ring-brand-100, .ring-brand-200, .ring-brand-300) { --tw-ring-color: rgb(124 166 216 / 0.4); }
+html.dark :is(.text-brand-600, .text-brand-700, .text-brand-800) { color: #9dbde4; }
+
+html.dark :is(.bg-gold-50, .bg-gold-100) { background-color: rgb(176 137 52 / 0.18); }
+html.dark :is(.border-gold-500\/40) { border-color: rgb(176 137 52 / 0.45); }
+html.dark :is(.text-gold-600) { color: #e3c47a; }
 
 @layer components {
     .card {
