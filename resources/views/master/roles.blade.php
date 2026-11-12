@@ -50,6 +50,17 @@
                             <div class="flex gap-2"><button class="btn btn-primary btn-sm">Simpan</button><button type="button" class="btn btn-secondary btn-sm" @click="edit = false">Batal</button></div>
                         </form>
                     </div>
+                    @if ($position->rank === 1 && ($positions->get($loop->index + 1)?->rank ?? 99) !== 1)
+                        <div class="flex items-start gap-3 bg-gold-50/60 px-5 py-4">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-100 text-gold-600" title="Otomatis">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z"/></svg>
+                            </span>
+                            <div>
+                                <p class="font-semibold">Direktur PT <span class="ml-1 rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-600">Otomatis</span></p>
+                                <p class="text-xs text-slate-600">Menyetujui setelah Area Manager hanya jika rute sampai level Direktur Utama, oleh Direktur perusahaan pengajuan. Direktur tanpa akses SMART (GHTS) menandatangani basah di lembar 1. Tidak perlu dibuat sebagai jabatan dan tidak dipilih di master deviasi.</p>
+                            </div>
+                        </div>
+                    @endif
                 @endforeach
             </div>
         </div>

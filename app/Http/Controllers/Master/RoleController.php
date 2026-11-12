@@ -114,7 +114,11 @@ class RoleController extends Controller
     private function validatedPosition(Request $request, ?ApprovalPosition $position = null): array
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (Str::slug((string) $value, '_') === 'direktur_pt') {
+                    $fail('Direktur PT tidak perlu dibuat sebagai jabatan; sistem otomatis memasukkannya setelah Area Manager bila rute sampai Direktur Utama.');
+                }
+            }],
             'rank' => ['required', 'integer', 'min:0', 'max:20'],
             'roles' => ['nullable', 'array'],
             'roles.*' => [Rule::in(array_keys(ApprovalPosition::approverRoleOptions()))],

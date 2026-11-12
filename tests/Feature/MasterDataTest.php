@@ -89,6 +89,18 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->delete(route('master.roles.positions.destroy', $position))->assertStatus(422);
     }
 
+    public function test_direktur_pt_is_automatic_and_cannot_be_created_as_position(): void
+    {
+        $admin = $this->user('admin');
+
+        $this->actingAs($admin)->get(route('master.roles.index'))->assertOk()->assertSee('Otomatis');
+        $this->actingAs($admin)->post(route('master.roles.positions.store'), [
+            'name' => 'Direktur PT', 'rank' => 2, 'roles' => ['gm_sd'],
+        ])->assertSessionHasErrors('name');
+
+        $this->assertFalse(ApprovalPosition::where('code', 'direktur_pt')->exists());
+    }
+
     public function test_master_edit_permission_follows_master_peranan(): void
     {
         $gm = $this->user('gm.sd');
