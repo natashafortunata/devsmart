@@ -14,7 +14,7 @@ class StleController extends Controller
     public function index(): View
     {
         return view('master.stle', [
-            'companies' => Company::with(['stleValues' => fn ($query) => $query->latest('effective_from')])->orderBy('code')->get(),
+            'companies' => Company::with(['stleValues' => fn ($query) => $query->latest('effective_from')])->ordered()->get(),
         ]);
     }
 

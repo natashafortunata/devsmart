@@ -34,7 +34,7 @@ class DashboardController extends Controller
 
         // Ringkasan seluruh perusahaan untuk peran yang melihat semua cabang (mis. Internal Control & Audit).
         $companySummary = $user->role->seesAllBranches()
-            ? Company::orderBy('code')->get()->map(fn (Company $company) => [
+            ? Company::ordered()->get()->map(fn (Company $company) => [
                 'company' => $company,
                 'counts' => Submission::where('company_id', $company->id)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
                 'sbg_missing' => Submission::where('company_id', $company->id)->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number')->count(),

@@ -33,7 +33,7 @@ class DeviationMasterController extends Controller
     public function index(Request $request, string $type): View
     {
         $config = self::TYPES[$type];
-        $companies = Company::orderBy('code')->get();
+        $companies = Company::ordered()->get();
         $company = $companies->firstWhere('id', $request->integer('company_id')) ?? $companies->first();
         $positions = ApprovalPosition::byCode();
 

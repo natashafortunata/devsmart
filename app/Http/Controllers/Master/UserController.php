@@ -29,7 +29,7 @@ class UserController extends Controller
         return view('master.users', [
             'users' => $users,
             'roles' => Role::options(),
-            'companies' => Company::orderBy('code')->get(),
+            'companies' => Company::ordered()->get(),
             'areas' => Area::with('company')->orderBy('code')->get(),
             'branches' => Branch::with('company')->orderBy('code')->get(),
         ]);

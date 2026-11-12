@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Role;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -23,6 +24,16 @@ class Company extends Model
             'director_has_access' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Urutan baku perusahaan: kode ERP menaik (A01, A02, ..., C01); perusahaan tanpa kode ERP di akhir.
+     *
+     * @param  Builder<Company>  $query
+     */
+    public function scopeOrdered(Builder $query): void
+    {
+        $query->orderByRaw('erp_code is null')->orderBy('erp_code')->orderBy('code');
     }
 
     /**

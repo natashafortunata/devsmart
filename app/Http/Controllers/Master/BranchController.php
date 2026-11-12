@@ -28,7 +28,7 @@ class BranchController extends Controller
 
         return view('master.branches', [
             'branches' => $branches,
-            'companies' => Company::orderBy('code')->get(),
+            'companies' => Company::ordered()->get(),
             'areas' => Area::with('company')->orderBy('code')->get(),
         ]);
     }

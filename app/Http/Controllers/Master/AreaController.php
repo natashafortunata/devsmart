@@ -26,7 +26,7 @@ class AreaController extends Controller
 
         return view('master.areas', [
             'areas' => $areas,
-            'companies' => Company::orderBy('code')->get(),
+            'companies' => Company::ordered()->get(),
             'managers' => User::where('role', 'area_manager')->whereNotNull('area_id')->get()->groupBy('area_id'),
         ]);
     }
