@@ -113,6 +113,29 @@ class Submission extends Model
     }
 
     /**
+     * Baris "Kepada" memo sesuai urutan rute, mis. "Direktur PT. Gadai Cahaya Dana Abadi" untuk Direktur PT
+     * dan "Direktur Utama PT. Gemilang Hartadinata Abadi" untuk pejabat Holding.
+     *
+     * @return array<int, string>
+     */
+    public function recipientLines(): array
+    {
+        $holding = config('smart.holding_name');
+
+        return $this->steps
+            ->sortBy([['sequence', 'asc'], ['id', 'asc']])
+            ->pluck('role')
+            ->unique(fn (Role $role) => $role->value)
+            ->map(fn (Role $role) => match ($role) {
+                Role::DirekturPt => 'Direktur '.$this->company->name,
+                Role::DirekturUtama, Role::DirekturKeuangan => $role->label().' '.$holding,
+                default => $role->label(),
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
      * Ringkasan barang jaminan untuk daftar dan notifikasi, mis. "2 barang: kalung 21K; cincin 18K".
      */
     public function collateralSummary(): string

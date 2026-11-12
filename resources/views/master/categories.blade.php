@@ -18,14 +18,13 @@
     <div class="card mt-4 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="table-base">
-                <thead><tr><th>No. urut</th><th>Nama kategori</th><th>Wajib karat</th><th>Master LTV</th><th>Barang di pengajuan</th><th>Status</th><th></th></tr></thead>
+                <thead><tr><th>No. urut</th><th>Nama kategori</th><th>Master LTV</th><th>Barang di pengajuan</th><th>Status</th><th></th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
                 @forelse ($categories as $category)
                     <tr x-data="{ open: false }">
                         <td class="font-mono text-xs">{{ $category->sort_order }}</td>
                         <td class="font-medium">{{ $category->name }}</td>
-                        <td>{{ $category->requires_karat ? 'Ya' : '-' }}</td>
-                        <td><a href="{{ route('master.deviation.index', 'ltv').'#grup-'.$category->id }}" class="{{ $category->ltv_limits_count ? 'text-brand-600' : 'text-amber-600' }} hover:underline">{{ $category->ltv_limits_count ? $category->ltv_limits_count.' baris' : 'Belum diatur' }}</a></td>
+                                                <td><a href="{{ route('master.deviation.index', 'ltv').'#grup-'.$category->id }}" class="{{ $category->ltv_limits_count ? 'text-brand-600' : 'text-amber-600' }} hover:underline">{{ $category->ltv_limits_count ? $category->ltv_limits_count.' baris' : 'Belum diatur' }}</a></td>
                         <td>{{ $category->submission_collaterals_count }}</td>
                         <td>@if ($category->is_active)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-300">Aktif</span>@else<span class="badge bg-slate-100 text-slate-500 ring-slate-300">Nonaktif</span>@endif</td>
                         <td class="text-right whitespace-nowrap">
@@ -47,7 +46,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="py-10 text-center text-sm text-slate-500">Belum ada kategori barang jaminan.</td></tr>
+                    <tr><td colspan="6" class="py-10 text-center text-sm text-slate-500">Belum ada kategori barang jaminan.</td></tr>
                 @endforelse
                 </tbody>
             </table>

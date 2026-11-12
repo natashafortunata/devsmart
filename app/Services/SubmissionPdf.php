@@ -11,11 +11,29 @@ use Illuminate\Support\Facades\Storage;
  */
 class SubmissionPdf
 {
-    public function __construct(private SignatureService $signatures) {}
+    public function __construct(private SignatureService $signatures, private DeviationEvaluator $evaluator) {}
 
     public function render(Submission $submission): string
     {
         $submission->loadMissing(['company', 'branch', 'product', 'collaterals.category', 'attachments', 'steps.decider', 'steps.signature', 'signatures']);
+
+        // Pratinjau draf: nilai normal belum tersimpan (baru disimpan saat diajukan), jadi diambil dari master deviasi tanpa menyimpannya.
+        if ($submission->status->isEditable() && $submission->ltv_normal === null) {
+            $evaluation = $this->evaluator->evaluate(
+                $submission->company,
+                $submission->product_id,
+                $submission->collaterals->pluck('collateral_category_id')->all(),
+                $submission->disbursement !== null ? (float) $submission->disbursement : null,
+                $submission->ltv_requested !== null ? (float) $submission->ltv_requested : null,
+                $submission->rate_requested !== null ? (float) $submission->rate_requested : null,
+            );
+            $submission = (clone $submission)->forceFill([
+                'loan_limit_normal' => $evaluation['normals']['loan_limit'],
+                'ltv_normal' => $evaluation['normals']['ltv'],
+                'rate_normal' => $evaluation['normals']['rate'],
+                'deviation_types' => array_keys($evaluation['deviations']),
+            ]);
+        }
 
         $submitterSignature = $submission->signatures->firstWhere('action', 'mengajukan');
         $signatureImages = [];

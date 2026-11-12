@@ -162,17 +162,19 @@
                     <h4 class="mt-5 text-sm font-semibold text-slate-900">Barang jaminan ({{ $submission->collaterals->count() }})</h4>
                     <div class="mt-2 overflow-x-auto rounded-xl ring-1 ring-slate-200">
                         <table class="table-base">
-                            <thead><tr><th class="w-10">No</th><th>Uraian barang</th><th>Kategori</th><th>Karat</th><th class="text-right">Taksiran</th></tr></thead>
+                            <thead><tr><th class="w-10">No</th><th>Uraian barang</th><th>Kategori</th><th>Karat</th><th>Berat bersih</th><th class="text-right">Taksiran</th></tr></thead>
                             <tbody class="divide-y divide-slate-100">
                                 @foreach ($submission->collaterals as $item)
                                     <tr>
                                         <td>{{ $loop->iteration }}</td>
                                         <td class="font-medium text-slate-800">{{ $item->description }}</td>
                                         <td class="text-xs">{{ $item->category->name }}</td>
-                                        <td>{{ $item->karat ? $item->karat.'K' : '-' }}</td>
+                                        <td>{{ $item->karatLabel() }}</td>
+                                        <td>{{ $item->net_weight !== null ? number_format((float) $item->net_weight, 2, ',', '.').' gr' : '-' }}</td>
                                         <td class="text-right">{{ rupiah($item->appraisal) }}</td>
                                     </tr>
                                 @endforeach
+                                <tr class="bg-slate-50"><td colspan="5" class="text-right text-xs text-slate-500">Total taksiran · STLE {{ rupiah($submission->stle) }} (Master STLE)</td><td class="text-right font-semibold text-slate-900">{{ rupiah($submission->appraisal) }}</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -181,10 +183,10 @@
                             <thead><tr><th>Komponen</th><th>Normal</th><th>Diajukan</th><th>Keterangan</th></tr></thead>
                             <tbody class="divide-y divide-slate-100">
                                 <tr><td>Pencairan / UP</td><td>maks. {{ rupiah($evaluation['normals']['loan_limit']) }}</td><td class="font-semibold">{{ rupiah($submission->disbursement) }}</td><td>{{ isset($evaluation['deviations']['limit']) ? 'Deviasi Limit Transaksi · '.$evaluation['deviations']['limit']['level_label'] : 'Dalam limit Kepala Cabang' }}</td></tr>
-                                <tr><td>Total taksiran</td><td>-</td><td class="font-semibold">{{ rupiah($submission->appraisal) }}</td><td>Sesuai formulir gadai</td></tr>
+                                <tr><td>Total taksiran</td><td>-</td><td class="font-semibold">{{ rupiah($submission->appraisal) }}</td><td>Dihitung dari barang jaminan</td></tr>
                                 <tr><td>STLE</td><td>{{ rupiah($evaluation['normals']['stle']) }}</td><td class="font-semibold">{{ rupiah($submission->stle) }}</td><td>Deviasi STLE ditunda</td></tr>
-                                <tr><td>LTV</td><td>{{ persen($submission->ltv_normal ?? $evaluation['normals']['ltv']) }}</td><td class="font-semibold">{{ persen($submission->ltv_requested) }}</td><td>{{ isset($evaluation['deviations']['ltv']) ? 'Deviasi LTV · '.$evaluation['deviations']['ltv']['level_label'] : 'Normal' }}</td></tr>
-                                <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal ?? $evaluation['normals']['rate']) }}</td><td class="font-semibold">{{ persen($submission->rate_requested) }}</td><td>{{ isset($evaluation['deviations']['rate']) ? 'Deviasi Rate · '.$evaluation['deviations']['rate']['level_label'] : 'Normal' }}</td></tr>
+                                <tr><td>LTV</td><td>{{ persen($submission->ltv_normal ?? $evaluation['normals']['ltv']) }}</td><td class="font-semibold">{{ persen($submission->ltv_requested ?? $submission->ltv_normal ?? $evaluation['normals']['ltv']) }}@if ($submission->ltv_requested === null)<span class="ml-1 text-xs font-normal text-slate-500">(normal)</span>@endif</td><td>{{ isset($evaluation['deviations']['ltv']) ? 'Deviasi LTV · '.$evaluation['deviations']['ltv']['level_label'] : 'Normal' }}</td></tr>
+                                <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal ?? $evaluation['normals']['rate']) }}</td><td class="font-semibold">{{ persen($submission->rate_requested ?? $submission->rate_normal ?? $evaluation['normals']['rate']) }}@if ($submission->rate_requested === null)<span class="ml-1 text-xs font-normal text-slate-500">(normal)</span>@endif</td><td>{{ isset($evaluation['deviations']['rate']) ? 'Deviasi Rate · '.$evaluation['deviations']['rate']['level_label'] : 'Normal' }}</td></tr>
                             </tbody>
                         </table>
                     </div>

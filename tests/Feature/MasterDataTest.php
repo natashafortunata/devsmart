@@ -102,9 +102,9 @@ class MasterDataTest extends TestCase
 
         $this->actingAs($admin)->post(route('master.products.store'), ['code' => 'gsy', 'name' => 'Gadai Syariah'])->assertSessionHasNoErrors();
         $product = Product::where('code', 'GSY')->firstOrFail();
-        $this->actingAs($admin)->post(route('master.categories.store'), ['name' => 'Perhiasan emas putih', 'sort_order' => 7, 'requires_karat' => 1])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('master.categories.store'), ['name' => 'Perhiasan emas putih', 'sort_order' => 7])->assertSessionHasNoErrors();
         $category = CollateralCategory::where('name', 'Perhiasan emas putih')->firstOrFail();
-        $this->assertTrue($category->requires_karat);
+        $this->assertSame(7, $category->sort_order);
 
         $this->actingAs($admin)->get(route('master.products.index'))->assertOk()->assertSeeInOrder(['ELK', 'GSY', 'OPB', 'OPH', 'REG']);
         $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()->assertSee('Perhiasan emas putih');

@@ -63,21 +63,46 @@ Alpine.data('signatureForm', () => ({
 /**
  * Form pengajuan: evaluasi deviasi langsung dari Master Pinjaman, Master Sewa, dan Master LTV.
  */
-const blankCollateral = () => ({ collateral_category_id: '', description: '', karat: '', appraisal: '' });
-
 Alpine.data('submissionForm', (config) => ({
     transactionType: config.transactionType,
     reasons: config.reasons.length ? config.reasons : [''],
     collaterals: [],
     nextKey: 0,
+    maxKarat: config.maxKarat,
+    branchId: config.branchId,
     evaluation: null,
     loading: false,
     timer: null,
 
     init() {
-        const items = config.collaterals?.length ? config.collaterals : [blankCollateral()];
-        this.collaterals = items.map((item) => this.withKey({ ...blankCollateral(), ...item }));
+        const items = config.collaterals?.length ? config.collaterals : [this.blankCollateral()];
+        this.collaterals = items.map((item) => this.withKey({ ...this.blankCollateral(), ...item }));
         this.evaluate();
+    },
+
+    blankCollateral() {
+        return { collateral_category_id: '', description: '', karat: '', max_karat: config.maxKarat, net_weight: '' };
+    },
+
+    /** STLE normal perusahaan cabang terpilih (Master STLE). */
+    get stle() {
+        return Number(config.stleByBranch?.[this.branchId] ?? Object.values(config.stleByBranch ?? {})[0] ?? 0) || null;
+    },
+
+    /** Taksiran = (karat / karat maksimal) x STLE x berat bersih. */
+    appraisal(item) {
+        const karat = Number(item.karat);
+        const maxKarat = Number(item.max_karat) || this.maxKarat;
+        const weight = Number(item.net_weight);
+        if (!this.stle || !karat || !weight) {
+            return null;
+        }
+        return Math.round((karat / maxKarat) * this.stle * weight * 100) / 100;
+    },
+
+    appraisalFormula(item) {
+        const maxKarat = Number(item.max_karat) || this.maxKarat;
+        return `${item.karat || '?'}/${maxKarat} × ${this.stle ? formatRupiah(this.stle) : 'STLE'} × ${item.net_weight || '?'} gr`;
     },
 
     withKey(item) {
@@ -88,7 +113,7 @@ Alpine.data('submissionForm', (config) => ({
 
     /** Barang jaminan bisa lebih dari satu dalam satu SBG. */
     addCollateral() {
-        this.collaterals.push(this.withKey(blankCollateral()));
+        this.collaterals.push(this.withKey(this.blankCollateral()));
         this.$nextTick(() => {
             const selects = this.$root.querySelectorAll('[data-collateral-category]');
             selects[selects.length - 1]?.focus();
@@ -102,12 +127,8 @@ Alpine.data('submissionForm', (config) => ({
         }
     },
 
-    requiresKarat(item) {
-        return config.karatCategories.includes(Number(item.collateral_category_id));
-    },
-
     get totalAppraisal() {
-        return this.collaterals.reduce((sum, item) => sum + (Number(item.appraisal) || 0), 0);
+        return Math.round(this.collaterals.reduce((sum, item) => sum + (this.appraisal(item) || 0), 0) * 100) / 100;
     },
 
     addReason() {

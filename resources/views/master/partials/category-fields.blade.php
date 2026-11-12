@@ -8,4 +8,3 @@
         <input name="name" value="{{ $category?->name }}" class="form-input" placeholder="mis. Perhiasan produk Hartadinata" required>
     </div>
 </div>
-<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="requires_karat" value="1" @checked($category?->requires_karat) class="rounded border-slate-300"> Wajib isi karat (perhiasan non produk Hartadinata)</label>

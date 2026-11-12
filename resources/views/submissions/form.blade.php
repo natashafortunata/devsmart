@@ -8,18 +8,22 @@
             'collateral_category_id' => (string) $item->collateral_category_id,
             'description' => $item->description,
             'karat' => $item->karat,
-            'appraisal' => $item->appraisal !== null ? (int) $item->appraisal : '',
+            'max_karat' => $item->max_karat ?: config('smart.max_karat'),
+            'net_weight' => $item->net_weight !== null ? (float) $item->net_weight : '',
         ])->all()
         : []));
     $collateralErrors = collect($errors->get('collaterals*'))->flatten()->unique();
+    $branchId = old('branch_id', $submission->branch_id ?? $branches->first()?->id);
 @endphp
-<x-layouts.app :title="$isEdit ? 'Ubah pengajuan' : 'Buat pengajuan deviasi'" subtitle="Nilai diinput sesuai formulir gadai; sistem hanya membandingkan dengan master deviasi">
+<x-layouts.app :title="$isEdit ? 'Ubah pengajuan' : 'Buat pengajuan deviasi'" subtitle="Taksiran dihitung sistem dari karat, STLE (Master STLE), dan berat bersih; nilai lain diinput sesuai formulir gadai">
     <form method="POST" action="{{ $isEdit ? route('submissions.update', $submission) : route('submissions.store') }}"
           x-data="submissionForm({
               transactionType: @js(old('transaction_type', $submission->transaction_type)),
               reasons: @js(array_values($reasons)),
               collaterals: @js($collaterals),
-              karatCategories: @js($categories->where('requires_karat', true)->pluck('id')->values()),
+              maxKarat: @js((int) config('smart.max_karat')),
+              branchId: @js((string) $branchId),
+              stleByBranch: @js($stleByBranch),
               evaluateUrl: @js(route('submissions.evaluate')),
               csrf: @js(csrf_token()),
           })"
@@ -36,7 +40,7 @@
                         @if ($branches->count() > 1 || ! auth()->user()->role->isBranchUser())
                             <div class="sm:col-span-2">
                                 <label class="form-label" for="branch_id">Cabang</label>
-                                <select id="branch_id" name="branch_id" class="form-input" @disabled($isEdit)>
+                                <select id="branch_id" name="branch_id" class="form-input" x-model="branchId" @disabled($isEdit)>
                                     @foreach ($branches as $branch)
                                         <option value="{{ $branch->id }}" @selected(old('branch_id', $submission->branch_id) == $branch->id)>{{ $branch->name }}</option>
                                     @endforeach
@@ -82,8 +86,8 @@
                                     </span>
                                     <button type="button" x-show="collaterals.length > 1" @click="removeCollateral(index)" class="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">Hapus</button>
                                 </div>
-                                <div class="grid gap-3 sm:grid-cols-6">
-                                    <div class="sm:col-span-4">
+                                <div class="grid gap-3 sm:grid-cols-12">
+                                    <div class="sm:col-span-5">
                                         <label class="form-label" :for="`collateral_category_${index}`">Kategori <span class="text-rose-500">*</span></label>
                                         <select data-collateral-category :id="`collateral_category_${index}`" :name="`collaterals[${index}][collateral_category_id]`" x-model="item.collateral_category_id" class="form-input" required>
                                             <option value="">Pilih kategori</option>
@@ -92,23 +96,42 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="form-label" :for="`collateral_appraisal_${index}`">Taksiran (Rp)</label>
-                                        <input type="number" step="1" min="0" :id="`collateral_appraisal_${index}`" :name="`collaterals[${index}][appraisal]`" x-model="item.appraisal" class="form-input">
-                                    </div>
-                                    <div :class="requiresKarat(item) ? 'sm:col-span-5' : 'sm:col-span-6'">
+                                    <div class="sm:col-span-7">
                                         <label class="form-label" :for="`collateral_description_${index}`">Uraian barang <span class="text-rose-500">*</span></label>
-                                        <input :id="`collateral_description_${index}`" :name="`collaterals[${index}][description]`" x-model="item.description" placeholder="mis. 1 pcs kalung 21K, berat 8,51 / 8,21 gram" class="form-input" required>
+                                        <input :id="`collateral_description_${index}`" :name="`collaterals[${index}][description]`" x-model="item.description" placeholder="mis. 1 pcs kalung 21K" class="form-input" required>
                                     </div>
-                                    <div x-show="requiresKarat(item)" x-cloak>
+                                    <div class="sm:col-span-2">
                                         <label class="form-label" :for="`collateral_karat_${index}`">Karat <span class="text-rose-500">*</span></label>
-                                        <input type="number" min="1" max="24" :id="`collateral_karat_${index}`" :name="`collaterals[${index}][karat]`" x-model="item.karat" :required="requiresKarat(item)" class="form-input">
+                                        <input type="number" min="1" :max="item.max_karat || maxKarat" step="1" :id="`collateral_karat_${index}`" :name="`collaterals[${index}][karat]`" x-model="item.karat" placeholder="mis. 21" class="form-input" required>
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="form-label" :for="`collateral_max_karat_${index}`">Karat maks.</label>
+                                        <input type="number" min="1" max="99" step="1" :id="`collateral_max_karat_${index}`" :name="`collaterals[${index}][max_karat]`" x-model="item.max_karat" class="form-input">
+                                    </div>
+                                    <div class="sm:col-span-3">
+                                        <label class="form-label" :for="`collateral_weight_${index}`">Berat bersih (gram) <span class="text-rose-500">*</span></label>
+                                        <input type="number" min="0.01" step="0.01" :id="`collateral_weight_${index}`" :name="`collaterals[${index}][net_weight]`" x-model="item.net_weight" placeholder="mis. 8,21" class="form-input" required>
+                                    </div>
+                                    <div class="sm:col-span-5">
+                                        <span class="form-label">Taksiran (dihitung sistem)</span>
+                                        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2 text-sm">
+                                            <p class="font-semibold text-slate-900" x-text="appraisal(item) === null ? '-' : formatRupiah(appraisal(item))"></p>
+                                            <p class="text-[11px] text-slate-500" x-text="appraisalFormula(item)"></p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </template>
                     </div>
-                    <p class="mt-3 text-xs text-slate-500"><span x-text="collaterals.length"></span> barang · jumlah taksiran per barang <span class="font-semibold" x-text="formatRupiah(totalAppraisal)"></span></p>
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-3 text-sm">
+                        <span class="text-slate-600"><span x-text="collaterals.length"></span> barang · STLE <span class="font-semibold" x-text="stle ? formatRupiah(stle) : 'belum diatur'"></span> (Master STLE)</span>
+                        <span>Total taksiran <span class="font-semibold text-slate-900" x-text="formatRupiah(totalAppraisal)"></span></span>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">Rumus: (karat / karat maksimal) × STLE × berat bersih. Karat maksimal bawaan {{ config('smart.max_karat') }} karat. Total taksiran = jumlah taksiran semua barang.</p>
+                    <template x-if="!stle">
+                        <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">STLE perusahaan ini belum diatur di Master STLE, sehingga taksiran belum dapat dihitung. Hubungi Admin.</p>
+                    </template>
+                    @error('stle')<p class="form-error">{{ $message }}</p>@enderror
                 </section>
 
                 {{-- Transaksi --}}
@@ -145,23 +168,19 @@
                             <input id="total_outstanding" type="number" step="1" min="0" name="total_outstanding" value="{{ old('total_outstanding', $submission->total_outstanding ? (int) $submission->total_outstanding : null) }}" class="form-input">
                         </div>
                         <div>
-                            <label class="form-label" for="appraisal">Total taksiran (Rp)</label>
-                            <input id="appraisal" type="number" step="1" min="0" name="appraisal" value="{{ old('appraisal', $submission->appraisal ? (int) $submission->appraisal : null) }}" class="form-input">
-                            <p class="form-hint">Diinput sesuai formulir gadai. <span x-show="totalAppraisal > 0">Jumlah taksiran per barang: <span class="font-semibold" x-text="formatRupiah(totalAppraisal)"></span></span></p>
-                        </div>
-                        <div>
-                            <label class="form-label" for="stle">STLE (Rp/gram)</label>
-                            <input id="stle" type="number" step="1" min="0" name="stle" value="{{ old('stle', $submission->stle ? (int) $submission->stle : null) }}" class="form-input" :placeholder="evaluation?.normals?.stle ? 'Normal: ' + formatRupiah(evaluation.normals.stle) : ''">
+                            <span class="form-label">Total taksiran (Rp)</span>
+                            <p class="form-input bg-slate-50 font-semibold" x-text="formatRupiah(totalAppraisal)"></p>
+                            <p class="form-hint">Jumlah taksiran semua barang jaminan (bagian 2).</p>
                         </div>
                         <div>
                             <label class="form-label" for="ltv_requested">LTV yang diminta (%)</label>
-                            <input id="ltv_requested" type="number" step="0.01" min="0" name="ltv_requested" value="{{ old('ltv_requested', $submission->ltv_requested) }}" class="form-input">
-                            <p class="form-hint">LTV normal: <span class="font-semibold" x-text="formatPercent(evaluation?.normals?.ltv)"></span></p>
+                            <input id="ltv_requested" type="number" step="0.01" min="0" name="ltv_requested" value="{{ old('ltv_requested', $submission->ltv_requested) }}" class="form-input" :placeholder="evaluation?.normals?.ltv ? 'Kosongkan = normal ' + formatPercent(evaluation.normals.ltv) : 'Kosongkan = LTV normal'">
+                            <p class="form-hint">LTV normal: <span class="font-semibold" x-text="formatPercent(evaluation?.normals?.ltv)"></span>. Jika dikosongkan, dipakai LTV normal.</p>
                         </div>
                         <div>
                             <label class="form-label" for="rate_requested">Rate sewa yang diminta (%)</label>
-                            <input id="rate_requested" type="number" step="0.01" min="0" name="rate_requested" value="{{ old('rate_requested', $submission->rate_requested) }}" class="form-input">
-                            <p class="form-hint">Rate normal: <span class="font-semibold" x-text="formatPercent(evaluation?.normals?.rate)"></span></p>
+                            <input id="rate_requested" type="number" step="0.01" min="0" name="rate_requested" value="{{ old('rate_requested', $submission->rate_requested) }}" class="form-input" :placeholder="evaluation?.normals?.rate ? 'Kosongkan = normal ' + formatPercent(evaluation.normals.rate) : 'Kosongkan = rate normal'">
+                            <p class="form-hint">Rate normal: <span class="font-semibold" x-text="formatPercent(evaluation?.normals?.rate)"></span>. Jika dikosongkan, dipakai rate normal.</p>
                         </div>
                     </div>
                 </section>

@@ -7,9 +7,11 @@ use App\Enums\Role;
 use App\Enums\SubmissionStatus;
 use App\Models\Branch;
 use App\Models\CollateralCategory;
+use App\Models\Company;
 use App\Models\Delegation;
 use App\Models\Product;
 use App\Models\Submission;
+use App\Models\SubmissionCollateral;
 use App\Models\User;
 use App\Notifications\SubmissionNotification;
 use App\Services\ApprovalRouter;
@@ -73,16 +75,17 @@ class SubmissionController extends Controller
 
         $data = $this->validated($request, $user);
         $collaterals = Arr::pull($data, 'collaterals');
-        $branch = Branch::findOrFail($data['branch_id']);
+        $branch = Branch::with('company')->findOrFail($data['branch_id']);
+        $stle = $this->stleFor($branch->company);
 
-        $submission = DB::transaction(function () use ($data, $collaterals, $branch, $user): Submission {
+        $submission = DB::transaction(function () use ($data, $collaterals, $branch, $user, $stle): Submission {
             $submission = Submission::create($data + [
                 'company_id' => $branch->company_id,
                 'created_by' => $user->id,
                 'status' => SubmissionStatus::Draf,
                 'deviation_types' => [],
             ]);
-            $this->syncCollaterals($submission, $collaterals);
+            $this->syncCollaterals($submission, $collaterals, $stle);
 
             return $submission;
         });
@@ -143,10 +146,11 @@ class SubmissionController extends Controller
         $data = $this->validated($request, $user, $submission);
         $collaterals = Arr::pull($data, 'collaterals');
         unset($data['branch_id']);
+        $stle = $this->stleFor($submission->company);
 
-        DB::transaction(function () use ($submission, $data, $collaterals): void {
+        DB::transaction(function () use ($submission, $data, $collaterals, $stle): void {
             $submission->update($data);
-            $this->syncCollaterals($submission, $collaterals);
+            $this->syncCollaterals($submission, $collaterals, $stle);
         });
         $this->workflow->log($submission, $user, 'draf_diubah');
 
@@ -231,14 +235,13 @@ class SubmissionController extends Controller
             'collaterals' => ['required', 'array', 'min:1', 'max:20'],
             'collaterals.*.collateral_category_id' => ['required', $activeOrCurrent('collateral_categories', $currentCategoryIds)],
             'collaterals.*.description' => ['required', 'string', 'max:500'],
-            'collaterals.*.karat' => ['nullable', 'integer', 'between:1,24'],
-            'collaterals.*.appraisal' => ['nullable', 'numeric', 'min:0'],
+            'collaterals.*.karat' => ['required', 'integer', 'min:1', 'max:99'],
+            'collaterals.*.max_karat' => ['nullable', 'integer', 'min:1', 'max:99'],
+            'collaterals.*.net_weight' => ['required', 'numeric', 'min:0.01', 'max:99999'],
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_address' => ['nullable', 'string', 'max:500'],
             'disbursement' => ['required', 'numeric', 'min:0'],
             'total_outstanding' => ['nullable', 'numeric', 'min:0'],
-            'appraisal' => ['nullable', 'numeric', 'min:0'],
-            'stle' => ['nullable', 'numeric', 'min:0'],
             'ltv_requested' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'rate_requested' => ['nullable', 'numeric', 'min:0', 'max:99'],
             'reasons' => ['required', 'array', 'min:1'],
@@ -252,17 +255,24 @@ class SubmissionController extends Controller
             'collaterals.*.collateral_category_id' => 'kategori barang jaminan',
             'collaterals.*.description' => 'uraian barang jaminan',
             'collaterals.*.karat' => 'karat',
-            'collaterals.*.appraisal' => 'taksiran barang',
+            'collaterals.*.max_karat' => 'karat maksimal',
+            'collaterals.*.net_weight' => 'berat bersih',
         ]);
 
-        $karatCategories = CollateralCategory::where('requires_karat', true)->pluck('id')->all();
-        $missingKarat = collect($data['collaterals'])
-            ->filter(fn (array $item) => in_array((int) $item['collateral_category_id'], $karatCategories, true) && blank($item['karat'] ?? null))
+        $karatAboveMax = collect($data['collaterals'])
+            ->filter(fn (array $item) => (int) $item['karat'] > (int) ($item['max_karat'] ?? config('smart.max_karat')))
             ->keys()
-            ->mapWithKeys(fn (int|string $index) => ["collaterals.{$index}.karat" => 'Karat wajib diisi untuk barang jaminan ke-'.((int) $index + 1).'.']);
+            ->mapWithKeys(fn (int|string $index) => ["collaterals.{$index}.karat" => 'Karat barang jaminan ke-'.((int) $index + 1).' tidak boleh melebihi karat maksimal.']);
 
-        if ($missingKarat->isNotEmpty()) {
-            throw ValidationException::withMessages($missingKarat->all());
+        if ($karatAboveMax->isNotEmpty()) {
+            throw ValidationException::withMessages($karatAboveMax->all());
+        }
+
+        // LTV dan rate yang tidak diisi (atau 0) memakai nilai normal di master deviasi.
+        foreach (['ltv_requested', 'rate_requested'] as $field) {
+            if ((float) ($data[$field] ?? 0) <= 0) {
+                $data[$field] = null;
+            }
         }
 
         $data['collaterals'] = array_values($data['collaterals']);
@@ -279,33 +289,60 @@ class SubmissionController extends Controller
     private function formData(User $user, Submission $submission): array
     {
         $currentCategoryIds = $submission->exists ? $submission->collaterals()->pluck('collateral_category_id')->all() : [];
+        $branches = $submission->exists
+            ? Branch::with('company')->whereKey($submission->branch_id)->get()
+            : Branch::with('company')->whereIn('id', $user->draftingBranchIds())->orderBy('code')->get();
 
         return [
             'submission' => $submission,
             'products' => Product::where('is_active', true)->orWhere('id', $submission->product_id)->orderBy('code')->get(),
             'categories' => CollateralCategory::where('is_active', true)->orWhereIn('id', $currentCategoryIds)->orderBy('sort_order')->orderBy('id')->get(),
-            'branches' => Branch::whereIn('id', $user->draftingBranchIds())->orderBy('code')->get(),
+            'branches' => $branches,
+            // STLE normal per cabang (mengikuti perusahaannya) untuk menghitung taksiran langsung di formulir.
+            'stleByBranch' => $branches->mapWithKeys(fn (Branch $branch) => [$branch->id => $branch->company->currentStle()])->all(),
         ];
     }
 
     /**
-     * Simpan ulang seluruh barang jaminan pengajuan sesuai urutan di formulir.
+     * STLE yang dipakai menghitung taksiran: STLE normal perusahaan dari Master STLE.
      *
-     * @param  array<int, array{collateral_category_id: int|string, description: string, karat?: int|string|null, appraisal?: int|float|string|null}>  $items
+     * @throws ValidationException
      */
-    private function syncCollaterals(Submission $submission, array $items): void
+    private function stleFor(Company $company): float
+    {
+        return $company->currentStle() ?? throw ValidationException::withMessages([
+            'stle' => 'STLE '.$company->code.' belum diatur di Master STLE, sehingga taksiran tidak dapat dihitung. Hubungi Admin.',
+        ]);
+    }
+
+    /**
+     * Simpan ulang seluruh barang jaminan sesuai urutan di formulir dan hitung taksirannya:
+     * taksiran barang = (karat / karat maksimal) x STLE x berat bersih; total taksiran = jumlah taksiran barang.
+     *
+     * @param  array<int, array{collateral_category_id: int|string, description: string, karat: int|string, max_karat?: int|string|null, net_weight: int|float|string}>  $items
+     */
+    private function syncCollaterals(Submission $submission, array $items, float $stle): void
     {
         $submission->collaterals()->delete();
+        $total = 0.0;
 
         foreach (array_values($items) as $index => $item) {
+            $maxKarat = (int) ($item['max_karat'] ?? config('smart.max_karat')) ?: (int) config('smart.max_karat');
+            $appraisal = SubmissionCollateral::appraise((int) $item['karat'], $maxKarat, $stle, (float) $item['net_weight']);
+            $total += $appraisal;
+
             $submission->collaterals()->create([
                 'collateral_category_id' => (int) $item['collateral_category_id'],
                 'description' => $item['description'],
-                'karat' => filled($item['karat'] ?? null) ? (int) $item['karat'] : null,
-                'appraisal' => filled($item['appraisal'] ?? null) ? $item['appraisal'] : null,
+                'karat' => (int) $item['karat'],
+                'max_karat' => $maxKarat,
+                'net_weight' => $item['net_weight'],
+                'appraisal' => $appraisal,
                 'sort_order' => $index + 1,
             ]);
         }
+
+        $submission->update(['stle' => $stle, 'appraisal' => round($total, 2)]);
     }
 
     private function ensureCanCreate(User $user): void

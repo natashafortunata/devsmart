@@ -59,7 +59,21 @@
 <table class="header">
     <tr><td style="width:90px">Nomor</td><td>: {{ $number }}</td></tr>
     <tr><td>Tanggal</td><td>: {{ ($submission->submitted_at ?? $submission->created_at)->translatedFormat('d F Y') }}</td></tr>
-    <tr><td>Kepada</td><td>: {{ $submission->steps->map(fn ($step) => $step->roleLabel())->unique()->implode('; ') ?: '-' }}</td></tr>
+    @php $recipients = $submission->recipientLines(); @endphp
+    <tr>
+        <td>Kepada</td>
+        <td>
+            @if ($recipients === [])
+                : -
+            @else
+                <table class="plain">
+                    @foreach ($recipients as $recipient)
+                        <tr><td style="width:8px">{{ $loop->first ? ':' : '' }}</td><td style="width:14px">{{ $loop->iteration }}.</td><td>{{ $recipient }}</td></tr>
+                    @endforeach
+                </table>
+            @endif
+        </td>
+    </tr>
     <tr><td>Dari</td><td>: Kepala {{ $submission->branch->name }}</td></tr>
     <tr><td>Lampiran</td><td>: {{ $submission->attachments->count() }} berkas</td></tr>
     <tr><td>Perihal</td><td>: {{ $submission->perihal() }}</td></tr>
@@ -76,17 +90,18 @@
     <tr><td style="width:30%">Jenis transaksi / produk</td><td>{{ Submission::TRANSACTION_TYPES[$submission->transaction_type] }} / {{ $submission->product->name }}</td></tr>
 </table>
 <table class="grid" style="margin-top:6px">
-    <tr><th style="width:6%">No</th><th>Barang jaminan</th><th style="width:30%">Kategori</th><th style="width:8%">Karat</th><th style="width:16%">Taksiran</th></tr>
+    <tr><th style="width:5%">No</th><th>Barang jaminan</th><th style="width:25%">Kategori</th><th style="width:8%">Karat</th><th style="width:10%">Berat bersih</th><th style="width:15%">Taksiran</th></tr>
     @foreach ($submission->collaterals as $item)
-        <tr><td>{{ $loop->iteration }}</td><td>{{ $item->description }}</td><td>{{ $item->category->name }}</td><td>{{ $item->karat ? $item->karat.'K' : '-' }}</td><td style="text-align:right">{{ rupiah($item->appraisal, false) }}</td></tr>
+        <tr><td>{{ $loop->iteration }}</td><td>{{ $item->description }}</td><td>{{ $item->category->name }}</td><td>{{ $item->karatLabel() }}</td><td>{{ $item->net_weight !== null ? number_format((float) $item->net_weight, 2, ',', '.').' gr' : '-' }}</td><td style="text-align:right">{{ rupiah($item->appraisal, false) }}</td></tr>
     @endforeach
+    <tr><td colspan="5" style="text-align:right"><strong>Total taksiran</strong> (karat / karat maks. × STLE {{ rupiah($submission->stle, false) }} × berat bersih)</td><td style="text-align:right"><strong>{{ rupiah($submission->appraisal, false) }}</strong></td></tr>
 </table>
 <table class="grid" style="margin-top:6px">
     <tr><th style="width:30%">Komponen</th><th>Normal</th><th>Diajukan</th><th>Keterangan</th></tr>
     <tr><td>Pencairan / UP</td><td>maks. {{ rupiah($submission->loan_limit_normal, false) }}</td><td>{{ rupiah($submission->disbursement, false) }}</td><td>{{ in_array('limit', $submission->deviation_types ?? []) ? 'Deviasi Limit Transaksi' : 'Dalam limit Kepala Cabang' }}</td></tr>
-    <tr><td>Total taksiran (STLE {{ rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Sesuai formulir gadai</td></tr>
-    <tr><td>LTV</td><td>{{ persen($submission->ltv_normal) }}</td><td>{{ persen($submission->ltv_requested) }}</td><td>{{ in_array('ltv', $submission->deviation_types ?? []) ? 'Deviasi LTV' : 'Normal' }}</td></tr>
-    <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal) }}</td><td>{{ persen($submission->rate_requested) }}</td><td>{{ in_array('rate', $submission->deviation_types ?? []) ? 'Deviasi Rate' : 'Normal' }}</td></tr>
+    <tr><td>Total taksiran (STLE {{ rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Dihitung dari barang jaminan</td></tr>
+    <tr><td>LTV</td><td>{{ persen($submission->ltv_normal) }}</td><td>{{ persen($submission->ltv_requested ?? $submission->ltv_normal) }}</td><td>{{ in_array('ltv', $submission->deviation_types ?? []) ? 'Deviasi LTV' : 'Normal' }}</td></tr>
+    <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal) }}</td><td>{{ persen($submission->rate_requested ?? $submission->rate_normal) }}</td><td>{{ in_array('rate', $submission->deviation_types ?? []) ? 'Deviasi Rate' : 'Normal' }}</td></tr>
 </table>
 
 @if ($submission->isPerpanjangan() && $submission->existing_facility)

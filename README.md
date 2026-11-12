@@ -11,7 +11,10 @@
 - **Arsip**: pencarian (nomor memo, nomor SBG, cabang, jenis deviasi, status, tanggal), log unduhan, nomor SBG setelah disetujui, pengingat harian SBG dan unduh arsip, penghapusan arsip 1 tahun.
 - **Master (Admin)**: perusahaan (dengan unggah logo PNG/JPG untuk kop PDF), Master Area, Master Cabang, pengguna (buka kunci akun), Master Peranan, Master Pinjaman, Master Sewa, Master LTV, Master STLE, delegasi, dan log audit perubahan master.
 - **Produk Gadai** dan **Kategori Barang Jaminan**: master tersendiri (tambah, ubah, nonaktifkan, hapus bila belum dipakai pengajuan). Produk/kategori baru langsung muncul di Master Pinjaman, Master Sewa, Master LTV, dan formulir pengajuan.
-- **Barang jaminan lebih dari satu** per pengajuan: setiap barang punya kategori, uraian, karat (wajib untuk kategori bertanda wajib karat), dan taksiran. Deviasi LTV dibandingkan per kategori, lalu diambil level tertinggi.
+- **Barang jaminan lebih dari satu** per pengajuan: setiap barang punya kategori, uraian, karat, karat maksimal (bawaan 24), dan berat bersih. Deviasi LTV dibandingkan per kategori, lalu diambil level tertinggi.
+- **Taksiran dihitung sistem**: taksiran barang = (karat / karat maksimal) × STLE × berat bersih, dengan STLE dari Master STLE perusahaan. Total taksiran = jumlah taksiran semua barang.
+- **Nilai bawaan**: LTV dan rate sewa yang dikosongkan (atau 0) memakai nilai normal dari master deviasi.
+- **Kepada** pada memo ditulis berurutan sesuai rute, mis. Direktur PT dengan nama perusahaannya dan Direktur Utama dengan nama Holding (`SMART_HOLDING_NAME`, bawaan PT. Gemilang Hartadinata Abadi).
 - **Master Peranan** (khusus Admin) punya tiga tab:
   - Jabatan wewenang.
   - Hak akses menu: per peran tiap menu diatur Tidak ada, Lihat, atau Ubah. Akses minimum untuk transaksi peran tersebut (🔒) tidak bisa dicabut.

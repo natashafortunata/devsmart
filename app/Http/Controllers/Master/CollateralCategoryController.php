@@ -46,15 +46,15 @@ class CollateralCategoryController extends Controller
     }
 
     /**
-     * @return array{name: string, sort_order: int, requires_karat: bool}
+     * Karat kini diisi untuk setiap barang (dipakai rumus taksiran), sehingga kategori tidak lagi menandai wajib karat.
+     *
+     * @return array{name: string, sort_order: int}
      */
     private function validated(Request $request): array
     {
-        $data = $request->validate([
+        return $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sort_order' => ['required', 'integer', 'min:1', 'max:999'],
         ], [], ['name' => 'nama kategori', 'sort_order' => 'nomor urut']);
-
-        return $data + ['requires_karat' => $request->boolean('requires_karat')];
     }
 }

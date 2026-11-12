@@ -48,6 +48,13 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertMatchesRegularExpression('#^DEV/\d{4}/C01011/001$#', $submission->number);
         $this->assertTrue($submission->requires_wet_signature);
         $this->assertSame(['area_manager', 'direktur_pt', 'gm_sd', 'direktur_utama'], $submission->steps->pluck('role.value')->all());
+        $this->assertSame([
+            'Area Manager',
+            'Direktur '.$submission->company->name,
+            'GM Sales & Distribution',
+            'Direktur Utama PT. Gemilang Hartadinata Abadi',
+        ], $submission->recipientLines());
+        $this->assertSame('15265468.75', $submission->appraisal);
         $this->assertSame(ApprovalStep::STATUS_MANUAL, $submission->steps->firstWhere('role.value', 'direktur_pt')->status);
 
         foreach (['am.sulsel', 'gm.sd', 'dirut'] as $approver) {
@@ -199,13 +206,12 @@ class SubmissionWorkflowTest extends TestCase
             'collaterals' => [[
                 'collateral_category_id' => CollateralCategory::where('sort_order', 5)->value('id'),
                 'karat' => 21,
+                'net_weight' => 8.21,
                 'description' => '1 pcs kalung 21K, berat 8,51 / 8,21 gram',
-                'appraisal' => 15_265_469,
             ]],
             'customer_name' => 'HJ NINI DG BULAENG',
             'customer_address' => 'PATTALASSANG',
             'disbursement' => 13_900_000,
-            'appraisal' => 15_265_469,
             'ltv_requested' => $ltv,
             'reasons' => ['Menarik minat masyarakat untuk menitipkan barang gadai emas.'],
         ])->assertSessionHasNoErrors();
@@ -239,8 +245,8 @@ class SubmissionWorkflowTest extends TestCase
             'transaction_type' => 'gadai_baru',
             'product_id' => Product::where('code', 'REG')->value('id'),
             'collaterals' => [
-                ['collateral_category_id' => $categories[0]->id, 'description' => '1 pcs LM Emasku 10 gram', 'appraisal' => 9_000_000],
-                ['collateral_category_id' => $categories[4]->id, 'description' => '1 pcs cincin 18K, berat 3,10 gram', 'karat' => 18, 'appraisal' => 4_000_000],
+                ['collateral_category_id' => $categories[0]->id, 'description' => '1 pcs LM Emasku 10 gram', 'karat' => 24, 'net_weight' => 10],
+                ['collateral_category_id' => $categories[4]->id, 'description' => '1 pcs cincin 18K, berat 3,10 gram', 'karat' => 18, 'max_karat' => 24, 'net_weight' => 3.1],
             ],
             'customer_name' => 'Nasabah Dua Barang',
             'disbursement' => 12_000_000,
@@ -250,22 +256,61 @@ class SubmissionWorkflowTest extends TestCase
 
         $submission = Submission::latest('id')->first();
         $this->assertSame(['1 pcs LM Emasku 10 gram', '1 pcs cincin 18K, berat 3,10 gram'], $submission->collaterals->pluck('description')->all());
+
+        // Taksiran per barang = (karat / 24) x STLE 2.125.000 x berat bersih; total = jumlah taksiran barang.
+        $this->assertSame(['21250000.00', '4940625.00'], $submission->collaterals->pluck('appraisal')->all());
+        $this->assertSame('26190625.00', $submission->appraisal);
+        $this->assertSame('2125000.00', $submission->stle);
         $this->assertSame($combined, app(SubmissionWorkflow::class)->evaluate($submission)['deviations']['ltv']['level'] ?? null);
 
         $this->actingAs($user)->get(route('submissions.show', $submission))->assertOk()
             ->assertSeeInOrder(['Barang jaminan (2)', '1 pcs LM Emasku 10 gram', '1 pcs cincin 18K']);
         $this->actingAs($user)->get(route('submissions.pdf', $submission))->assertOk();
 
-        // Karat wajib untuk kategori perhiasan non produk Hartadinata.
-        $this->actingAs($user)->put(route('submissions.update', $submission), [
+        // Karat dan berat bersih wajib untuk setiap barang (dipakai rumus taksiran); karat tidak boleh melebihi karat maksimal.
+        $update = fn (array $item) => $this->actingAs($user)->put(route('submissions.update', $submission), [
             'transaction_type' => 'gadai_baru',
             'product_id' => $submission->product_id,
-            'collaterals' => [['collateral_category_id' => $categories[4]->id, 'description' => 'Gelang tanpa karat']],
+            'collaterals' => [['collateral_category_id' => $categories[0]->id, 'description' => 'LM Emasku'] + $item],
             'customer_name' => 'Nasabah Dua Barang',
             'disbursement' => 12_000_000,
             'reasons' => ['Ubah barang.'],
-        ])->assertSessionHasErrors('collaterals.0.karat');
+        ]);
+        $update(['net_weight' => 5])->assertSessionHasErrors('collaterals.0.karat');
+        $update(['karat' => 24])->assertSessionHasErrors('collaterals.0.net_weight');
+        $update(['karat' => 25, 'net_weight' => 5])->assertSessionHasErrors('collaterals.0.karat');
         $this->assertCount(2, $submission->fresh()->collaterals);
+    }
+
+    public function test_empty_ltv_and_rate_use_normal_values_and_memo_lists_recipients(): void
+    {
+        $user = $this->user('kacab.jnp');
+
+        $this->actingAs($user)->post(route('submissions.store'), [
+            'transaction_type' => 'gadai_baru',
+            'product_id' => Product::where('code', 'REG')->value('id'),
+            'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => '12 pcs Emasku', 'karat' => 24, 'net_weight' => 30]],
+            'customer_name' => 'Nasabah LTV Kosong',
+            'disbursement' => 62_916_000,
+            'ltv_requested' => 0,
+            'rate_requested' => '',
+            'reasons' => ['Nasabah aktif.'],
+        ])->assertSessionHasNoErrors();
+
+        $submission = Submission::latest('id')->first();
+        $this->assertNull($submission->ltv_requested);
+        $this->assertNull($submission->rate_requested);
+        $this->assertArrayNotHasKey('ltv', app(SubmissionWorkflow::class)->evaluate($submission)['deviations']);
+        $this->actingAs($user)->get(route('submissions.show', $submission))->assertOk()->assertSee('98,00%')->assertSee('(normal)');
+
+        foreach (AttachmentType::required() as $type) {
+            $this->actingAs($user)->post(route('attachments.store', $submission), ['type' => $type->value, 'files' => [UploadedFile::fake()->image($type->value.'.jpg', 40, 40)]]);
+        }
+        $this->submit($submission, 'kacab.jnp');
+
+        $submission->refresh()->load('steps', 'company');
+        $this->assertSame('98.00', $submission->ltv_normal);
+        $this->assertSame(['Area Manager'], $submission->recipientLines());
     }
 
     public function test_penaksir_submits_only_with_kepala_cabang_delegation(): void
