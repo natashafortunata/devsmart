@@ -38,8 +38,8 @@ class DeviationMasterController extends Controller
         $positions = ApprovalPosition::byCode();
 
         $groups = $config['group'] === 'product_id'
-            ? Product::orderBy('id')->get()->map(fn (Product $product) => ['id' => $product->id, 'name' => $product->name])
-            : CollateralCategory::orderBy('sort_order')->get()->map(fn (CollateralCategory $category) => ['id' => $category->id, 'name' => $category->name]);
+            ? Product::orderBy('code')->get()->map(fn (Product $product) => ['id' => $product->id, 'name' => $product->code.' · '.$product->name, 'active' => $product->is_active])
+            : CollateralCategory::orderBy('sort_order')->orderBy('id')->get()->map(fn (CollateralCategory $category) => ['id' => $category->id, 'name' => $category->sort_order.'. '.$category->name, 'active' => $category->is_active]);
 
         $rows = $config['model']::where('company_id', $company->id)->get()
             ->sortBy(fn (Model $row) => $positions[$row->level]->rank ?? 99)

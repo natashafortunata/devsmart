@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Enums\AttachmentType;
 use App\Enums\SubmissionStatus;
+use App\Models\ApprovalPosition;
 use App\Models\ApprovalStep;
 use App\Models\CollateralCategory;
 use App\Models\Delegation;
 use App\Models\Product;
 use App\Models\Submission;
 use App\Models\User;
+use App\Services\DeviationEvaluator;
+use App\Services\SubmissionWorkflow;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -193,11 +196,14 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($user)->post(route('submissions.store'), [
             'transaction_type' => 'perpanjangan',
             'product_id' => Product::where('code', 'REG')->value('id'),
-            'collateral_category_id' => CollateralCategory::where('sort_order', 5)->value('id'),
-            'karat' => 21,
+            'collaterals' => [[
+                'collateral_category_id' => CollateralCategory::where('sort_order', 5)->value('id'),
+                'karat' => 21,
+                'description' => '1 pcs kalung 21K, berat 8,51 / 8,21 gram',
+                'appraisal' => 15_265_469,
+            ]],
             'customer_name' => 'HJ NINI DG BULAENG',
             'customer_address' => 'PATTALASSANG',
-            'collateral_description' => '1 pcs kalung 21K, berat 8,51 / 8,21 gram',
             'disbursement' => 13_900_000,
             'appraisal' => 15_265_469,
             'ltv_requested' => $ltv,
@@ -214,6 +220,52 @@ class SubmissionWorkflowTest extends TestCase
         }
 
         return $submission;
+    }
+
+    public function test_submission_accepts_multiple_collaterals_and_uses_highest_ltv_level(): void
+    {
+        $user = $this->user('kacab.jnp');
+        $categories = CollateralCategory::orderBy('sort_order')->get();
+        $evaluator = app(DeviationEvaluator::class);
+        $company = $user->branch->company;
+        $levelFor = fn (array $categoryIds) => $evaluator->evaluate($company, null, $categoryIds, null, 93, null)['deviations']['ltv']['level'] ?? null;
+        $positions = ApprovalPosition::byCode();
+        $rank = fn (?string $code) => $code ? $positions[$code]->rank : 0;
+
+        $combined = $levelFor([$categories[0]->id, $categories[4]->id]);
+        $this->assertSame(max($rank($levelFor([$categories[0]->id])), $rank($levelFor([$categories[4]->id]))), $rank($combined));
+
+        $this->actingAs($user)->post(route('submissions.store'), [
+            'transaction_type' => 'gadai_baru',
+            'product_id' => Product::where('code', 'REG')->value('id'),
+            'collaterals' => [
+                ['collateral_category_id' => $categories[0]->id, 'description' => '1 pcs LM Emasku 10 gram', 'appraisal' => 9_000_000],
+                ['collateral_category_id' => $categories[4]->id, 'description' => '1 pcs cincin 18K, berat 3,10 gram', 'karat' => 18, 'appraisal' => 4_000_000],
+            ],
+            'customer_name' => 'Nasabah Dua Barang',
+            'disbursement' => 12_000_000,
+            'ltv_requested' => 93,
+            'reasons' => ['Dua barang jaminan dalam satu SBG.'],
+        ])->assertSessionHasNoErrors();
+
+        $submission = Submission::latest('id')->first();
+        $this->assertSame(['1 pcs LM Emasku 10 gram', '1 pcs cincin 18K, berat 3,10 gram'], $submission->collaterals->pluck('description')->all());
+        $this->assertSame($combined, app(SubmissionWorkflow::class)->evaluate($submission)['deviations']['ltv']['level'] ?? null);
+
+        $this->actingAs($user)->get(route('submissions.show', $submission))->assertOk()
+            ->assertSeeInOrder(['Barang jaminan (2)', '1 pcs LM Emasku 10 gram', '1 pcs cincin 18K']);
+        $this->actingAs($user)->get(route('submissions.pdf', $submission))->assertOk();
+
+        // Karat wajib untuk kategori perhiasan non produk Hartadinata.
+        $this->actingAs($user)->put(route('submissions.update', $submission), [
+            'transaction_type' => 'gadai_baru',
+            'product_id' => $submission->product_id,
+            'collaterals' => [['collateral_category_id' => $categories[4]->id, 'description' => 'Gelang tanpa karat']],
+            'customer_name' => 'Nasabah Dua Barang',
+            'disbursement' => 12_000_000,
+            'reasons' => ['Ubah barang.'],
+        ])->assertSessionHasErrors('collaterals.0.karat');
+        $this->assertCount(2, $submission->fresh()->collaterals);
     }
 
     public function test_penaksir_submits_only_with_kepala_cabang_delegation(): void

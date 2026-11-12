@@ -15,7 +15,7 @@ class SubmissionPdf
 
     public function render(Submission $submission): string
     {
-        $submission->loadMissing(['company', 'branch', 'product', 'category', 'attachments', 'steps.decider', 'steps.signature', 'signatures']);
+        $submission->loadMissing(['company', 'branch', 'product', 'collaterals.category', 'attachments', 'steps.decider', 'steps.signature', 'signatures']);
 
         $submitterSignature = $submission->signatures->firstWhere('action', 'mengajukan');
         $signatureImages = [];

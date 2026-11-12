@@ -10,6 +10,8 @@
 - **PDF final tiga lembar**: memo, persetujuan lanjutan (Holding), lampiran; setiap tanda tangan memiliki QR yang dapat diverifikasi publik di `/verifikasi/{kode}`.
 - **Arsip**: pencarian (nomor memo, nomor SBG, cabang, jenis deviasi, status, tanggal), log unduhan, nomor SBG setelah disetujui, pengingat harian SBG dan unduh arsip, penghapusan arsip 1 tahun.
 - **Master (Admin)**: perusahaan (dengan unggah logo PNG/JPG untuk kop PDF), Master Area, Master Cabang, pengguna (buka kunci akun), Master Peranan, Master Pinjaman, Master Sewa, Master LTV, Master STLE, delegasi, dan log audit perubahan master.
+- **Produk Gadai** dan **Kategori Barang Jaminan**: master tersendiri (tambah, ubah, nonaktifkan, hapus bila belum dipakai pengajuan). Produk/kategori baru langsung muncul di Master Pinjaman, Master Sewa, Master LTV, dan formulir pengajuan.
+- **Barang jaminan lebih dari satu** per pengajuan: setiap barang punya kategori, uraian, karat (wajib untuk kategori bertanda wajib karat), dan taksiran. Deviasi LTV dibandingkan per kategori, lalu diambil level tertinggi.
 - **Master Peranan** (khusus Admin) punya tiga tab:
   - Jabatan wewenang.
   - Hak akses menu: per peran tiap menu diatur Tidak ada, Lihat, atau Ubah. Akses minimum untuk transaksi peran tersebut (🔒) tidak bisa dicabut.

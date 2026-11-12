@@ -74,12 +74,17 @@
 <h2>B. Data transaksi dan deviasi</h2>
 <table class="grid">
     <tr><td style="width:30%">Jenis transaksi / produk</td><td>{{ Submission::TRANSACTION_TYPES[$submission->transaction_type] }} / {{ $submission->product->name }}</td></tr>
-    <tr><td>Barang jaminan</td><td>{{ $submission->collateral_description }} ({{ $submission->category->name }}{{ $submission->karat ? ', '.$submission->karat.'K' : '' }})</td></tr>
+</table>
+<table class="grid" style="margin-top:6px">
+    <tr><th style="width:6%">No</th><th>Barang jaminan</th><th style="width:30%">Kategori</th><th style="width:8%">Karat</th><th style="width:16%">Taksiran</th></tr>
+    @foreach ($submission->collaterals as $item)
+        <tr><td>{{ $loop->iteration }}</td><td>{{ $item->description }}</td><td>{{ $item->category->name }}</td><td>{{ $item->karat ? $item->karat.'K' : '-' }}</td><td style="text-align:right">{{ rupiah($item->appraisal, false) }}</td></tr>
+    @endforeach
 </table>
 <table class="grid" style="margin-top:6px">
     <tr><th style="width:30%">Komponen</th><th>Normal</th><th>Diajukan</th><th>Keterangan</th></tr>
     <tr><td>Pencairan / UP</td><td>maks. {{ rupiah($submission->loan_limit_normal, false) }}</td><td>{{ rupiah($submission->disbursement, false) }}</td><td>{{ in_array('limit', $submission->deviation_types ?? []) ? 'Deviasi Limit Transaksi' : 'Dalam limit Kepala Cabang' }}</td></tr>
-    <tr><td>Taksiran (STLE {{ rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Sesuai formulir gadai</td></tr>
+    <tr><td>Total taksiran (STLE {{ rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Sesuai formulir gadai</td></tr>
     <tr><td>LTV</td><td>{{ persen($submission->ltv_normal) }}</td><td>{{ persen($submission->ltv_requested) }}</td><td>{{ in_array('ltv', $submission->deviation_types ?? []) ? 'Deviasi LTV' : 'Normal' }}</td></tr>
     <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal) }}</td><td>{{ persen($submission->rate_requested) }}</td><td>{{ in_array('rate', $submission->deviation_types ?? []) ? 'Deviasi Rate' : 'Normal' }}</td></tr>
 </table>

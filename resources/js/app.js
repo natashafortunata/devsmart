@@ -63,23 +63,51 @@ Alpine.data('signatureForm', () => ({
 /**
  * Form pengajuan: evaluasi deviasi langsung dari Master Pinjaman, Master Sewa, dan Master LTV.
  */
+const blankCollateral = () => ({ collateral_category_id: '', description: '', karat: '', appraisal: '' });
+
 Alpine.data('submissionForm', (config) => ({
     transactionType: config.transactionType,
-    requiresKarat: false,
     reasons: config.reasons.length ? config.reasons : [''],
+    collaterals: [],
+    nextKey: 0,
     evaluation: null,
     loading: false,
     timer: null,
 
     init() {
-        this.updateKarat();
+        const items = config.collaterals?.length ? config.collaterals : [blankCollateral()];
+        this.collaterals = items.map((item) => this.withKey({ ...blankCollateral(), ...item }));
         this.evaluate();
     },
 
-    updateKarat() {
-        const select = this.$refs.category;
-        const option = select?.options[select.selectedIndex];
-        this.requiresKarat = option?.dataset.karat === '1';
+    withKey(item) {
+        item.key = this.nextKey++;
+        item.collateral_category_id = item.collateral_category_id === null ? '' : String(item.collateral_category_id);
+        return item;
+    },
+
+    /** Barang jaminan bisa lebih dari satu dalam satu SBG. */
+    addCollateral() {
+        this.collaterals.push(this.withKey(blankCollateral()));
+        this.$nextTick(() => {
+            const selects = this.$root.querySelectorAll('[data-collateral-category]');
+            selects[selects.length - 1]?.focus();
+        });
+    },
+
+    removeCollateral(index) {
+        if (this.collaterals.length > 1) {
+            this.collaterals.splice(index, 1);
+            this.queueEvaluate();
+        }
+    },
+
+    requiresKarat(item) {
+        return config.karatCategories.includes(Number(item.collateral_category_id));
+    },
+
+    get totalAppraisal() {
+        return this.collaterals.reduce((sum, item) => sum + (Number(item.appraisal) || 0), 0);
     },
 
     addReason() {
@@ -106,9 +134,14 @@ Alpine.data('submissionForm', (config) => ({
         const form = this.$root.closest('form') ?? this.$root;
         const data = new FormData(form);
         const payload = new URLSearchParams();
-        ['branch_id', 'product_id', 'collateral_category_id', 'disbursement', 'ltv_requested', 'rate_requested'].forEach((key) => {
+        ['branch_id', 'product_id', 'disbursement', 'ltv_requested', 'rate_requested'].forEach((key) => {
             if (data.get(key)) {
                 payload.append(key, data.get(key));
+            }
+        });
+        this.collaterals.forEach((item) => {
+            if (item.collateral_category_id) {
+                payload.append('collateral_category_ids[]', item.collateral_category_id);
             }
         });
 

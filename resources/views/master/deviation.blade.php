@@ -13,9 +13,9 @@
 
     <div class="mt-5 grid gap-5 lg:grid-cols-2">
         @foreach ($groups as $group)
-            <div class="card overflow-hidden" x-data="{ adding: false }">
+            <div id="grup-{{ $group['id'] }}" class="card scroll-mt-24 overflow-hidden" x-data="{ adding: false }">
                 <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-                    <h3 class="font-semibold text-slate-900">{{ $group['name'] }}</h3>
+                    <h3 class="font-semibold text-slate-900">{{ $group['name'] }}@unless ($group['active'])<span class="ml-2 text-xs font-normal text-slate-400">(nonaktif)</span>@endunless</h3>
                     @can('menu', [$type, 'edit'])
                     <button type="button" class="btn btn-secondary btn-sm" @click="adding = !adding">+ Baris</button>
                     @endcan

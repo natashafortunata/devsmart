@@ -15,8 +15,8 @@ use Illuminate\Support\Collection;
 
 #[Fillable([
     'number', 'company_id', 'branch_id', 'created_by', 'submitted_by', 'status', 'current_sequence',
-    'deviation_types', 'transaction_type', 'product_id', 'collateral_category_id', 'karat',
-    'customer_name', 'customer_address', 'collateral_description', 'disbursement', 'total_outstanding',
+    'deviation_types', 'transaction_type', 'product_id',
+    'customer_name', 'customer_address', 'disbursement', 'total_outstanding',
     'appraisal', 'stle', 'loan_limit_normal', 'ltv_normal', 'ltv_requested', 'rate_normal', 'rate_requested',
     'existing_facility', 'reasons', 'route_level', 'requires_wet_signature', 'wet_signature_path',
     'wet_signature_uploaded_by', 'wet_signature_uploaded_at', 'sbg_number', 'sbg_updated_by', 'sbg_updated_at',
@@ -103,11 +103,25 @@ class Submission extends Model
     }
 
     /**
-     * @return BelongsTo<CollateralCategory, $this>
+     * Barang jaminan dalam pengajuan (bisa lebih dari satu).
+     *
+     * @return HasMany<SubmissionCollateral, $this>
      */
-    public function category(): BelongsTo
+    public function collaterals(): HasMany
     {
-        return $this->belongsTo(CollateralCategory::class, 'collateral_category_id');
+        return $this->hasMany(SubmissionCollateral::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Ringkasan barang jaminan untuk daftar dan notifikasi, mis. "2 barang: kalung 21K; cincin 18K".
+     */
+    public function collateralSummary(): string
+    {
+        $items = $this->collaterals;
+
+        return $items->count() === 1
+            ? $items->first()->description
+            : $items->count().' barang: '.$items->pluck('description')->implode('; ');
     }
 
     /**

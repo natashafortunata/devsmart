@@ -30,7 +30,10 @@ class DeviationEvaluator
      *     errors: array<int, string>
      * }
      */
-    public function evaluate(Company $company, ?int $productId, ?int $categoryId, ?float $disbursement, ?float $ltv, ?float $rate): array
+    /**
+     * @param  array<int, int|string|null>  $categoryIds  Kategori setiap barang jaminan; LTV dibandingkan per kategori dan diambil level tertinggi.
+     */
+    public function evaluate(Company $company, ?int $productId, array $categoryIds, ?float $disbursement, ?float $ltv, ?float $rate): array
     {
         $positions = ApprovalPosition::byCode();
         $rankOf = fn (string $code) => $positions[$code]->rank ?? ApprovalPosition::NORMAL_RANK;
@@ -70,21 +73,35 @@ class DeviationEvaluator
             }
         }
 
-        if ($categoryId) {
-            $ltvRows = LtvLimit::where('company_id', $company->id)->where('collateral_category_id', $categoryId)->get();
-            $normals['ltv'] = $this->float($ltvRows->first(fn (LtvLimit $limit) => $isNormal($limit->level))?->max_ltv);
+        $categoryIds = collect($categoryIds)->filter()->map(fn (int|string $id) => (int) $id)->unique()->values();
+        $ltvRowsByCategory = LtvLimit::where('company_id', $company->id)->whereIn('collateral_category_id', $categoryIds)->get()->groupBy('collateral_category_id');
 
-            if ($ltv !== null && $normals['ltv'] !== null && round($ltv, 2) > $normals['ltv']) {
-                $row = $ltvRows->first(fn (LtvLimit $limit) => ! $isNormal($limit->level)
-                    && round($ltv, 2) >= (float) $limit->min_ltv && round($ltv, 2) <= (float) $limit->max_ltv);
+        foreach ($categoryIds as $categoryId) {
+            $ltvRows = $ltvRowsByCategory->get($categoryId, collect());
+            $categoryNormal = $this->float($ltvRows->first(fn (LtvLimit $limit) => $isNormal($limit->level))?->max_ltv);
 
-                if ($row === null) {
-                    $errors[] = 'LTV di atas batas tertinggi Master LTV sehingga tidak dapat diajukan. Hubungi Admin jika batas perlu diubah.';
-                } else {
-                    $deviations[DeviationType::Ltv->value] = $row->level;
-                }
+            if ($categoryNormal === null) {
+                continue;
+            }
+
+            // Beberapa kategori: LTV normal yang berlaku adalah yang paling ketat.
+            $normals['ltv'] = $normals['ltv'] === null ? $categoryNormal : min($normals['ltv'], $categoryNormal);
+
+            if ($ltv === null || round($ltv, 2) <= $categoryNormal) {
+                continue;
+            }
+
+            $row = $ltvRows->first(fn (LtvLimit $limit) => ! $isNormal($limit->level)
+                && round($ltv, 2) >= (float) $limit->min_ltv && round($ltv, 2) <= (float) $limit->max_ltv);
+
+            if ($row === null) {
+                $errors[] = 'LTV di atas batas tertinggi Master LTV sehingga tidak dapat diajukan. Hubungi Admin jika batas perlu diubah.';
+            } elseif (! isset($deviations[DeviationType::Ltv->value]) || $rankOf($row->level) > $rankOf($deviations[DeviationType::Ltv->value])) {
+                $deviations[DeviationType::Ltv->value] = $row->level;
             }
         }
+
+        $errors = array_values(array_unique($errors));
 
         $highest = collect($deviations)->sortByDesc(fn (string $code) => $rankOf($code))->first();
         $highestPosition = $highest ? $positions[$highest] ?? null : null;

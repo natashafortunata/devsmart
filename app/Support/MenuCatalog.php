@@ -29,6 +29,8 @@ class MenuCatalog
         'area' => ['label' => 'Area', 'group' => 'Organisasi', 'levels' => [self::VIEW, self::EDIT]],
         'cabang' => ['label' => 'Cabang', 'group' => 'Organisasi', 'levels' => [self::VIEW, self::EDIT]],
         'pengguna' => ['label' => 'Pengguna', 'group' => 'Organisasi', 'levels' => [self::VIEW, self::EDIT]],
+        'produk' => ['label' => 'Produk Gadai', 'group' => 'Produk & jaminan', 'levels' => [self::VIEW, self::EDIT]],
+        'kategori_jaminan' => ['label' => 'Kategori Barang Jaminan', 'group' => 'Produk & jaminan', 'levels' => [self::VIEW, self::EDIT]],
         'pinjaman' => ['label' => 'Master Pinjaman', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
         'sewa' => ['label' => 'Master Sewa', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
         'ltv' => ['label' => 'Master LTV', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],

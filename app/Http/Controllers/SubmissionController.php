@@ -18,12 +18,16 @@ use App\Services\SignatureService;
 use App\Services\SubmissionPdf;
 use App\Services\SubmissionWorkflow;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class SubmissionController extends Controller
@@ -68,14 +72,20 @@ class SubmissionController extends Controller
         $this->ensureCanCreate($user);
 
         $data = $this->validated($request, $user);
+        $collaterals = Arr::pull($data, 'collaterals');
         $branch = Branch::findOrFail($data['branch_id']);
 
-        $submission = Submission::create($data + [
-            'company_id' => $branch->company_id,
-            'created_by' => $user->id,
-            'status' => SubmissionStatus::Draf,
-            'deviation_types' => [],
-        ]);
+        $submission = DB::transaction(function () use ($data, $collaterals, $branch, $user): Submission {
+            $submission = Submission::create($data + [
+                'company_id' => $branch->company_id,
+                'created_by' => $user->id,
+                'status' => SubmissionStatus::Draf,
+                'deviation_types' => [],
+            ]);
+            $this->syncCollaterals($submission, $collaterals);
+
+            return $submission;
+        });
 
         $this->workflow->log($submission, $user, 'draf_dibuat');
 
@@ -96,7 +106,7 @@ class SubmissionController extends Controller
     {
         $this->ensureCanView($request->user(), $submission);
 
-        $submission->load(['company', 'branch.area', 'product', 'category', 'creator', 'submitter', 'attachments', 'steps.decider', 'steps.signature', 'signatures', 'logs.user', 'sbgUpdater']);
+        $submission->load(['company', 'branch.area', 'product', 'collaterals.category', 'creator', 'submitter', 'attachments', 'steps.decider', 'steps.signature', 'signatures', 'logs.user', 'sbgUpdater']);
 
         $user = $request->user();
         $actionableStep = $submission->steps->first(fn ($step) => $router->canAct($user, $step));
@@ -130,9 +140,14 @@ class SubmissionController extends Controller
         $user = $request->user();
         abort_unless($this->canEdit($user, $submission), 403, 'Pengajuan ini tidak dapat diubah.');
 
-        $data = $this->validated($request, $user);
+        $data = $this->validated($request, $user, $submission);
+        $collaterals = Arr::pull($data, 'collaterals');
         unset($data['branch_id']);
-        $submission->update($data);
+
+        DB::transaction(function () use ($submission, $data, $collaterals): void {
+            $submission->update($data);
+            $this->syncCollaterals($submission, $collaterals);
+        });
         $this->workflow->log($submission, $user, 'draf_diubah');
 
         return redirect()->route('submissions.show', $submission)->with('success', 'Perubahan tersimpan.');
@@ -179,7 +194,7 @@ class SubmissionController extends Controller
         return response()->json($evaluator->evaluate(
             $branch->company,
             $request->integer('product_id') ?: null,
-            $request->integer('collateral_category_id') ?: null,
+            array_filter((array) $request->input('collateral_category_ids', [])),
             $number('disbursement'),
             $number('ltv_requested'),
             $number('rate_requested'),
@@ -199,20 +214,27 @@ class SubmissionController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validated(Request $request, User $user): array
+    private function validated(Request $request, User $user, ?Submission $submission = null): array
     {
         $facilityRules = collect(Submission::EXISTING_FACILITY_FIELDS)->keys()->mapWithKeys(fn (string $key) => ["existing_facility.{$key}" => ['nullable', 'string', 'max:255']])->all();
         $branchIds = $user->draftingBranchIds();
 
+        // Produk/kategori nonaktif tidak dapat dipilih lagi, kecuali sudah tercatat pada pengajuan yang sedang diubah.
+        $currentCategoryIds = $submission?->collaterals()->pluck('collateral_category_id')->all() ?? [];
+        $activeOrCurrent = fn (string $table, array $currentIds) => Rule::exists($table, 'id')
+            ->where(fn (QueryBuilder $query) => $query->where(fn (QueryBuilder $inner) => $inner->where('is_active', true)->orWhereIn('id', $currentIds)));
+
         $data = $request->validate([
             'branch_id' => [$branchIds->count() > 1 && $request->isMethod('post') ? 'required' : 'nullable', Rule::in($branchIds->all())],
             'transaction_type' => ['required', Rule::in(array_keys(Submission::TRANSACTION_TYPES))],
-            'product_id' => ['required', 'exists:products,id'],
-            'collateral_category_id' => ['required', 'exists:collateral_categories,id'],
-            'karat' => ['nullable', 'integer', 'between:1,24'],
+            'product_id' => ['required', $activeOrCurrent('products', array_filter([$submission?->product_id]))],
+            'collaterals' => ['required', 'array', 'min:1', 'max:20'],
+            'collaterals.*.collateral_category_id' => ['required', $activeOrCurrent('collateral_categories', $currentCategoryIds)],
+            'collaterals.*.description' => ['required', 'string', 'max:500'],
+            'collaterals.*.karat' => ['nullable', 'integer', 'between:1,24'],
+            'collaterals.*.appraisal' => ['nullable', 'numeric', 'min:0'],
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_address' => ['nullable', 'string', 'max:500'],
-            'collateral_description' => ['required', 'string', 'max:500'],
             'disbursement' => ['required', 'numeric', 'min:0'],
             'total_outstanding' => ['nullable', 'numeric', 'min:0'],
             'appraisal' => ['nullable', 'numeric', 'min:0'],
@@ -221,14 +243,29 @@ class SubmissionController extends Controller
             'rate_requested' => ['nullable', 'numeric', 'min:0', 'max:99'],
             'reasons' => ['required', 'array', 'min:1'],
             'reasons.*' => ['nullable', 'string', 'max:2000'],
-        ] + $facilityRules, [], [
+        ] + $facilityRules, [
+            'collaterals.required' => 'Isi minimal satu barang jaminan.',
+        ], [
             'customer_name' => 'nama nasabah',
-            'collateral_description' => 'barang jaminan',
             'disbursement' => 'pencairan / UP',
             'product_id' => 'produk gadai',
-            'collateral_category_id' => 'kategori barang jaminan',
+            'collaterals.*.collateral_category_id' => 'kategori barang jaminan',
+            'collaterals.*.description' => 'uraian barang jaminan',
+            'collaterals.*.karat' => 'karat',
+            'collaterals.*.appraisal' => 'taksiran barang',
         ]);
 
+        $karatCategories = CollateralCategory::where('requires_karat', true)->pluck('id')->all();
+        $missingKarat = collect($data['collaterals'])
+            ->filter(fn (array $item) => in_array((int) $item['collateral_category_id'], $karatCategories, true) && blank($item['karat'] ?? null))
+            ->keys()
+            ->mapWithKeys(fn (int|string $index) => ["collaterals.{$index}.karat" => 'Karat wajib diisi untuk barang jaminan ke-'.((int) $index + 1).'.']);
+
+        if ($missingKarat->isNotEmpty()) {
+            throw ValidationException::withMessages($missingKarat->all());
+        }
+
+        $data['collaterals'] = array_values($data['collaterals']);
         $data['reasons'] = array_values(array_filter($data['reasons'], fn (?string $reason) => filled($reason)));
         $data['existing_facility'] = $data['transaction_type'] === 'perpanjangan' ? array_filter($data['existing_facility'] ?? [], 'filled') : null;
         $data['branch_id'] = $data['branch_id'] ?? $branchIds->first();
@@ -241,12 +278,34 @@ class SubmissionController extends Controller
      */
     private function formData(User $user, Submission $submission): array
     {
+        $currentCategoryIds = $submission->exists ? $submission->collaterals()->pluck('collateral_category_id')->all() : [];
+
         return [
             'submission' => $submission,
-            'products' => Product::orderBy('id')->get(),
-            'categories' => CollateralCategory::orderBy('sort_order')->get(),
+            'products' => Product::where('is_active', true)->orWhere('id', $submission->product_id)->orderBy('code')->get(),
+            'categories' => CollateralCategory::where('is_active', true)->orWhereIn('id', $currentCategoryIds)->orderBy('sort_order')->orderBy('id')->get(),
             'branches' => Branch::whereIn('id', $user->draftingBranchIds())->orderBy('code')->get(),
         ];
+    }
+
+    /**
+     * Simpan ulang seluruh barang jaminan pengajuan sesuai urutan di formulir.
+     *
+     * @param  array<int, array{collateral_category_id: int|string, description: string, karat?: int|string|null, appraisal?: int|float|string|null}>  $items
+     */
+    private function syncCollaterals(Submission $submission, array $items): void
+    {
+        $submission->collaterals()->delete();
+
+        foreach (array_values($items) as $index => $item) {
+            $submission->collaterals()->create([
+                'collateral_category_id' => (int) $item['collateral_category_id'],
+                'description' => $item['description'],
+                'karat' => filled($item['karat'] ?? null) ? (int) $item['karat'] : null,
+                'appraisal' => filled($item['appraisal'] ?? null) ? $item['appraisal'] : null,
+                'sort_order' => $index + 1,
+            ]);
+        }
     }
 
     private function ensureCanCreate(User $user): void

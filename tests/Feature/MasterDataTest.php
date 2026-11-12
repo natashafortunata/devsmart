@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\ApprovalPosition;
 use App\Models\Area;
 use App\Models\Branch;
+use App\Models\CollateralCategory;
 use App\Models\Company;
 use App\Models\LtvLimit;
 use App\Models\MenuPermission;
+use App\Models\Product;
 use App\Models\User;
 use App\Support\MenuCatalog;
 use Database\Seeders\DatabaseSeeder;
@@ -92,6 +94,38 @@ class MasterDataTest extends TestCase
 
         $this->assertTrue(LtvLimit::where('level', $position->code)->exists());
         $this->actingAs($admin)->delete(route('master.roles.positions.destroy', $position))->assertStatus(422);
+    }
+
+    public function test_admin_manages_products_and_collateral_categories(): void
+    {
+        $admin = $this->user('admin');
+
+        $this->actingAs($admin)->post(route('master.products.store'), ['code' => 'gsy', 'name' => 'Gadai Syariah'])->assertSessionHasNoErrors();
+        $product = Product::where('code', 'GSY')->firstOrFail();
+        $this->actingAs($admin)->post(route('master.categories.store'), ['name' => 'Perhiasan emas putih', 'sort_order' => 7, 'requires_karat' => 1])->assertSessionHasNoErrors();
+        $category = CollateralCategory::where('name', 'Perhiasan emas putih')->firstOrFail();
+        $this->assertTrue($category->requires_karat);
+
+        $this->actingAs($admin)->get(route('master.products.index'))->assertOk()->assertSeeInOrder(['ELK', 'GSY', 'OPB', 'OPH', 'REG']);
+        $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()->assertSee('Perhiasan emas putih');
+        $this->actingAs($admin)->get(route('master.deviation.index', 'pinjaman'))->assertSee('GSY · Gadai Syariah');
+        $this->actingAs($admin)->get(route('master.deviation.index', 'ltv'))->assertSee('Perhiasan emas putih');
+
+        $kacab = $this->user('kacab.jnp');
+        $this->actingAs($kacab)->get(route('submissions.create'))->assertSee('Gadai Syariah')->assertSee('Perhiasan emas putih');
+
+        $this->actingAs($admin)->put(route('master.products.update', $product), ['code' => 'GSY', 'name' => 'Gadai Syariah'])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put(route('master.categories.update', $category), ['name' => 'Perhiasan emas putih', 'sort_order' => 7])->assertSessionHasNoErrors();
+        $this->assertFalse($product->fresh()->is_active);
+        $this->actingAs($kacab)->get(route('submissions.create'))->assertDontSee('Gadai Syariah')->assertDontSee('Perhiasan emas putih');
+
+        $this->actingAs($admin)->delete(route('master.products.destroy', $product))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->delete(route('master.categories.destroy', $category))->assertSessionHasNoErrors();
+        $this->assertModelMissing($product);
+        $this->assertModelMissing($category);
+
+        $this->actingAs($this->user('audit'))->get(route('master.products.index'))->assertOk()->assertSee('Mode lihat saja');
+        $this->actingAs($this->user('audit'))->post(route('master.products.store'), ['code' => 'X1', 'name' => 'X'])->assertForbidden();
     }
 
     public function test_area_operation_manager_is_area_level_alternate(): void

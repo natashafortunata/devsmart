@@ -8,9 +8,11 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Master\AreaController;
 use App\Http\Controllers\Master\AuditLogController;
 use App\Http\Controllers\Master\BranchController;
+use App\Http\Controllers\Master\CollateralCategoryController;
 use App\Http\Controllers\Master\CompanyController;
 use App\Http\Controllers\Master\DelegationController;
 use App\Http\Controllers\Master\DeviationMasterController;
+use App\Http\Controllers\Master\ProductController;
 use App\Http\Controllers\Master\RoleController;
 use App\Http\Controllers\Master\StleController;
 use App\Http\Controllers\Master\UserController;
@@ -78,6 +80,8 @@ Route::middleware('auth')->group(function () {
         $crud('cabang', 'cabang', BranchController::class, 'branches', 'branch');
         $crud('pengguna', 'pengguna', UserController::class, 'users', 'user');
         Route::post('pengguna/{user}/buka-kunci', [UserController::class, 'unlock'])->middleware('menu:pengguna,edit')->name('users.unlock');
+        $crud('produk', 'produk-gadai', ProductController::class, 'products', 'product');
+        $crud('kategori_jaminan', 'kategori-jaminan', CollateralCategoryController::class, 'categories', 'category');
 
         Route::whereIn('type', ['pinjaman', 'sewa', 'ltv'])->group(function () {
             Route::get('deviasi/{type}', [DeviationMasterController::class, 'index'])->middleware('menu::type,view')->name('deviation.index');

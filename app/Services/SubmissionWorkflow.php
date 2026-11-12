@@ -75,7 +75,7 @@ class SubmissionWorkflow
         return $this->evaluator->evaluate(
             $submission->company,
             $submission->product_id,
-            $submission->collateral_category_id,
+            $submission->collaterals()->pluck('collateral_category_id')->all(),
             $submission->disbursement !== null ? (float) $submission->disbursement : null,
             $submission->ltv_requested !== null ? (float) $submission->ltv_requested : null,
             $submission->rate_requested !== null ? (float) $submission->rate_requested : null,
