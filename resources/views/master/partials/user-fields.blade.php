@@ -1,4 +1,23 @@
-<div class="grid gap-4 sm:grid-cols-2">
+{{-- Perusahaan → Area → Cabang saling menyaring: pilih area, maka daftar cabang hanya berisi cabang di area tersebut. --}}
+<div class="grid gap-4 sm:grid-cols-2" x-data="{
+    company: @js((string) ($user?->company_id ?? '')),
+    area: @js((string) ($user?->area_id ?? '')),
+    branch: @js((string) ($user?->branch_id ?? '')),
+    picked(event) { return event.target.selectedOptions[0]?.dataset ?? {}; },
+    onCompany() {
+        if (this.area && this.$refs.area.selectedOptions[0]?.dataset.company !== this.company) { this.area = ''; }
+        if (this.branch && this.$refs.branch.selectedOptions[0]?.dataset.company !== this.company) { this.branch = ''; }
+    },
+    onArea(event) {
+        if (this.area) { this.company = this.picked(event).company; }
+        if (this.branch && this.$refs.branch.selectedOptions[0]?.dataset.area !== this.area) { this.branch = ''; }
+    },
+    onBranch(event) {
+        if (this.branch) { this.area = this.picked(event).area; this.company = this.picked(event).company; }
+    },
+    showArea(companyId) { return ! this.company || this.company === companyId; },
+    showBranch(areaId, companyId) { return this.area ? this.area === areaId : this.showArea(companyId); },
+}">
     <div><label class="form-label">Nama lengkap</label><input name="name" value="{{ $user?->name }}" class="form-input" required></div>
     <div><label class="form-label">Jabatan (tampil di dokumen)</label><input name="position" value="{{ $user?->position }}" class="form-input"></div>
     <div><label class="form-label">Username</label><input name="username" value="{{ $user?->username }}" class="form-input" required></div>
@@ -12,7 +31,7 @@
     <div><label class="form-label">Kata sandi {{ $user ? '(kosongkan jika tidak diubah)' : '' }}</label><input type="password" name="password" class="form-input" @required(! $user) autocomplete="new-password"></div>
     <div>
         <label class="form-label">Perusahaan</label>
-        <select name="company_id" class="form-input">
+        <select name="company_id" class="form-input" x-model="company" @change="onCompany()">
             <option value="">Holding / Pusat</option>
             @foreach ($companies as $company)<option value="{{ $company->id }}" @selected($user?->company_id === $company->id)>{{ $company->code }} · {{ $company->name }}</option>@endforeach
         </select>
@@ -20,19 +39,19 @@
     </div>
     <div>
         <label class="form-label">Area</label>
-        <select name="area_id" class="form-input">
+        <select name="area_id" class="form-input" x-ref="area" x-model="area" @change="onArea($event)">
             <option value="">-</option>
-            @foreach ($areas as $area)<option value="{{ $area->id }}" @selected($user?->area_id === $area->id)>{{ $area->company->code }} · {{ $area->name }}</option>@endforeach
+            @foreach ($areas as $area)<option value="{{ $area->id }}" data-company="{{ $area->company_id }}" x-show="showArea('{{ $area->company_id }}')" :disabled="! showArea('{{ $area->company_id }}')" @selected($user?->area_id === $area->id)>{{ $area->company->code }} · {{ $area->name }}</option>@endforeach
         </select>
         <p class="form-hint">Untuk Area Manager dan Area Operation Manager. AOM tanpa area mencakup seluruh area perusahaannya.</p>
     </div>
     <div>
         <label class="form-label">Cabang</label>
-        <select name="branch_id" class="form-input">
+        <select name="branch_id" class="form-input" x-ref="branch" x-model="branch" @change="onBranch($event)">
             <option value="">-</option>
-            @foreach ($branches as $branch)<option value="{{ $branch->id }}" @selected($user?->branch_id === $branch->id)>{{ $branch->company->code }} · {{ $branch->name }}</option>@endforeach
+            @foreach ($branches as $branch)<option value="{{ $branch->id }}" data-area="{{ $branch->area_id }}" data-company="{{ $branch->company_id }}" x-show="showBranch('{{ $branch->area_id }}', '{{ $branch->company_id }}')" :disabled="! showBranch('{{ $branch->area_id }}', '{{ $branch->company_id }}')" @selected($user?->branch_id === $branch->id)>{{ $branch->code }} · {{ $branch->name }}</option>@endforeach
         </select>
-        <p class="form-hint">Untuk Teller dan Kepala Cabang.</p>
+        <p class="form-hint">Untuk Teller, Penaksir, dan Kepala Cabang. Daftar cabang mengikuti area yang dipilih.</p>
     </div>
     <label class="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="is_alternate" value="1" @checked($user?->is_alternate) class="rounded border-slate-300"> Pejabat alternatif (mis. GM Operasional, Direktur GCDA 2; Area Operation Manager otomatis alternatif)</label>
 </div>

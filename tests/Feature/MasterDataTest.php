@@ -111,6 +111,8 @@ class MasterDataTest extends TestCase
         $this->assertSame(1, $aom->role->approvalSheet());
 
         $this->actingAs($aom)->get(route('approvals.index'))->assertOk();
+        $this->actingAs($this->user('admin'))->get(route('approvals.index'))->assertOk();
+        $this->actingAs($this->user('admin'))->get(route('master.users.index'))->assertOk()->assertSee('data-area="'.$area->id.'"', false);
         $this->actingAs($aom)->get(route('submissions.create'))->assertForbidden();
     }
 

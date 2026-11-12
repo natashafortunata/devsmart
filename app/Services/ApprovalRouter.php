@@ -128,7 +128,7 @@ class ApprovalRouter
     public function pendingFor(User $user): Collection
     {
         if (! $user->role->isApprover()) {
-            return collect();
+            return new \Illuminate\Database\Eloquent\Collection;
         }
 
         return ApprovalStep::query()
