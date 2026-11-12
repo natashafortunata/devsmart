@@ -185,6 +185,33 @@ Alpine.data('submissionForm', (config) => ({
 }));
 
 /**
+ * Input rupiah: tampil dengan pemisah ribuan (41.160.000), dikirim sebagai angka murni (41160000).
+ */
+Alpine.data('rupiahInput', (initial) => ({
+    raw: initial ?? '',
+
+    get display() {
+        return this.raw === '' ? '' : rupiah.format(Number(this.raw));
+    },
+
+    update(event) {
+        const input = event.target;
+        const digitsBeforeCaret = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, '').length;
+        this.raw = input.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 15);
+        input.value = this.display;
+
+        // Kursor tetap setelah digit yang sama walaupun titik ribuan bertambah atau berkurang.
+        let position = 0;
+        for (let seen = 0; position < input.value.length && seen < digitsBeforeCaret; position++) {
+            if (/\d/.test(input.value[position])) {
+                seen++;
+            }
+        }
+        input.setSelectionRange(position, position);
+    },
+}));
+
+/**
  * Hari, tanggal, dan jam sistem di header. Mengikuti jam server (bukan jam perangkat) dan zona waktu aplikasi.
  */
 Alpine.data('systemClock', (serverIso, timeZone) => ({

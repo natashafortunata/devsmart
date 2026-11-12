@@ -179,12 +179,12 @@
                         </div>
                         <div>
                             <label class="form-label" for="disbursement">Pencairan baru / UP (Rp) <span class="text-rose-500">*</span></label>
-                            <input id="disbursement" type="number" step="1" min="0" name="disbursement" value="{{ old('disbursement', $submission->disbursement ? (int) $submission->disbursement : null) }}" class="form-input" required>
+                            <x-rupiah-input name="disbursement" :value="old('disbursement', $submission->disbursement)" placeholder="mis. 41.160.000" required />
                             <p class="form-hint">Limit dihitung per transaksi gadai.</p>
                         </div>
                         <div>
                             <label class="form-label" for="total_outstanding">Total OS nasabah (Rp)</label>
-                            <input id="total_outstanding" type="number" step="1" min="0" name="total_outstanding" value="{{ old('total_outstanding', $submission->total_outstanding ? (int) $submission->total_outstanding : null) }}" class="form-input">
+                            <x-rupiah-input name="total_outstanding" :value="old('total_outstanding', $submission->total_outstanding)" />
                         </div>
                         <div>
                             <span class="form-label">Total taksiran (Rp)</span>
