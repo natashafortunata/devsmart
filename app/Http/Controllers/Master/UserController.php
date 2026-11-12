@@ -30,8 +30,8 @@ class UserController extends Controller
             'users' => $users,
             'roles' => Role::options(),
             'companies' => Company::orderBy('code')->get(),
-            'areas' => Area::with('company')->orderBy('name')->get(),
-            'branches' => Branch::with('company')->orderBy('name')->get(),
+            'areas' => Area::with('company')->orderBy('code')->get(),
+            'branches' => Branch::with('company')->orderBy('code')->get(),
         ]);
     }
 

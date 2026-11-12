@@ -21,7 +21,7 @@ class AreaController extends Controller
             ->when($request->query('company_id'), fn (Builder $query, string $companyId) => $query->where('company_id', $companyId))
             ->when($request->query('q'), fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
                 ->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%")))
-            ->orderBy('company_id')->orderBy('code')->orderBy('name')
+            ->orderBy('code')->orderBy('name')
             ->paginate(25)->withQueryString();
 
         return view('master.areas', [

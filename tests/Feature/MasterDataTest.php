@@ -60,7 +60,8 @@ class MasterDataTest extends TestCase
         $admin = $this->user('admin');
         $company = Company::where('code', 'GHTS')->first();
 
-        $this->actingAs($admin)->get(route('master.areas.index'))->assertOk()->assertSee('GHTS Jeneponto');
+        $this->actingAs($admin)->get(route('master.areas.index'))->assertOk()->assertSee('GHTS Jeneponto')
+            ->assertSeeInOrder(['Area Bandung Raya', 'Area Jatura', 'Area GTAM Sumenep', 'Area GHTS Makassar', 'Area GHTS Jeneponto']);
         $this->actingAs($admin)->post(route('master.areas.store'), ['company_id' => $company->id, 'code' => '099', 'name' => 'Area Uji'])->assertSessionHasNoErrors();
         $area = Area::where('code', '099')->firstOrFail();
 

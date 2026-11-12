@@ -240,7 +240,7 @@ class SubmissionController extends Controller
             'submission' => $submission,
             'products' => Product::orderBy('id')->get(),
             'categories' => CollateralCategory::orderBy('sort_order')->get(),
-            'branches' => $user->role === Role::AreaManager ? Branch::where('area_id', $user->area_id)->orderBy('name')->get() : collect([$user->branch])->filter(),
+            'branches' => $user->role === Role::AreaManager ? Branch::where('area_id', $user->area_id)->orderBy('code')->get() : collect([$user->branch])->filter(),
         ];
     }
 
