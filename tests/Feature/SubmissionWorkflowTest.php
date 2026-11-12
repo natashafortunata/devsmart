@@ -343,6 +343,10 @@ class SubmissionWorkflowTest extends TestCase
         $areaManager = $this->user('am.sulsel');
         $this->actingAs($areaManager)->get(route('submissions.create'))->assertForbidden();
 
+        // Data fasilitas eksisting tidak lagi diisi (Surat Pernyataan hanya untuk Deviasi STLE yang ditunda).
+        $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.create'))->assertOk()
+            ->assertDontSee('Data fasilitas eksisting')->assertDontSee('existing_facility')->assertSee('4. Alasan pengajuan');
+
         $this->delegateKepalaCabang('kacab.jnp', 'am.sulsel')->assertSessionHasNoErrors();
         $this->actingAs($areaManager)->get(route('submissions.create'))->assertOk()->assertSee('Cabang Jeneponto');
 

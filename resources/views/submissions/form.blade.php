@@ -1,7 +1,6 @@
 @php
     use App\Models\Submission;
     $isEdit = $submission->exists;
-    $facility = old('existing_facility', $submission->existing_facility ?? []);
     $reasons = old('reasons', $submission->reasons ?: ['']);
     $collaterals = array_values(old('collaterals', $submission->exists
         ? $submission->collaterals->map(fn ($item) => [
@@ -204,24 +203,10 @@
                     </div>
                 </section>
 
-                {{-- Fasilitas eksisting --}}
-                <section class="card p-5 sm:p-6" x-show="transactionType === 'perpanjangan'" x-transition x-cloak>
-                    <h2 class="text-base font-semibold text-slate-900">4. Data fasilitas eksisting (perpanjangan)</h2>
-                    <p class="mt-1 text-xs text-slate-500">Diisi free text sesuai perhitungan cabang. Jika ada kewajiban pengurangan pokok, Surat Pernyataan Nasabah wajib dilampirkan.</p>
-                    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        @foreach (Submission::EXISTING_FACILITY_FIELDS as $key => $label)
-                            <div>
-                                <label class="form-label" for="facility_{{ $key }}">{{ $label }}</label>
-                                <input id="facility_{{ $key }}" name="existing_facility[{{ $key }}]" value="{{ $facility[$key] ?? '' }}" class="form-input">
-                            </div>
-                        @endforeach
-                    </div>
-                </section>
-
                 {{-- Alasan --}}
                 <section class="card p-5 sm:p-6">
                     <div class="flex items-center justify-between">
-                        <h2 class="text-base font-semibold text-slate-900">5. Alasan pengajuan</h2>
+                        <h2 class="text-base font-semibold text-slate-900">4. Alasan pengajuan</h2>
                         <button type="button" @click="addReason()" class="btn btn-secondary btn-sm">+ Tambah butir</button>
                     </div>
                     <p class="mt-1 text-xs text-slate-500">Minimal satu butir. Sub-butir (a, b, c) dapat ditulis di dalam butir yang sama.</p>

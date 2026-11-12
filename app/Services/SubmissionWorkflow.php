@@ -59,11 +59,6 @@ class SubmissionWorkflow
             $missing[] = 'Tidak ada nilai yang melewati batas normal, sehingga pengajuan deviasi tidak diperlukan.';
         }
 
-        $principalReduction = (float) data_get($submission->existing_facility, 'principal_reduction', 0);
-        if ($submission->isPerpanjangan() && $principalReduction > 0 && ! $uploaded->contains(AttachmentType::SuratPernyataan)) {
-            $missing[] = 'Ada kewajiban pengurangan pokok, sehingga Surat Pernyataan Nasabah wajib dilampirkan.';
-        }
-
         return $missing;
     }
 

@@ -24,7 +24,7 @@ enum AttachmentType: string
             self::FotoTimbangan => 'Foto timbangan',
             self::FormulirGadaiLama => 'Formulir gadai sebelumnya',
             self::SbgLama => 'Surat Bukti Gadai lama',
-            self::SuratPernyataan => 'Surat Pernyataan Nasabah',
+            self::SuratPernyataan => 'Surat Pernyataan Nasabah (Deviasi STLE)',
             self::Lainnya => 'Lainnya',
         };
     }

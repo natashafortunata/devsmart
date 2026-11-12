@@ -220,7 +220,6 @@ class SubmissionController extends Controller
      */
     private function validated(Request $request, User $user, ?Submission $submission = null): array
     {
-        $facilityRules = collect(Submission::EXISTING_FACILITY_FIELDS)->keys()->mapWithKeys(fn (string $key) => ["existing_facility.{$key}" => ['nullable', 'string', 'max:255']])->all();
         $branchIds = $user->draftingBranchIds();
 
         // Produk/kategori nonaktif tidak dapat dipilih lagi, kecuali sudah tercatat pada pengajuan yang sedang diubah.
@@ -249,7 +248,7 @@ class SubmissionController extends Controller
             'rate_requested' => ['nullable', 'numeric', 'min:0', 'max:99'],
             'reasons' => ['required', 'array', 'min:1'],
             'reasons.*' => ['nullable', 'string', 'max:2000'],
-        ] + $facilityRules, [
+        ], [
             'collaterals.required' => 'Isi minimal satu barang jaminan.',
         ], [
             'customer_name' => 'nama nasabah',
@@ -283,7 +282,6 @@ class SubmissionController extends Controller
 
         $data['collaterals'] = array_values($data['collaterals']);
         $data['reasons'] = array_values(array_filter($data['reasons'], fn (?string $reason) => filled($reason)));
-        $data['existing_facility'] = $data['transaction_type'] === 'perpanjangan' ? array_filter($data['existing_facility'] ?? [], 'filled') : null;
         $data['branch_id'] = $data['branch_id'] ?? $branchIds->first();
 
         return $data;
