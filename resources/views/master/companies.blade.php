@@ -8,7 +8,7 @@
                         <x-company-logo :company="$company" class="h-14 w-14" />
                         <div>
                             <p class="font-semibold">{{ $company->name }}</p>
-                            <p class="text-xs text-slate-500">{{ $company->code }}{{ $company->erp_code ? ' · ERP '.$company->erp_code : '' }} · {{ $company->areas_count }} area · {{ $company->branches_count }} cabang</p>
+                            <p class="text-xs text-slate-500">{{ $company->code }}{{ $company->erp_code ? ' · '.$company->erp_code : '' }} · {{ $company->areas_count }} area · {{ $company->branches_count }} cabang</p>
                         </div>
                     </div>
                     <p class="mt-3 text-sm {{ $company->director_has_access ? 'text-emerald-700' : 'text-gold-600' }}">
