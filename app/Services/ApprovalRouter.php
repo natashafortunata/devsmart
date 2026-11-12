@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Enums\ApprovalLevel;
 use App\Enums\Role;
+use App\Models\ApprovalPosition;
 use App\Models\ApprovalStep;
 use App\Models\Delegation;
 use App\Models\Submission;
@@ -20,34 +20,44 @@ use Illuminate\Support\Collection;
 class ApprovalRouter
 {
     /**
+     * Peran penyetuju untuk jabatan tertinggi: approval berjenjang mulai dari Area Manager, mencakup
+     * semua jabatan aktif dengan urutan sampai jabatan tersebut (Master Jabatan).
+     *
+     * @return Collection<int, Role>
+     */
+    public function rolesFor(ApprovalPosition $highest): Collection
+    {
+        return ApprovalPosition::query()
+            ->where('is_active', true)
+            ->where('rank', '>', ApprovalPosition::NORMAL_RANK)
+            ->where('rank', '<=', $highest->rank)
+            ->get()
+            ->push($highest)
+            ->flatMap(fn (ApprovalPosition $position) => $position->roleEnums())
+            ->push(Role::AreaManager)
+            ->unique()
+            ->sortBy(fn (Role $role) => $role->approvalSequence())
+            ->values();
+    }
+
+    /**
      * @return array<int, array{sequence: int, role: Role, sheet: int, is_wet_signature: bool}>
      */
-    public function plan(Submission $submission, ApprovalLevel $level): array
+    public function plan(Submission $submission, ApprovalPosition $highest): array
     {
-        $steps = [['sequence' => 1, 'role' => Role::AreaManager, 'sheet' => 1, 'is_wet_signature' => false]];
+        $roles = $this->rolesFor($highest);
 
-        if ($level->reachesDirekturUtama()) {
-            $steps[] = [
-                'sequence' => 2,
-                'role' => Role::DirekturPt,
-                'sheet' => 1,
-                'is_wet_signature' => ! $submission->company->director_has_access,
-            ];
+        // Direktur PT ikut setelah Area Manager jika pengajuan naik sampai level Direktur Utama.
+        if ($roles->contains(Role::DirekturUtama)) {
+            $roles = $roles->push(Role::DirekturPt)->sortBy(fn (Role $role) => $role->approvalSequence())->values();
         }
 
-        if ($level->rank() >= ApprovalLevel::Gm->rank()) {
-            $steps[] = ['sequence' => 3, 'role' => Role::GmSalesDistribution, 'sheet' => 2, 'is_wet_signature' => false];
-        }
-
-        if ($level->reachesDirekturUtama()) {
-            $steps[] = ['sequence' => 4, 'role' => Role::DirekturUtama, 'sheet' => 2, 'is_wet_signature' => false];
-        }
-
-        if ($level === ApprovalLevel::DirekturUtamaKeuangan) {
-            $steps[] = ['sequence' => 4, 'role' => Role::DirekturKeuangan, 'sheet' => 2, 'is_wet_signature' => false];
-        }
-
-        return $steps;
+        return $roles->map(fn (Role $role) => [
+            'sequence' => $role->approvalSequence(),
+            'role' => $role,
+            'sheet' => $role->approvalSheet(),
+            'is_wet_signature' => $role === Role::DirekturPt && ! $submission->company->director_has_access,
+        ])->all();
     }
 
     /**

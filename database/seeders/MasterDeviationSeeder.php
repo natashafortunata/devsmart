@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Enums\ApprovalLevel;
 use App\Models\CollateralCategory;
 use App\Models\Company;
 use App\Models\LoanLimit;
@@ -24,34 +23,34 @@ class MasterDeviationSeeder extends Seeder
         $categories = CollateralCategory::orderBy('sort_order')->pluck('id')->values();
 
         $regularLoan = [
-            [ApprovalLevel::KepalaCabang, 0, 25_000_000],
-            [ApprovalLevel::AreaManager, 25_000_001, 75_000_000],
-            [ApprovalLevel::Gm, 75_000_001, 150_000_000],
-            [ApprovalLevel::DirekturUtama, 150_000_001, 250_000_000],
-            [ApprovalLevel::DirekturUtamaKeuangan, 250_000_001, null],
+            ['kepala_cabang', 0, 25_000_000],
+            ['area_manager', 25_000_001, 75_000_000],
+            ['gm', 75_000_001, 150_000_000],
+            ['direktur_utama', 150_000_001, 250_000_000],
+            ['direktur_utama_keuangan', 250_000_001, null],
         ];
         $electronicLoan = [
-            [ApprovalLevel::KepalaCabang, 0, 3_000_000],
-            [ApprovalLevel::AreaManager, 3_000_001, 10_000_000],
-            [ApprovalLevel::Gm, 10_000_001, 15_000_000],
-            [ApprovalLevel::DirekturUtama, 15_000_001, 20_000_000],
-            [ApprovalLevel::DirekturUtamaKeuangan, 20_000_001, null],
+            ['kepala_cabang', 0, 3_000_000],
+            ['area_manager', 3_000_001, 10_000_000],
+            ['gm', 10_000_001, 15_000_000],
+            ['direktur_utama', 15_000_001, 20_000_000],
+            ['direktur_utama_keuangan', 20_000_001, null],
         ];
 
         $rates = [
-            'REG' => [[ApprovalLevel::KepalaCabang, 1.80, null], [ApprovalLevel::AreaManager, 1.70, 1.79], [ApprovalLevel::GmDirekturUtama, 1.00, 1.69]],
-            'OPB' => [[ApprovalLevel::KepalaCabang, 1.35, null], [ApprovalLevel::AreaManager, 1.30, 1.34], [ApprovalLevel::GmDirekturUtama, 1.00, 1.29]],
-            'OPH' => [[ApprovalLevel::KepalaCabang, 1.00, null], [ApprovalLevel::AreaManager, 0.60, 0.99], [ApprovalLevel::GmDirekturUtama, 0.10, 0.59]],
-            'ELK' => [[ApprovalLevel::KepalaCabang, 8.00, null], [ApprovalLevel::AreaManager, 7.50, 7.99], [ApprovalLevel::GmDirekturUtama, 7.00, 7.49]],
+            'REG' => [['kepala_cabang', 1.80, null], ['area_manager', 1.70, 1.79], ['gm_direktur_utama', 1.00, 1.69]],
+            'OPB' => [['kepala_cabang', 1.35, null], ['area_manager', 1.30, 1.34], ['gm_direktur_utama', 1.00, 1.29]],
+            'OPH' => [['kepala_cabang', 1.00, null], ['area_manager', 0.60, 0.99], ['gm_direktur_utama', 0.10, 0.59]],
+            'ELK' => [['kepala_cabang', 8.00, null], ['area_manager', 7.50, 7.99], ['gm_direktur_utama', 7.00, 7.49]],
         ];
 
         $ltvs = [
-            [[ApprovalLevel::KepalaCabang, 0, 98.00], [ApprovalLevel::GmDirekturUtama, 98.01, 110.00]],
-            [[ApprovalLevel::KepalaCabang, 0, 96.00], [ApprovalLevel::GmDirekturUtama, 96.01, 110.00]],
-            [[ApprovalLevel::KepalaCabang, 0, 93.00], [ApprovalLevel::GmDirekturUtama, 93.01, 110.00]],
-            [[ApprovalLevel::KepalaCabang, 0, 90.00], [ApprovalLevel::GmDirekturUtama, 90.01, 100.00]],
-            [[ApprovalLevel::KepalaCabang, 0, 88.00], [ApprovalLevel::AreaManager, 88.01, 90.00], [ApprovalLevel::GmDirekturUtama, 90.01, 100.00]],
-            [[ApprovalLevel::KepalaCabang, 0, 83.00], [ApprovalLevel::AreaManager, 83.01, 85.00], [ApprovalLevel::GmDirekturUtama, 85.01, 100.00]],
+            [['kepala_cabang', 0, 98.00], ['gm_direktur_utama', 98.01, 110.00]],
+            [['kepala_cabang', 0, 96.00], ['gm_direktur_utama', 96.01, 110.00]],
+            [['kepala_cabang', 0, 93.00], ['gm_direktur_utama', 93.01, 110.00]],
+            [['kepala_cabang', 0, 90.00], ['gm_direktur_utama', 90.01, 100.00]],
+            [['kepala_cabang', 0, 88.00], ['area_manager', 88.01, 90.00], ['gm_direktur_utama', 90.01, 100.00]],
+            [['kepala_cabang', 0, 83.00], ['area_manager', 83.01, 85.00], ['gm_direktur_utama', 85.01, 100.00]],
         ];
 
         foreach (Company::all() as $company) {

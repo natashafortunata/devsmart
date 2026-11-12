@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Master;
 
-use App\Enums\ApprovalLevel;
 use App\Http\Controllers\Controller;
+use App\Models\ApprovalPosition;
 use App\Models\CollateralCategory;
 use App\Models\Company;
 use App\Models\LoanLimit;
@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Master Pinjaman, Master Sewa, dan Master LTV: batas normal dan rentang deviasi per jabatan.
+ * Master Pinjaman, Master Sewa, dan Master LTV: batas normal dan rentang deviasi per jabatan (Master Jabatan).
  */
 class DeviationMasterController extends Controller
 {
@@ -26,7 +26,7 @@ class DeviationMasterController extends Controller
      */
     private const TYPES = [
         'pinjaman' => ['title' => 'Master Pinjaman', 'subtitle' => 'Limit pencairan (Deviasi Limit Transaksi) per produk gadai', 'model' => LoanLimit::class, 'group' => 'product_id', 'min' => 'min_amount', 'max' => 'max_amount', 'unit' => 'Rp'],
-        'sewa' => ['title' => 'Master Sewa', 'subtitle' => 'Rate sewa modal (Deviasi Rate) per produk gadai. Baris Kepala Cabang adalah rate normal (batas bawah).', 'model' => RateLimit::class, 'group' => 'product_id', 'min' => 'min_rate', 'max' => 'max_rate', 'unit' => '%'],
+        'sewa' => ['title' => 'Master Sewa', 'subtitle' => 'Rate sewa modal (Deviasi Rate) per produk gadai. Baris jabatan normal (Kepala Cabang) adalah rate normal (batas bawah).', 'model' => RateLimit::class, 'group' => 'product_id', 'min' => 'min_rate', 'max' => 'max_rate', 'unit' => '%'],
         'ltv' => ['title' => 'Master LTV', 'subtitle' => 'LTV (Deviasi LTV) per kategori barang jaminan, dua angka di belakang koma', 'model' => LtvLimit::class, 'group' => 'collateral_category_id', 'min' => 'min_ltv', 'max' => 'max_ltv', 'unit' => '%'],
     ];
 
@@ -35,13 +35,14 @@ class DeviationMasterController extends Controller
         $config = self::TYPES[$type];
         $companies = Company::orderBy('code')->get();
         $company = $companies->firstWhere('id', $request->integer('company_id')) ?? $companies->first();
+        $positions = ApprovalPosition::byCode();
 
         $groups = $config['group'] === 'product_id'
             ? Product::orderBy('id')->get()->map(fn (Product $product) => ['id' => $product->id, 'name' => $product->name])
             : CollateralCategory::orderBy('sort_order')->get()->map(fn (CollateralCategory $category) => ['id' => $category->id, 'name' => $category->name]);
 
         $rows = $config['model']::where('company_id', $company->id)->get()
-            ->sortBy(fn (Model $row) => $row->level->rank())
+            ->sortBy(fn (Model $row) => $positions[$row->level]->rank ?? 99)
             ->groupBy($config['group']);
 
         return view('master.deviation', [
@@ -51,7 +52,8 @@ class DeviationMasterController extends Controller
             'company' => $company,
             'groups' => $groups,
             'rows' => $rows,
-            'levels' => $type === 'pinjaman' ? ApprovalLevel::loanOptions() : ApprovalLevel::rateLtvOptions(),
+            'positions' => $positions,
+            'levels' => $positions->where('is_active', true)->mapWithKeys(fn (ApprovalPosition $position) => [$position->code => $position->name.($position->isNormal() ? ' (normal)' : '')])->all(),
         ]);
     }
 
@@ -86,12 +88,11 @@ class DeviationMasterController extends Controller
     {
         $config = self::TYPES[$type];
         $groupTable = $config['group'] === 'product_id' ? 'products' : 'collateral_categories';
-        $levels = array_keys($type === 'pinjaman' ? ApprovalLevel::loanOptions() : ApprovalLevel::rateLtvOptions());
 
         return $request->validate([
             'company_id' => ['required', 'exists:companies,id'],
             $config['group'] => ['required', "exists:{$groupTable},id"],
-            'level' => ['required', Rule::in($levels)],
+            'level' => ['required', Rule::exists('approval_positions', 'code')->where('is_active', true)],
             $config['min'] => ['required', 'numeric', 'min:0'],
             $config['max'] => ['nullable', 'numeric', 'gte:'.$config['min']],
         ], [], [$config['min'] => 'batas bawah', $config['max'] => 'batas atas', 'level' => 'jabatan']);

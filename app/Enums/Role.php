@@ -31,6 +31,27 @@ enum Role: string
         };
     }
 
+    /**
+     * Urutan langkah approval peran ini: AM → Direktur PT → GM S&D → Direktur Utama (bersama Direktur Keuangan).
+     */
+    public function approvalSequence(): int
+    {
+        return match ($this) {
+            self::AreaManager => 1,
+            self::DirekturPt => 2,
+            self::GmSalesDistribution => 3,
+            default => 4,
+        };
+    }
+
+    /**
+     * Lembar cetak tempat kolom persetujuan peran ini: lembar 1 (anak perusahaan) atau lembar 2 (Holding).
+     */
+    public function approvalSheet(): int
+    {
+        return in_array($this, [self::AreaManager, self::DirekturPt], true) ? 1 : 2;
+    }
+
     public function isBranchUser(): bool
     {
         return in_array($this, [self::Teller, self::KepalaCabang], true);

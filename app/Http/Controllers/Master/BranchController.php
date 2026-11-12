@@ -7,6 +7,8 @@ use App\Models\Area;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Submission;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -14,29 +16,21 @@ use Illuminate\View\View;
 
 class BranchController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $branches = Branch::with(['company', 'area'])
+            ->when($request->query('company_id'), fn (Builder $query, string $companyId) => $query->where('company_id', $companyId))
+            ->when($request->query('area_id'), fn (Builder $query, string $areaId) => $query->where('area_id', $areaId))
+            ->when($request->query('q'), fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
+                ->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%")))
+            ->orderBy('code')
+            ->paginate(25)->withQueryString();
+
         return view('master.branches', [
-            'companies' => Company::with(['areas.branches'])->orderBy('code')->get(),
+            'branches' => $branches,
+            'companies' => Company::orderBy('code')->get(),
+            'areas' => Area::with('company')->orderBy('company_id')->orderBy('code')->get(),
         ]);
-    }
-
-    public function storeArea(Request $request): RedirectResponse
-    {
-        Area::create($request->validate([
-            'company_id' => ['required', 'exists:companies,id'],
-            'name' => ['required', 'string', 'max:255'],
-        ], [], ['name' => 'nama area']));
-
-        return back()->with('success', 'Area ditambahkan.');
-    }
-
-    public function destroyArea(Area $area): RedirectResponse
-    {
-        abort_if($area->branches()->exists(), 422, 'Area masih memiliki cabang.');
-        $area->delete();
-
-        return back()->with('success', 'Area dihapus.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -56,6 +50,7 @@ class BranchController extends Controller
     public function destroy(Branch $branch): RedirectResponse
     {
         abort_if(Submission::where('branch_id', $branch->id)->exists(), 422, 'Cabang sudah memiliki pengajuan dan tidak dapat dihapus.');
+        abort_if(User::where('branch_id', $branch->id)->exists(), 422, 'Cabang masih dipakai oleh pengguna.');
         $branch->delete();
 
         return back()->with('success', 'Cabang dihapus.');
@@ -71,7 +66,7 @@ class BranchController extends Controller
             'code' => ['required', 'alpha_num', 'max:10', Rule::unique('branches')->ignore($branch)],
             'name' => ['required', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:255'],
-        ], [], ['code' => 'kode cabang', 'name' => 'nama cabang']);
+        ], [], ['area_id' => 'area', 'code' => 'kode cabang', 'name' => 'nama cabang']);
 
         $data['code'] = strtoupper($data['code']);
         $data['company_id'] = Area::findOrFail($data['area_id'])->company_id;

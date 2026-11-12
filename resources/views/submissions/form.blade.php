@@ -191,13 +191,7 @@
 
                                 <div x-show="Object.keys(evaluation.deviations).length > 0" class="rounded-xl bg-brand-50 p-3 text-xs text-brand-800">
                                     <p class="font-semibold">Rute approval</p>
-                                    <p class="mt-1">
-                                        Area Manager
-                                        <span x-show="evaluation.reaches_direktur_utama"> → Direktur PT</span>
-                                        <span x-show="['gm','gm_direktur_utama','direktur_utama','direktur_utama_keuangan'].includes(evaluation.level)"> → GM Sales &amp; Distribution</span>
-                                        <span x-show="evaluation.reaches_direktur_utama"> → Direktur Utama</span>
-                                        <span x-show="evaluation.level === 'direktur_utama_keuangan'"> &amp; Direktur Keuangan</span>
-                                    </p>
+                                    <p class="mt-1" x-text="evaluation.route.join(' → ')"></p>
                                 </div>
                             </div>
                         </template>

@@ -283,7 +283,7 @@
                 <h3 class="font-semibold text-slate-900">Ringkasan</h3>
                 <dl class="mt-3 space-y-2 text-sm">
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Pencairan</dt><dd class="font-semibold">{{ rupiah($submission->disbursement) }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-slate-500">Level tertinggi</dt><dd class="text-right font-semibold">{{ $submission->route_level?->label() ?? $evaluation['level_label'] }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-slate-500">Level tertinggi</dt><dd class="text-right font-semibold">{{ $submission->routePosition?->name ?? $evaluation['level_label'] }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Cabang</dt><dd class="text-right">{{ $submission->branch->name }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Area</dt><dd class="text-right">{{ $submission->branch->area->name }}</dd></div>
                 </dl>

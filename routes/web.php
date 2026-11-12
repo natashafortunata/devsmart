@@ -5,11 +5,13 @@ use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Master\AreaController;
 use App\Http\Controllers\Master\AuditLogController;
 use App\Http\Controllers\Master\BranchController;
 use App\Http\Controllers\Master\CompanyController;
 use App\Http\Controllers\Master\DelegationController;
 use App\Http\Controllers\Master\DeviationMasterController;
+use App\Http\Controllers\Master\RoleController;
 use App\Http\Controllers\Master\StleController;
 use App\Http\Controllers\Master\UserController;
 use App\Http\Controllers\NotificationController;
@@ -59,22 +61,31 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:admin')->prefix('master')->name('master.')->group(function () {
         Route::resource('perusahaan', CompanyController::class)->parameters(['perusahaan' => 'company'])->names('companies')->except(['show', 'create', 'edit']);
-        Route::get('cabang', [BranchController::class, 'index'])->name('branches.index');
-        Route::post('cabang/area', [BranchController::class, 'storeArea'])->name('areas.store');
-        Route::delete('cabang/area/{area}', [BranchController::class, 'destroyArea'])->name('areas.destroy');
-        Route::post('cabang', [BranchController::class, 'store'])->name('branches.store');
-        Route::put('cabang/{branch}', [BranchController::class, 'update'])->name('branches.update');
-        Route::delete('cabang/{branch}', [BranchController::class, 'destroy'])->name('branches.destroy');
+        Route::resource('area', AreaController::class)->parameters(['area' => 'area'])->names('areas')->except(['show', 'create', 'edit']);
+        Route::resource('cabang', BranchController::class)->parameters(['cabang' => 'branch'])->names('branches')->except(['show', 'create', 'edit']);
         Route::resource('pengguna', UserController::class)->parameters(['pengguna' => 'user'])->names('users')->except(['show', 'create', 'edit']);
         Route::post('pengguna/{user}/buka-kunci', [UserController::class, 'unlock'])->name('users.unlock');
-        Route::get('deviasi/{type}', [DeviationMasterController::class, 'index'])->whereIn('type', ['pinjaman', 'sewa', 'ltv'])->name('deviation.index');
-        Route::post('deviasi/{type}', [DeviationMasterController::class, 'store'])->whereIn('type', ['pinjaman', 'sewa', 'ltv'])->name('deviation.store');
-        Route::put('deviasi/{type}/{id}', [DeviationMasterController::class, 'update'])->whereIn('type', ['pinjaman', 'sewa', 'ltv'])->name('deviation.update');
-        Route::delete('deviasi/{type}/{id}', [DeviationMasterController::class, 'destroy'])->whereIn('type', ['pinjaman', 'sewa', 'ltv'])->name('deviation.destroy');
-        Route::get('stle', [StleController::class, 'index'])->name('stle.index');
-        Route::post('stle', [StleController::class, 'store'])->name('stle.store');
-        Route::delete('stle/{stle}', [StleController::class, 'destroy'])->name('stle.destroy');
+        Route::get('peranan', [RoleController::class, 'index'])->name('roles.index');
+        Route::post('peranan/jabatan', [RoleController::class, 'storePosition'])->name('roles.positions.store');
+        Route::put('peranan/jabatan/{position}', [RoleController::class, 'updatePosition'])->name('roles.positions.update');
+        Route::delete('peranan/jabatan/{position}', [RoleController::class, 'destroyPosition'])->name('roles.positions.destroy');
+        Route::put('peranan/hak-akses', [RoleController::class, 'updatePermissions'])->name('roles.permissions');
         Route::resource('delegasi', DelegationController::class)->parameters(['delegasi' => 'delegation'])->names('delegations')->only(['index', 'store', 'destroy']);
         Route::get('log-audit', AuditLogController::class)->name('audit.index');
+    });
+
+    // Master deviasi: Admin dan peran yang diberi hak akses di Master Peranan.
+    Route::prefix('master')->name('master.')->group(function () {
+        Route::middleware('can:manage-master,type')->whereIn('type', ['pinjaman', 'sewa', 'ltv'])->group(function () {
+            Route::get('deviasi/{type}', [DeviationMasterController::class, 'index'])->name('deviation.index');
+            Route::post('deviasi/{type}', [DeviationMasterController::class, 'store'])->name('deviation.store');
+            Route::put('deviasi/{type}/{id}', [DeviationMasterController::class, 'update'])->name('deviation.update');
+            Route::delete('deviasi/{type}/{id}', [DeviationMasterController::class, 'destroy'])->name('deviation.destroy');
+        });
+        Route::middleware('can:manage-stle')->group(function () {
+            Route::get('stle', [StleController::class, 'index'])->name('stle.index');
+            Route::post('stle', [StleController::class, 'store'])->name('stle.store');
+            Route::delete('stle/{stle}', [StleController::class, 'destroy'])->name('stle.destroy');
+        });
     });
 });

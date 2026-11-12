@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
-use App\Enums\ApprovalLevel;
 use App\Enums\AttachmentType;
 use App\Enums\Role;
 use App\Enums\SubmissionStatus;
+use App\Models\ApprovalPosition;
 use App\Models\ApprovalStep;
 use App\Models\Submission;
 use App\Models\User;
@@ -100,7 +100,7 @@ class SubmissionWorkflow
 
         DB::transaction(function () use ($submission, $user, $drawnSignature, $uploadedSignature): void {
             $evaluation = $this->evaluate($submission);
-            $level = ApprovalLevel::from($evaluation['level']);
+            $level = ApprovalPosition::where('code', $evaluation['level'])->firstOrFail();
             $isResubmission = $submission->status === SubmissionStatus::PerluRevisi;
 
             $submission->fill([
@@ -110,8 +110,8 @@ class SubmissionWorkflow
                 'ltv_normal' => $evaluation['normals']['ltv'],
                 'rate_normal' => $evaluation['normals']['rate'],
                 'stle' => $submission->stle ?? $evaluation['normals']['stle'],
-                'route_level' => $level,
-                'requires_wet_signature' => $level->reachesDirekturUtama() && ! $submission->company->director_has_access,
+                'route_level' => $level->code,
+                'requires_wet_signature' => $evaluation['reaches_direktur_utama'] && ! $submission->company->director_has_access,
                 'status' => SubmissionStatus::MenungguApproval,
                 'submitted_by' => $user->id,
                 'submitted_at' => now(),

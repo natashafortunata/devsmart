@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -18,7 +19,8 @@ class CompanyController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Company::create($this->validated($request));
+        $company = Company::create($this->validated($request));
+        $this->storeLogo($request, $company);
 
         return back()->with('success', 'Perusahaan ditambahkan.');
     }
@@ -26,6 +28,13 @@ class CompanyController extends Controller
     public function update(Request $request, Company $company): RedirectResponse
     {
         $company->update($this->validated($request, $company));
+
+        if ($request->boolean('remove_logo') && $company->logo_path) {
+            Storage::disk('public')->delete($company->logo_path);
+            $company->update(['logo_path' => null]);
+        }
+
+        $this->storeLogo($request, $company);
 
         return back()->with('success', 'Perusahaan diperbarui.');
     }
@@ -39,6 +48,22 @@ class CompanyController extends Controller
     }
 
     /**
+     * Logo perusahaan (PNG/JPG/JPEG) disimpan di disk public dan dipakai di aplikasi serta kop PDF.
+     */
+    private function storeLogo(Request $request, Company $company): void
+    {
+        if (! $request->hasFile('logo')) {
+            return;
+        }
+
+        if ($company->logo_path) {
+            Storage::disk('public')->delete($company->logo_path);
+        }
+
+        $company->update(['logo_path' => $request->file('logo')->store('logos', 'public')]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function validated(Request $request, ?Company $company = null): array
@@ -48,7 +73,10 @@ class CompanyController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:255'],
             'logo_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-        ], [], ['code' => 'kode', 'name' => 'nama', 'logo_color' => 'warna logo']);
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
+        ], [], ['code' => 'kode', 'name' => 'nama', 'logo_color' => 'warna logo', 'logo' => 'logo']);
+
+        unset($data['logo']);
 
         return $data + [
             'director_has_access' => $request->boolean('director_has_access'),

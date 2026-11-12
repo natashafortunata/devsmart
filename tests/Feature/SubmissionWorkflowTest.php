@@ -172,7 +172,7 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($this->user('kacab.bjs'))->get(route('submissions.show', $submission))->assertForbidden();
 
         $admin = $this->user('admin');
-        foreach (['dashboard', 'archive.index', 'master.companies.index', 'master.branches.index', 'master.users.index', 'master.stle.index', 'master.delegations.index', 'master.audit.index'] as $route) {
+        foreach (['dashboard', 'archive.index', 'master.companies.index', 'master.areas.index', 'master.branches.index', 'master.users.index', 'master.roles.index', 'master.stle.index', 'master.delegations.index', 'master.audit.index'] as $route) {
             $this->actingAs($admin)->get(route($route))->assertOk();
         }
         foreach (['pinjaman', 'sewa', 'ltv'] as $type) {

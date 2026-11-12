@@ -25,7 +25,8 @@
                             <template x-if="!edit">
                                 <td colspan="4" class="p-0">
                                     <div class="grid grid-cols-[1.3fr_1fr_1fr_auto] items-center gap-2 px-4 py-3">
-                                        <span class="font-medium {{ $row->level === \App\Enums\ApprovalLevel::KepalaCabang ? 'text-emerald-700' : '' }}">{{ $row->level->label() }}{{ $row->level === \App\Enums\ApprovalLevel::KepalaCabang ? ' (normal)' : '' }}</span>
+                                        @php $position = $positions[$row->level] ?? null; @endphp
+                                        <span class="font-medium {{ $position?->isNormal() ? 'text-emerald-700' : '' }}">{{ $position?->name ?? $row->level }}{{ $position?->isNormal() ? ' (normal)' : '' }}</span>
                                         <span>{{ $config['unit'] === 'Rp' ? rupiah($row->{$config['min']}) : persen($row->{$config['min']}) }}</span>
                                         <span>{{ $row->{$config['max']} === null ? 'tanpa batas' : ($config['unit'] === 'Rp' ? rupiah($row->{$config['max']}) : persen($row->{$config['max']})) }}</span>
                                         <span class="flex gap-1">
@@ -41,7 +42,7 @@
                                         @csrf @method('PUT')
                                         <input type="hidden" name="company_id" value="{{ $company->id }}">
                                         <input type="hidden" name="{{ $groupKey }}" value="{{ $group['id'] }}">
-                                        <select name="level" class="form-input">@foreach ($levels as $value => $label)<option value="{{ $value }}" @selected($row->level->value === $value)>{{ $label }}</option>@endforeach</select>
+                                        <select name="level" class="form-input">@foreach ($levels as $value => $label)<option value="{{ $value }}" @selected($row->level === $value)>{{ $label }}</option>@endforeach</select>
                                         <input type="number" step="0.01" name="{{ $config['min'] }}" value="{{ $row->{$config['min']} }}" class="form-input" required>
                                         <input type="number" step="0.01" name="{{ $config['max'] }}" value="{{ $row->{$config['max']} }}" class="form-input" placeholder="kosong = tanpa batas">
                                         <span class="flex gap-1"><button class="btn btn-primary btn-sm">Simpan</button><button type="button" class="btn btn-secondary btn-sm" @click="edit = false">Batal</button></span>

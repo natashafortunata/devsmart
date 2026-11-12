@@ -2,6 +2,7 @@
     use App\Models\ApprovalStep;
     use App\Models\Submission;
     $company = $submission->company;
+    $companyLogo = $company->logoDataUri();
     $stepStatus = [
         ApprovalStep::STATUS_APPROVED => 'Disetujui',
         ApprovalStep::STATUS_REJECTED => 'Ditolak',
@@ -49,7 +50,7 @@
 <div class="footer"><table><tr><td>{{ $number }} · Dokumen dibuat otomatis oleh SMART. Pindai barcode/QR untuk memverifikasi tanda tangan digital.</td><td style="text-align:right">{{ $company->code }} · {{ $submission->branch->name }}</td></tr></table></div>
 <div class="kop">
     <table><tr>
-        <td style="width:62px"><div class="logo" style="background: {{ $company->logo_color }}">{{ $company->code }}</div></td>
+        <td style="width:62px">@if ($companyLogo)<img src="{{ $companyLogo }}" style="width:52px; height:52px; object-fit:contain">@else<div class="logo" style="background: {{ $company->logo_color }}">{{ $company->code }}</div>@endif</td>
         <td><div class="kop-name">{{ strtoupper($company->name) }}</div><div class="muted">{{ $submission->branch->name }}{{ $submission->branch->address ? ' · '.$submission->branch->address : '' }}</div></td>
     </tr></table>
 </div>
@@ -155,7 +156,7 @@
     <div class="page-break"></div>
     <div class="kop">
         <table><tr>
-            <td style="width:62px"><div class="logo" style="background: {{ $company->logo_color }}">{{ $company->code }}</div></td>
+            <td style="width:62px">@if ($companyLogo)<img src="{{ $companyLogo }}" style="width:52px; height:52px; object-fit:contain">@else<div class="logo" style="background: {{ $company->logo_color }}">{{ $company->code }}</div>@endif</td>
             <td><div class="kop-name">{{ strtoupper($company->name) }}</div><div class="muted">{{ $submission->branch->name }}</div></td>
         </tr></table>
     </div>

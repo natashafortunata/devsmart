@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\ApprovalLevel;
 use App\Models\Concerns\RecordsAudit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -22,7 +21,6 @@ class LtvLimit extends Model
     protected function casts(): array
     {
         return [
-            'level' => ApprovalLevel::class,
             'min_ltv' => 'decimal:2',
             'max_ltv' => 'decimal:2',
         ];
@@ -42,5 +40,15 @@ class LtvLimit extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(CollateralCategory::class, 'collateral_category_id');
+    }
+
+    /**
+     * Jabatan (Master Jabatan) pada baris ini.
+     *
+     * @return BelongsTo<ApprovalPosition, $this>
+     */
+    public function position(): BelongsTo
+    {
+        return $this->belongsTo(ApprovalPosition::class, 'level', 'code');
     }
 }

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['code', 'erp_code', 'name', 'address', 'logo_path', 'logo_color', 'director_has_access', 'is_active'])]
 class Company extends Model
@@ -45,6 +46,25 @@ class Company extends Model
     public function stleValues(): HasMany
     {
         return $this->hasMany(StleValue::class);
+    }
+
+    public function logoUrl(): ?string
+    {
+        return $this->logo_path ? Storage::disk('public')->url($this->logo_path) : null;
+    }
+
+    /**
+     * Logo sebagai data URI untuk PDF (dompdf tidak memuat URL lokal).
+     */
+    public function logoDataUri(): ?string
+    {
+        $disk = Storage::disk('public');
+
+        if (! $this->logo_path || ! $disk->exists($this->logo_path)) {
+            return null;
+        }
+
+        return 'data:'.$disk->mimeType($this->logo_path).';base64,'.base64_encode($disk->get($this->logo_path));
     }
 
     public function currentStle(): ?float

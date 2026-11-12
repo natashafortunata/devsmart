@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\ApprovalLevel;
 use App\Models\Concerns\RecordsAudit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -22,7 +21,6 @@ class RateLimit extends Model
     protected function casts(): array
     {
         return [
-            'level' => ApprovalLevel::class,
             'min_rate' => 'decimal:2',
             'max_rate' => 'decimal:2',
         ];
@@ -42,5 +40,15 @@ class RateLimit extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * Jabatan (Master Jabatan) pada baris ini.
+     *
+     * @return BelongsTo<ApprovalPosition, $this>
+     */
+    public function position(): BelongsTo
+    {
+        return $this->belongsTo(ApprovalPosition::class, 'level', 'code');
     }
 }

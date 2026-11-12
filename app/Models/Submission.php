@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\ApprovalLevel;
 use App\Enums\DeviationType;
 use App\Enums\Role;
 use App\Enums\SubmissionStatus;
@@ -59,7 +58,6 @@ class Submission extends Model
     {
         return [
             'status' => SubmissionStatus::class,
-            'route_level' => ApprovalLevel::class,
             'deviation_types' => 'array',
             'existing_facility' => 'array',
             'reasons' => 'array',
@@ -110,6 +108,16 @@ class Submission extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(CollateralCategory::class, 'collateral_category_id');
+    }
+
+    /**
+     * Jabatan tertinggi yang menentukan rute approval.
+     *
+     * @return BelongsTo<ApprovalPosition, $this>
+     */
+    public function routePosition(): BelongsTo
+    {
+        return $this->belongsTo(ApprovalPosition::class, 'route_level', 'code');
     }
 
     /**

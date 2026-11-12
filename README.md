@@ -9,7 +9,7 @@
 - **Direktur PT tanpa akses** (GHTS): dilewati di sistem, tanda tangan basah di lembar 1, hasil pindai diunggah Admin ke arsip.
 - **PDF final tiga lembar**: memo, persetujuan lanjutan (Holding), lampiran; setiap tanda tangan memiliki QR yang dapat diverifikasi publik di `/verifikasi/{kode}`.
 - **Arsip**: pencarian (nomor memo, nomor SBG, cabang, jenis deviasi, status, tanggal), log unduhan, nomor SBG setelah disetujui, pengingat harian SBG dan unduh arsip, penghapusan arsip 1 tahun.
-- **Master (Admin)**: perusahaan, area & cabang, pengguna (buka kunci akun), Master Pinjaman, Master Sewa, Master LTV, Master STLE, delegasi, dan log audit perubahan master.
+- **Master (Admin)**: perusahaan (dengan unggah logo PNG/JPG untuk kop PDF), Master Area, Master Cabang, pengguna (buka kunci akun), Master Peranan (jabatan wewenang dan hak akses ubah master deviasi), Master Pinjaman, Master Sewa, Master LTV, Master STLE, delegasi, dan log audit perubahan master.
 
 ## Kebutuhan
 
@@ -32,6 +32,7 @@
    composer install
    php artisan key:generate
    php artisan migrate --seed
+   php artisan storage:link
    npm install
    npm run build
    ```
