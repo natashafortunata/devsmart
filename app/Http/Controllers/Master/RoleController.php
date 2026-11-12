@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Master;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalPosition;
+use App\Models\Company;
 use App\Models\LoanLimit;
 use App\Models\LtvLimit;
 use App\Models\MenuPermission;
@@ -32,6 +33,7 @@ class RoleController extends Controller
             'positions' => $positions,
             'usage' => $usage,
             'approverRoles' => ApprovalPosition::approverRoleOptions(),
+            'directorCompanies' => Company::where('is_active', true)->withCount('directors')->orderBy('code')->get(['id', 'code', 'director_has_access'])->partition(fn (Company $company) => $company->director_has_access),
             'menus' => MenuCatalog::MENUS,
             'roles' => MenuCatalog::configurableRoles(),
             'access' => collect(MenuCatalog::configurableRoles())->mapWithKeys(fn (Role $role) => [

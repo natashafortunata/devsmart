@@ -101,6 +101,23 @@ class MasterDataTest extends TestCase
         $this->assertFalse(ApprovalPosition::where('code', 'direktur_pt')->exists());
     }
 
+    public function test_direktur_pt_note_follows_company_director_access(): void
+    {
+        $admin = $this->user('admin');
+
+        $this->actingAs($admin)->get(route('master.roles.index'))
+            ->assertSeeInOrder(['Tanpa akses SMART, tanda tangan basah di lembar 1:', 'GHTS']);
+
+        Company::query()->update(['director_has_access' => true]);
+
+        $this->actingAs($admin)->get(route('master.roles.index'))
+            ->assertDontSee('Tanpa akses SMART, tanda tangan basah')
+            ->assertSee('Semua Direktur PT memakai akun SMART')
+            ->assertSeeInOrder(['Belum ada akun Direktur PT:', 'GHTS']);
+
+        $this->actingAs($admin)->get(route('master.companies.index'))->assertSee('Belum ada akun Direktur PT');
+    }
+
     public function test_master_edit_permission_follows_master_peranan(): void
     {
         $gm = $this->user('gm.sd');

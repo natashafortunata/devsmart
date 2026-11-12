@@ -14,6 +14,9 @@
                     <p class="mt-3 text-sm {{ $company->director_has_access ? 'text-emerald-700' : 'text-gold-600' }}">
                         {{ $company->director_has_access ? 'Direktur PT memakai akun SMART' : 'Direktur PT tanpa akses SMART (tanda tangan basah)' }}
                     </p>
+                    @if ($company->director_has_access && $company->directors_count === 0)
+                        <p class="mt-1 text-xs font-medium text-rose-600">Belum ada akun Direktur PT; buat di menu Pengguna agar pengajuan yang sampai Direktur Utama tidak tertahan.</p>
+                    @endif
                     @unless ($company->logo_path)
                         <p class="mt-1 text-xs text-amber-600">Logo belum diunggah; kop PDF memakai lingkaran warna.</p>
                     @endunless

@@ -57,7 +57,23 @@
                             </span>
                             <div>
                                 <p class="font-semibold">Direktur PT <span class="ml-1 rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-600">Otomatis</span></p>
-                                <p class="text-xs text-slate-600">Menyetujui setelah Area Manager hanya jika rute sampai level Direktur Utama, oleh Direktur perusahaan pengajuan. Direktur tanpa akses SMART (GHTS) menandatangani basah di lembar 1. Tidak perlu dibuat sebagai jabatan dan tidak dipilih di master deviasi.</p>
+                                @php [$digitalDirectors, $wetDirectors] = $directorCompanies; @endphp
+                                <p class="text-xs text-slate-600">Menyetujui setelah Area Manager hanya jika rute sampai level Direktur Utama, oleh Direktur perusahaan pengajuan. Tidak perlu dibuat sebagai jabatan dan tidak dipilih di master deviasi.</p>
+                                <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                                    @if ($digitalDirectors->isNotEmpty())
+                                        <p class="text-emerald-700"><span class="font-semibold">Akun SMART &amp; tanda tangan digital:</span> {{ $digitalDirectors->pluck('code')->implode(', ') }}</p>
+                                        @php $withoutAccount = $digitalDirectors->where('directors_count', 0); @endphp
+                                        @if ($withoutAccount->isNotEmpty())
+                                            <p class="w-full font-medium text-rose-600">Belum ada akun Direktur PT: {{ $withoutAccount->pluck('code')->implode(', ') }}. Buat di menu Pengguna agar pengajuan yang sampai Direktur Utama tidak tertahan.</p>
+                                        @endif
+                                    @endif
+                                    @if ($wetDirectors->isNotEmpty())
+                                        <p class="text-amber-700"><span class="font-semibold">Tanpa akses SMART, tanda tangan basah di lembar 1:</span> {{ $wetDirectors->pluck('code')->implode(', ') }}</p>
+                                    @else
+                                        <p class="text-slate-500">Semua Direktur PT memakai akun SMART; tidak ada tanda tangan basah.</p>
+                                    @endif
+                                </div>
+                                <p class="mt-1 text-[11px] text-slate-400">Diatur per perusahaan di Master Perusahaan.</p>
                             </div>
                         </div>
                     @endif

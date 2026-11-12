@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -38,6 +39,16 @@ class Company extends Model
     public function branches(): HasMany
     {
         return $this->hasMany(Branch::class);
+    }
+
+    /**
+     * Akun Direktur PT (termasuk pejabat alternatif) milik perusahaan ini.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function directors(): HasMany
+    {
+        return $this->hasMany(User::class)->where('role', Role::DirekturPt);
     }
 
     /**
