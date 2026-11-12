@@ -77,7 +77,7 @@ class UserController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'alpha_dash:ascii', 'max:50', Rule::unique('users')->ignore($user)],
+            'username' => ['required', 'regex:/^[A-Za-z0-9._-]+$/', 'max:50', Rule::unique('users')->ignore($user)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'role' => ['required', Rule::enum(Role::class)],
             'position' => ['nullable', 'string', 'max:255'],
@@ -85,7 +85,7 @@ class UserController extends Controller
             'area_id' => ['nullable', 'exists:areas,id'],
             'branch_id' => ['nullable', 'exists:branches,id'],
             'password' => [$user ? 'nullable' : 'required', Password::min(8)],
-        ], [], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'password' => 'kata sandi']);
+        ], ['username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.'], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'password' => 'kata sandi']);
 
         if (filled($data['branch_id'] ?? null)) {
             $branch = Branch::find($data['branch_id']);
@@ -95,6 +95,6 @@ class UserController extends Controller
             $data['company_id'] = Area::find($data['area_id'])->company_id;
         }
 
-        return $data + ['is_alternate' => $request->boolean('is_alternate')];
+        return $data + ['is_alternate' => Role::from($data['role'])->isAlwaysAlternate() || $request->boolean('is_alternate')];
     }
 }

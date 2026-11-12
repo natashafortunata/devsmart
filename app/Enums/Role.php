@@ -7,6 +7,7 @@ enum Role: string
     case Teller = 'teller';
     case KepalaCabang = 'kepala_cabang';
     case AreaManager = 'area_manager';
+    case AreaOperationManager = 'area_operation_manager';
     case DirekturPt = 'direktur_pt';
     case GmSalesDistribution = 'gm_sd';
     case DirekturUtama = 'direktur_utama';
@@ -22,6 +23,7 @@ enum Role: string
             self::Teller => 'Teller',
             self::KepalaCabang => 'Kepala Cabang',
             self::AreaManager => 'Area Manager',
+            self::AreaOperationManager => 'Area Operation Manager',
             self::DirekturPt => 'Direktur PT',
             self::GmSalesDistribution => 'GM Sales & Distribution',
             self::DirekturUtama => 'Direktur Utama',
@@ -39,7 +41,7 @@ enum Role: string
     public function approvalSequence(): int
     {
         return match ($this) {
-            self::AreaManager => 1,
+            self::AreaManager, self::AreaOperationManager => 1,
             self::DirekturPt => 2,
             self::GmSalesDistribution => 3,
             default => 4,
@@ -51,7 +53,24 @@ enum Role: string
      */
     public function approvalSheet(): int
     {
-        return in_array($this, [self::AreaManager, self::DirekturPt], true) ? 1 : 2;
+        return in_array($this, [self::AreaManager, self::AreaOperationManager, self::DirekturPt], true) ? 1 : 2;
+    }
+
+    /**
+     * Area Operation Manager setara Area Manager: level, lembar, dan cakupan data yang sama.
+     * Sebagai pejabat alternatif, AOM menyetujui langkah Area Manager lewat delegasi.
+     */
+    public function isAreaLevel(): bool
+    {
+        return in_array($this, [self::AreaManager, self::AreaOperationManager], true);
+    }
+
+    /**
+     * Peran yang selalu berstatus pejabat alternatif (hanya menerima pengajuan lewat delegasi).
+     */
+    public function isAlwaysAlternate(): bool
+    {
+        return $this === self::AreaOperationManager;
     }
 
     public function isBranchUser(): bool
@@ -63,6 +82,7 @@ enum Role: string
     {
         return in_array($this, [
             self::AreaManager,
+            self::AreaOperationManager,
             self::DirekturPt,
             self::GmSalesDistribution,
             self::DirekturUtama,

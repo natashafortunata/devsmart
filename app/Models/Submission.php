@@ -224,7 +224,8 @@ class Submission extends Model
         match (true) {
             $user->role->seesAllBranches() => null,
             $user->role->isBranchUser() => $query->where('branch_id', $user->branch_id),
-            $user->role === Role::AreaManager => $query->whereHas('branch', fn (Builder $branch) => $branch->where('area_id', $user->area_id)),
+            $user->role->isAreaLevel() && $user->area_id !== null => $query->whereHas('branch', fn (Builder $branch) => $branch->where('area_id', $user->area_id)),
+            $user->role === Role::AreaOperationManager => $query->where('company_id', $user->company_id),
             $user->role === Role::DirekturPt => $query->where('company_id', $user->company_id),
             default => $query->whereRaw('1 = 0'),
         };

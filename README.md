@@ -14,6 +14,7 @@
   - Jabatan wewenang.
   - Hak akses menu: per peran tiap menu diatur Tidak ada, Lihat, atau Ubah. Akses minimum untuk transaksi peran tersebut (🔒) tidak bisa dicabut.
   - Ringkasan per peran.
+- **Area Operation Manager**: setara Area Manager (level, lembar 1, dan cakupan data area; tanpa area berarti seluruh area perusahaannya). Selalu berstatus pejabat alternatif, jadi menyetujui langkah Area Manager lewat delegasi.
 - **Internal Control & Audit**: peran pengawasan tanpa transaksi. Bisa melihat dashboard seluruh perusahaan, pengajuan, arsip, semua master, dan log audit. Unduhan arsipnya tercatat di log tetapi tidak dihitung untuk retensi arsip.
 
 ## Kebutuhan

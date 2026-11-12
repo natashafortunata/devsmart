@@ -94,6 +94,26 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->delete(route('master.roles.positions.destroy', $position))->assertStatus(422);
     }
 
+    public function test_area_operation_manager_is_area_level_alternate(): void
+    {
+        $area = Area::where('code', '020')->firstOrFail();
+
+        $this->actingAs($this->user('admin'))->post(route('master.users.store'), [
+            'name' => 'AOM Jeneponto', 'username' => 'aom.jnp', 'email' => 'aom.jnp@smart.test',
+            'role' => 'area_operation_manager', 'area_id' => $area->id, 'password' => 'rahasia123',
+        ])->assertSessionHasNoErrors();
+
+        $aom = $this->user('aom.jnp');
+        $this->assertTrue($aom->is_alternate);
+        $this->assertSame($area->company_id, $aom->company_id);
+        $this->assertTrue($aom->role->isApprover());
+        $this->assertSame(1, $aom->role->approvalSequence());
+        $this->assertSame(1, $aom->role->approvalSheet());
+
+        $this->actingAs($aom)->get(route('approvals.index'))->assertOk();
+        $this->actingAs($aom)->get(route('submissions.create'))->assertForbidden();
+    }
+
     public function test_direktur_pt_is_automatic_and_cannot_be_created_as_position(): void
     {
         $admin = $this->user('admin');

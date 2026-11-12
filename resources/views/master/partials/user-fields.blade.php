@@ -24,7 +24,7 @@
             <option value="">-</option>
             @foreach ($areas as $area)<option value="{{ $area->id }}" @selected($user?->area_id === $area->id)>{{ $area->company->code }} · {{ $area->name }}</option>@endforeach
         </select>
-        <p class="form-hint">Untuk Area Manager.</p>
+        <p class="form-hint">Untuk Area Manager dan Area Operation Manager. AOM tanpa area mencakup seluruh area perusahaannya.</p>
     </div>
     <div>
         <label class="form-label">Cabang</label>
@@ -34,5 +34,5 @@
         </select>
         <p class="form-hint">Untuk Teller dan Kepala Cabang.</p>
     </div>
-    <label class="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="is_alternate" value="1" @checked($user?->is_alternate) class="rounded border-slate-300"> Pejabat alternatif (mis. AOM, GM Operasional, Direktur GCDA 2)</label>
+    <label class="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="is_alternate" value="1" @checked($user?->is_alternate) class="rounded border-slate-300"> Pejabat alternatif (mis. GM Operasional, Direktur GCDA 2; Area Operation Manager otomatis alternatif)</label>
 </div>

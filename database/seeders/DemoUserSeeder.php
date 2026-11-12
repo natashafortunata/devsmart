@@ -31,7 +31,7 @@ class DemoUserSeeder extends Seeder
             ['teller.jnp', 'Teller Jeneponto', Role::Teller, null, ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id, 'branch_id' => $jeneponto->id]],
             ['kacab.jnp', 'Muh Suharto', Role::KepalaCabang, 'Kepala Cabang Jeneponto', ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id, 'branch_id' => $jeneponto->id]],
             ['am.sulsel', 'Muh Nur Fajri', Role::AreaManager, 'Area Manager GHTS Jeneponto', ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id]],
-            ['aom.sulsel', 'Area Operation Manager Sulsel', Role::AreaManager, 'Area Operation Manager', ['company_id' => $ghts->id, 'is_alternate' => true]],
+            ['aom.sulsel', 'Area Operation Manager Sulsel', Role::AreaOperationManager, 'Area Operation Manager', ['company_id' => $ghts->id, 'is_alternate' => true]],
 
             ['teller.bjs', 'Teller Banjarsari', Role::Teller, null, ['company_id' => $gcda->id, 'area_id' => $areaGcda->id, 'branch_id' => $banjarsari->id]],
             ['kacab.bjs', 'Yoni Gustian', Role::KepalaCabang, 'Kepala Cabang Banjarsari', ['company_id' => $gcda->id, 'area_id' => $areaGcda->id, 'branch_id' => $banjarsari->id]],
