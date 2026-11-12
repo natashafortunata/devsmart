@@ -50,8 +50,13 @@
                                         <input type="hidden" name="company_id" value="{{ $company->id }}">
                                         <input type="hidden" name="{{ $groupKey }}" value="{{ $group['id'] }}">
                                         <select name="level" class="form-input">@foreach ($levels as $value => $label)<option value="{{ $value }}" @selected($row->level === $value)>{{ $label }}</option>@endforeach</select>
-                                        <input type="number" step="0.01" name="{{ $config['min'] }}" value="{{ $row->{$config['min']} }}" class="form-input" required>
-                                        <input type="number" step="0.01" name="{{ $config['max'] }}" value="{{ $row->{$config['max']} }}" class="form-input" placeholder="kosong = tanpa batas">
+                                        @if ($config['unit'] === 'Rp')
+                                            <x-rupiah-input :name="$config['min']" :id="$config['min'].'_'.$row->id" :value="$row->{$config['min']}" required />
+                                            <x-rupiah-input :name="$config['max']" :id="$config['max'].'_'.$row->id" :value="$row->{$config['max']}" placeholder="kosong = tanpa batas" />
+                                        @else
+                                            <input type="number" step="0.01" name="{{ $config['min'] }}" value="{{ $row->{$config['min']} }}" class="form-input" required>
+                                            <input type="number" step="0.01" name="{{ $config['max'] }}" value="{{ $row->{$config['max']} }}" class="form-input" placeholder="kosong = tanpa batas">
+                                        @endif
                                         <span class="flex gap-1"><button class="btn btn-primary btn-sm">Simpan</button><button type="button" class="btn btn-secondary btn-sm" @click="edit = false">Batal</button></span>
                                     </form>
                                 </td>
@@ -68,8 +73,13 @@
                     <input type="hidden" name="company_id" value="{{ $company->id }}">
                     <input type="hidden" name="{{ $groupKey }}" value="{{ $group['id'] }}">
                     <select name="level" class="form-input">@foreach ($levels as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
-                    <input type="number" step="0.01" name="{{ $config['min'] }}" placeholder="Batas bawah" class="form-input" required>
-                    <input type="number" step="0.01" name="{{ $config['max'] }}" placeholder="Batas atas" class="form-input">
+                    @if ($config['unit'] === 'Rp')
+                        <x-rupiah-input :name="$config['min']" :id="'new_'.$config['min'].'_'.$group['id']" placeholder="Batas bawah" required />
+                        <x-rupiah-input :name="$config['max']" :id="'new_'.$config['max'].'_'.$group['id']" placeholder="Batas atas (kosong = tanpa batas)" />
+                    @else
+                        <input type="number" step="0.01" name="{{ $config['min'] }}" placeholder="Batas bawah" class="form-input" required>
+                        <input type="number" step="0.01" name="{{ $config['max'] }}" placeholder="Batas atas" class="form-input">
+                    @endif
                     <button class="btn btn-primary btn-sm">Tambah</button>
                 </form>
                 @endcan

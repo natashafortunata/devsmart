@@ -23,7 +23,7 @@
                 <form method="POST" action="{{ route('master.stle.store') }}" class="mt-4 grid grid-cols-[1fr_1fr_auto] gap-2">
                     @csrf
                     <input type="hidden" name="company_id" value="{{ $company->id }}">
-                    <input type="number" name="value" placeholder="STLE baru" class="form-input" required>
+                    <x-rupiah-input name="value" :id="'stle_value_'.$company->id" placeholder="STLE baru" required />
                     <input type="date" name="effective_from" value="{{ now()->toDateString() }}" class="form-input" required>
                     <button class="btn btn-primary btn-sm">Simpan</button>
                 </form>
