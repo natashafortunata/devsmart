@@ -7,8 +7,11 @@
         ? $submission->collaterals->map(fn ($item) => [
             'collateral_category_id' => (string) $item->collateral_category_id,
             'description' => $item->description,
+            'quantity' => $item->quantity ?: 1,
+            'unit' => $item->unit ?: 'pcs',
             'karat' => $item->karat,
             'max_karat' => $item->max_karat ?: config('smart.max_karat'),
+            'gross_weight' => $item->gross_weight !== null ? (float) $item->gross_weight : '',
             'net_weight' => $item->net_weight !== null ? (float) $item->net_weight : '',
         ])->all()
         : []));
@@ -76,6 +79,9 @@
                         </ul>
                     @endif
 
+                    <datalist id="collateral-units">
+                        @foreach (\App\Models\SubmissionCollateral::UNITS as $unit)<option value="{{ $unit }}"></option>@endforeach
+                    </datalist>
                     <div class="mt-4 space-y-3">
                         <template x-for="(item, index) in collaterals" :key="item.key">
                             <div class="rounded-2xl border border-slate-200 p-4">
@@ -86,7 +92,7 @@
                                     </span>
                                     <button type="button" x-show="collaterals.length > 1" @click="removeCollateral(index)" class="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">Hapus</button>
                                 </div>
-                                <div class="grid gap-3 sm:grid-cols-12">
+                                <div class="grid gap-3 sm:grid-cols-12 sm:items-end">
                                     <div class="sm:col-span-5">
                                         <label class="form-label" :for="`collateral_category_${index}`">Kategori <span class="text-rose-500">*</span></label>
                                         <select data-collateral-category :id="`collateral_category_${index}`" :name="`collaterals[${index}][collateral_category_id]`" x-model="item.collateral_category_id" class="form-input" required>
@@ -97,22 +103,35 @@
                                         </select>
                                     </div>
                                     <div class="sm:col-span-7">
-                                        <label class="form-label" :for="`collateral_description_${index}`">Uraian barang <span class="text-rose-500">*</span></label>
-                                        <input :id="`collateral_description_${index}`" :name="`collaterals[${index}][description]`" x-model="item.description" placeholder="mis. 1 pcs kalung 21K" class="form-input" required>
+                                        <label class="form-label" :for="`collateral_description_${index}`">Nama / uraian barang <span class="text-rose-500">*</span></label>
+                                        <input :id="`collateral_description_${index}`" :name="`collaterals[${index}][description]`" x-model="item.description" placeholder="mis. Kalung, Cincin DTM, Emasku" class="form-input" required>
                                     </div>
                                     <div class="sm:col-span-2">
-                                        <label class="form-label" :for="`collateral_karat_${index}`">Karat <span class="text-rose-500">*</span></label>
+                                        <label class="form-label" :for="`collateral_quantity_${index}`">Jumlah <span class="text-rose-500">*</span></label>
+                                        <input type="number" min="1" max="9999" step="1" :id="`collateral_quantity_${index}`" :name="`collaterals[${index}][quantity]`" x-model="item.quantity" class="form-input" required>
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="form-label" :for="`collateral_unit_${index}`">Satuan <span class="text-rose-500">*</span></label>
+                                        <input list="collateral-units" maxlength="20" :id="`collateral_unit_${index}`" :name="`collaterals[${index}][unit]`" x-model="item.unit" placeholder="pcs" class="form-input" required>
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="form-label" :for="`collateral_karat_${index}`">Karatase <span class="text-rose-500">*</span></label>
                                         <input type="number" min="1" :max="item.max_karat || maxKarat" step="1" :id="`collateral_karat_${index}`" :name="`collaterals[${index}][karat]`" x-model="item.karat" placeholder="mis. 21" class="form-input" required>
                                     </div>
                                     <div class="sm:col-span-2">
                                         <label class="form-label" :for="`collateral_max_karat_${index}`">Karat maks.</label>
                                         <input type="number" min="1" max="99" step="1" :id="`collateral_max_karat_${index}`" :name="`collaterals[${index}][max_karat]`" x-model="item.max_karat" class="form-input">
                                     </div>
-                                    <div class="sm:col-span-3">
-                                        <label class="form-label" :for="`collateral_weight_${index}`">Berat bersih (gram) <span class="text-rose-500">*</span></label>
-                                        <input type="number" min="0.01" step="0.01" :id="`collateral_weight_${index}`" :name="`collaterals[${index}][net_weight]`" x-model="item.net_weight" placeholder="mis. 8,21" class="form-input" required>
+                                    <div class="sm:col-span-2">
+                                        <label class="form-label" :for="`collateral_gross_${index}`">Berat kotor (gr) <span class="text-rose-500">*</span></label>
+                                        <input type="number" min="0.01" step="0.01" :id="`collateral_gross_${index}`" :name="`collaterals[${index}][gross_weight]`" x-model="item.gross_weight" placeholder="mis. 8,51" class="form-input" required>
                                     </div>
-                                    <div class="sm:col-span-5">
+                                    <div class="sm:col-span-2">
+                                        <label class="form-label" :for="`collateral_weight_${index}`">Berat bersih (gr) <span class="text-rose-500">*</span></label>
+                                        <input type="number" min="0.01" step="0.01" :max="item.gross_weight || null" :id="`collateral_weight_${index}`" :name="`collaterals[${index}][net_weight]`" x-model="item.net_weight" placeholder="mis. 8,21" class="form-input" required>
+                                    </div>
+                                    <p x-show="Number(item.net_weight) > Number(item.gross_weight) && item.gross_weight !== ''" x-cloak class="form-error sm:col-span-12">Berat bersih tidak boleh lebih besar dari berat kotor.</p>
+                                    <div class="sm:col-span-12">
                                         <span class="form-label">Taksiran (dihitung sistem)</span>
                                         <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2 text-sm">
                                             <p class="font-semibold text-slate-900" x-text="appraisal(item) === null ? '-' : formatRupiah(appraisal(item))"></p>

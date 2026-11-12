@@ -90,11 +90,11 @@
     <tr><td style="width:30%">Jenis transaksi / produk</td><td>{{ Submission::TRANSACTION_TYPES[$submission->transaction_type] }} / {{ $submission->product->name }}</td></tr>
 </table>
 <table class="grid" style="margin-top:6px">
-    <tr><th style="width:5%">No</th><th>Barang jaminan</th><th style="width:25%">Kategori</th><th style="width:8%">Karat</th><th style="width:10%">Berat bersih</th><th style="width:15%">Taksiran</th></tr>
+    <tr><th style="width:4%">No</th><th>Barang jaminan</th><th style="width:9%">Jumlah</th><th style="width:22%">Kategori</th><th style="width:8%">Karatase</th><th style="width:15%">Berat kotor / bersih</th><th style="width:13%">Taksiran</th></tr>
     @foreach ($submission->collaterals as $item)
-        <tr><td>{{ $loop->iteration }}</td><td>{{ $item->description }}</td><td>{{ $item->category->name }}</td><td>{{ $item->karatLabel() }}</td><td>{{ $item->net_weight !== null ? number_format((float) $item->net_weight, 2, ',', '.').' gr' : '-' }}</td><td style="text-align:right">{{ rupiah($item->appraisal, false) }}</td></tr>
+        <tr><td>{{ $loop->iteration }}</td><td>{{ $item->description }}</td><td>{{ $item->quantityLabel() }}</td><td>{{ $item->category->name }}</td><td>{{ $item->karatLabel() }}</td><td>{{ $item->weightLabel() }}</td><td style="text-align:right">{{ rupiah($item->appraisal, false) }}</td></tr>
     @endforeach
-    <tr><td colspan="5" style="text-align:right"><strong>Total taksiran</strong> (karat / karat maks. × STLE {{ rupiah($submission->stle, false) }} × berat bersih)</td><td style="text-align:right"><strong>{{ rupiah($submission->appraisal, false) }}</strong></td></tr>
+    <tr><td colspan="6" style="text-align:right"><strong>Total taksiran</strong> (karat / karat maks. × STLE {{ rupiah($submission->stle, false) }} × berat bersih)</td><td style="text-align:right"><strong>{{ rupiah($submission->appraisal, false) }}</strong></td></tr>
 </table>
 <table class="grid" style="margin-top:6px">
     <tr><th style="width:30%">Komponen</th><th>Normal</th><th>Diajukan</th><th>Keterangan</th></tr>

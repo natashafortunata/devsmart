@@ -162,19 +162,20 @@
                     <h4 class="mt-5 text-sm font-semibold text-slate-900">Barang jaminan ({{ $submission->collaterals->count() }})</h4>
                     <div class="mt-2 overflow-x-auto rounded-xl ring-1 ring-slate-200">
                         <table class="table-base">
-                            <thead><tr><th class="w-10">No</th><th>Uraian barang</th><th>Kategori</th><th>Karat</th><th>Berat bersih</th><th class="text-right">Taksiran</th></tr></thead>
+                            <thead><tr><th class="w-10">No</th><th>Barang</th><th>Jumlah</th><th>Kategori</th><th>Karatase</th><th>Berat kotor / bersih</th><th class="text-right">Taksiran</th></tr></thead>
                             <tbody class="divide-y divide-slate-100">
                                 @foreach ($submission->collaterals as $item)
                                     <tr>
                                         <td>{{ $loop->iteration }}</td>
                                         <td class="font-medium text-slate-800">{{ $item->description }}</td>
+                                        <td class="whitespace-nowrap">{{ $item->quantityLabel() }}</td>
                                         <td class="text-xs">{{ $item->category->name }}</td>
                                         <td>{{ $item->karatLabel() }}</td>
-                                        <td>{{ $item->net_weight !== null ? number_format((float) $item->net_weight, 2, ',', '.').' gr' : '-' }}</td>
+                                        <td class="whitespace-nowrap">{{ $item->weightLabel() }}</td>
                                         <td class="text-right">{{ rupiah($item->appraisal) }}</td>
                                     </tr>
                                 @endforeach
-                                <tr class="bg-slate-50"><td colspan="5" class="text-right text-xs text-slate-500">Total taksiran · STLE {{ rupiah($submission->stle) }} (Master STLE)</td><td class="text-right font-semibold text-slate-900">{{ rupiah($submission->appraisal) }}</td></tr>
+                                <tr class="bg-slate-50"><td colspan="6" class="text-right text-xs text-slate-500">Total taksiran · STLE {{ rupiah($submission->stle) }} (Master STLE)</td><td class="text-right font-semibold text-slate-900">{{ rupiah($submission->appraisal) }}</td></tr>
                             </tbody>
                         </table>
                     </div>

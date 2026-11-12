@@ -235,9 +235,12 @@ class SubmissionController extends Controller
             'collaterals' => ['required', 'array', 'min:1', 'max:20'],
             'collaterals.*.collateral_category_id' => ['required', $activeOrCurrent('collateral_categories', $currentCategoryIds)],
             'collaterals.*.description' => ['required', 'string', 'max:500'],
+            'collaterals.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
+            'collaterals.*.unit' => ['required', 'string', 'max:20'],
             'collaterals.*.karat' => ['required', 'integer', 'min:1', 'max:99'],
             'collaterals.*.max_karat' => ['nullable', 'integer', 'min:1', 'max:99'],
-            'collaterals.*.net_weight' => ['required', 'numeric', 'min:0.01', 'max:99999'],
+            'collaterals.*.gross_weight' => ['required', 'numeric', 'min:0.01', 'max:99999'],
+            'collaterals.*.net_weight' => ['required', 'numeric', 'min:0.01', 'max:99999', 'lte:collaterals.*.gross_weight'],
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_address' => ['nullable', 'string', 'max:500'],
             'disbursement' => ['required', 'numeric', 'min:0'],
@@ -254,8 +257,11 @@ class SubmissionController extends Controller
             'product_id' => 'produk gadai',
             'collaterals.*.collateral_category_id' => 'kategori barang jaminan',
             'collaterals.*.description' => 'uraian barang jaminan',
-            'collaterals.*.karat' => 'karat',
-            'collaterals.*.max_karat' => 'karat maksimal',
+            'collaterals.*.quantity' => 'jumlah barang',
+            'collaterals.*.unit' => 'satuan barang',
+            'collaterals.*.karat' => 'karatase',
+            'collaterals.*.max_karat' => 'karatase maksimal',
+            'collaterals.*.gross_weight' => 'berat kotor',
             'collaterals.*.net_weight' => 'berat bersih',
         ]);
 
@@ -319,7 +325,7 @@ class SubmissionController extends Controller
      * Simpan ulang seluruh barang jaminan sesuai urutan di formulir dan hitung taksirannya:
      * taksiran barang = (karat / karat maksimal) x STLE x berat bersih; total taksiran = jumlah taksiran barang.
      *
-     * @param  array<int, array{collateral_category_id: int|string, description: string, karat: int|string, max_karat?: int|string|null, net_weight: int|float|string}>  $items
+     * @param  array<int, array{collateral_category_id: int|string, description: string, quantity: int|string, unit: string, karat: int|string, max_karat?: int|string|null, gross_weight: int|float|string, net_weight: int|float|string}>  $items
      */
     private function syncCollaterals(Submission $submission, array $items, float $stle): void
     {
@@ -334,8 +340,11 @@ class SubmissionController extends Controller
             $submission->collaterals()->create([
                 'collateral_category_id' => (int) $item['collateral_category_id'],
                 'description' => $item['description'],
+                'quantity' => (int) $item['quantity'],
+                'unit' => trim($item['unit']),
                 'karat' => (int) $item['karat'],
                 'max_karat' => $maxKarat,
+                'gross_weight' => $item['gross_weight'],
                 'net_weight' => $item['net_weight'],
                 'appraisal' => $appraisal,
                 'sort_order' => $index + 1,

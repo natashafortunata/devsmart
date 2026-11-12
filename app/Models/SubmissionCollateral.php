@@ -10,18 +10,45 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Satu barang jaminan dalam pengajuan; satu SBG boleh berisi beberapa barang jaminan (Surat Edaran 031).
  * Taksiran barang = (karat / karat maksimal) x STLE x berat bersih.
  */
-#[Fillable(['submission_id', 'collateral_category_id', 'description', 'karat', 'max_karat', 'net_weight', 'appraisal', 'sort_order'])]
+#[Fillable(['submission_id', 'collateral_category_id', 'description', 'quantity', 'unit', 'karat', 'max_karat', 'gross_weight', 'net_weight', 'appraisal', 'sort_order'])]
 class SubmissionCollateral extends Model
 {
+    /**
+     * Pilihan satuan barang di formulir (tetap dapat diketik bebas).
+     *
+     * @var array<int, string>
+     */
+    public const UNITS = ['pcs', 'set', 'pasang', 'keping', 'buah'];
+
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'quantity' => 'integer',
+            'gross_weight' => 'decimal:2',
             'net_weight' => 'decimal:2',
             'appraisal' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Jumlah dan satuan, mis. "12 pcs".
+     */
+    public function quantityLabel(): string
+    {
+        return ($this->quantity ?: 1).' '.($this->unit ?: 'pcs');
+    }
+
+    /**
+     * Berat kotor / berat bersih untuk dokumen, mis. "8,51 / 8,21 gr".
+     */
+    public function weightLabel(): string
+    {
+        $format = fn ($value) => $value !== null ? number_format((float) $value, 2, ',', '.') : '-';
+
+        return $format($this->gross_weight).' / '.$format($this->net_weight).' gr';
     }
 
     /**

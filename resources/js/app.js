@@ -81,7 +81,7 @@ Alpine.data('submissionForm', (config) => ({
     },
 
     blankCollateral() {
-        return { collateral_category_id: '', description: '', karat: '', max_karat: config.maxKarat, net_weight: '' };
+        return { collateral_category_id: '', description: '', quantity: 1, unit: 'pcs', karat: '', max_karat: config.maxKarat, gross_weight: '', net_weight: '' };
     },
 
     /** STLE normal perusahaan cabang terpilih (Master STLE). */

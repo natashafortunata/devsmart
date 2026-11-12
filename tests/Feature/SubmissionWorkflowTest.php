@@ -206,6 +206,9 @@ class SubmissionWorkflowTest extends TestCase
             'collaterals' => [[
                 'collateral_category_id' => CollateralCategory::where('sort_order', 5)->value('id'),
                 'karat' => 21,
+                'quantity' => 1,
+                'unit' => 'pcs',
+                'gross_weight' => 8.51,
                 'net_weight' => 8.21,
                 'description' => '1 pcs kalung 21K, berat 8,51 / 8,21 gram',
             ]],
@@ -245,8 +248,8 @@ class SubmissionWorkflowTest extends TestCase
             'transaction_type' => 'gadai_baru',
             'product_id' => Product::where('code', 'REG')->value('id'),
             'collaterals' => [
-                ['collateral_category_id' => $categories[0]->id, 'description' => '1 pcs LM Emasku 10 gram', 'karat' => 24, 'net_weight' => 10],
-                ['collateral_category_id' => $categories[4]->id, 'description' => '1 pcs cincin 18K, berat 3,10 gram', 'karat' => 18, 'max_karat' => 24, 'net_weight' => 3.1],
+                ['collateral_category_id' => $categories[0]->id, 'description' => '1 pcs LM Emasku 10 gram', 'quantity' => 1, 'unit' => 'keping', 'karat' => 24, 'gross_weight' => 10, 'net_weight' => 10],
+                ['collateral_category_id' => $categories[4]->id, 'description' => '1 pcs cincin 18K, berat 3,10 gram', 'quantity' => 1, 'unit' => 'pcs', 'karat' => 18, 'max_karat' => 24, 'gross_weight' => 3.3, 'net_weight' => 3.1],
             ],
             'customer_name' => 'Nasabah Dua Barang',
             'disbursement' => 12_000_000,
@@ -264,14 +267,14 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame($combined, app(SubmissionWorkflow::class)->evaluate($submission)['deviations']['ltv']['level'] ?? null);
 
         $this->actingAs($user)->get(route('submissions.show', $submission))->assertOk()
-            ->assertSeeInOrder(['Barang jaminan (2)', '1 pcs LM Emasku 10 gram', '1 pcs cincin 18K']);
+            ->assertSeeInOrder(['Barang jaminan (2)', '1 pcs LM Emasku 10 gram', '1 keping', '24/24', '10,00 / 10,00 gr', '1 pcs cincin 18K', '18/24', '3,30 / 3,10 gr']);
         $this->actingAs($user)->get(route('submissions.pdf', $submission))->assertOk();
 
         // Karat dan berat bersih wajib untuk setiap barang (dipakai rumus taksiran); karat tidak boleh melebihi karat maksimal.
         $update = fn (array $item) => $this->actingAs($user)->put(route('submissions.update', $submission), [
             'transaction_type' => 'gadai_baru',
             'product_id' => $submission->product_id,
-            'collaterals' => [['collateral_category_id' => $categories[0]->id, 'description' => 'LM Emasku'] + $item],
+            'collaterals' => [$item + ['collateral_category_id' => $categories[0]->id, 'description' => 'LM Emasku', 'quantity' => 1, 'unit' => 'pcs', 'gross_weight' => 6]],
             'customer_name' => 'Nasabah Dua Barang',
             'disbursement' => 12_000_000,
             'reasons' => ['Ubah barang.'],
@@ -279,6 +282,8 @@ class SubmissionWorkflowTest extends TestCase
         $update(['net_weight' => 5])->assertSessionHasErrors('collaterals.0.karat');
         $update(['karat' => 24])->assertSessionHasErrors('collaterals.0.net_weight');
         $update(['karat' => 25, 'net_weight' => 5])->assertSessionHasErrors('collaterals.0.karat');
+        $update(['karat' => 24, 'net_weight' => 7])->assertSessionHasErrors('collaterals.0.net_weight');
+        $update(['karat' => 24, 'net_weight' => 5, 'unit' => '', 'quantity' => 0])->assertSessionHasErrors(['collaterals.0.unit', 'collaterals.0.quantity']);
         $this->assertCount(2, $submission->fresh()->collaterals);
     }
 
@@ -289,7 +294,7 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($user)->post(route('submissions.store'), [
             'transaction_type' => 'gadai_baru',
             'product_id' => Product::where('code', 'REG')->value('id'),
-            'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => '12 pcs Emasku', 'karat' => 24, 'net_weight' => 30]],
+            'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => 'Emasku', 'quantity' => 12, 'unit' => 'pcs', 'karat' => 24, 'gross_weight' => 30, 'net_weight' => 30]],
             'customer_name' => 'Nasabah LTV Kosong',
             'disbursement' => 62_916_000,
             'ltv_requested' => 0,
