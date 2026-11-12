@@ -6,10 +6,12 @@ use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 
 #[Fillable(['name', 'username', 'email', 'password', 'role', 'position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'is_active', 'failed_attempts', 'locked_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -74,6 +76,69 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;
+    }
+
+    /**
+     * Cabang tempat user bertindak sebagai Kepala Cabang: cabangnya sendiri (Kepala Cabang)
+     * atau cabang Kepala Cabang yang mendelegasikan kepadanya pada periode aktif.
+     *
+     * @return Collection<int, int>
+     */
+    public function kepalaCabangBranchIds(): Collection
+    {
+        $own = $this->role === Role::KepalaCabang && $this->branch_id !== null ? [$this->branch_id] : [];
+
+        $delegated = Delegation::active()
+            ->where('to_user_id', $this->id)
+            ->whereHas('fromUser', fn (Builder $query) => $query->where('role', Role::KepalaCabang)->where('is_active', true))
+            ->with('fromUser:id,branch_id')
+            ->get()
+            ->pluck('fromUser.branch_id');
+
+        return collect($own)->merge($delegated)->filter()->unique()->values();
+    }
+
+    /**
+     * Cabang tempat user boleh membuat dan mengubah draf pengajuan.
+     *
+     * @return Collection<int, int>
+     */
+    public function draftingBranchIds(): Collection
+    {
+        $own = $this->role->isBranchUser() && $this->branch_id !== null ? [$this->branch_id] : [];
+
+        return collect($own)->merge($this->kepalaCabangBranchIds())->unique()->values();
+    }
+
+    public function canCreateSubmissions(): bool
+    {
+        return $this->draftingBranchIds()->isNotEmpty();
+    }
+
+    public function canEditSubmission(Submission $submission): bool
+    {
+        return $submission->status->isEditable()
+            && ($this->draftingBranchIds()->contains($submission->branch_id) || $submission->created_by === $this->id);
+    }
+
+    /**
+     * Menandatangani dan mengajukan: Kepala Cabang atau penerima delegasinya.
+     */
+    public function canSubmitSubmission(Submission $submission): bool
+    {
+        return $submission->status->isEditable() && $this->kepalaCabangBranchIds()->contains($submission->branch_id);
+    }
+
+    /**
+     * Apakah cakupan user ini meliputi cabang tersebut (syarat penerima delegasi Kepala Cabang).
+     */
+    public function coversBranch(Branch $branch): bool
+    {
+        return match ($this->role) {
+            Role::AreaManager => $this->area_id === $branch->area_id,
+            Role::AreaOperationManager => $this->area_id !== null ? $this->area_id === $branch->area_id : $this->company_id === $branch->company_id,
+            default => $this->branch_id === $branch->id,
+        };
     }
 
     public function positionLabel(): string

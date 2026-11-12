@@ -14,6 +14,7 @@
   - Jabatan wewenang.
   - Hak akses menu: per peran tiap menu diatur Tidak ada, Lihat, atau Ubah. Akses minimum untuk transaksi peran tersebut (🔒) tidak bisa dicabut.
   - Ringkasan per peran.
+- **Kepala Cabang berhalangan**: Admin membuat delegasi dari Kepala Cabang ke Penaksir (cabang yang sama), Area Manager, atau Area Operation Manager (area/perusahaan cabang tersebut). Selama periode delegasi, penerima dapat membuat, menandatangani, dan mengajukan pengajuan cabang itu. Jika Area Manager yang mengajukan, level Area Manager disetujui GM. Tanpa delegasi, Area Manager/AOM tidak dapat membuat pengajuan, dan Penaksir hanya dapat membuat draf.
 - **Area Operation Manager**: setara Area Manager (level, lembar 1, dan cakupan data area; tanpa area berarti seluruh area perusahaannya). Selalu berstatus pejabat alternatif, jadi menyetujui langkah Area Manager lewat delegasi.
 - **Internal Control & Audit**: peran pengawasan tanpa transaksi. Bisa melihat dashboard seluruh perusahaan, pengajuan, arsip, semua master, dan log audit. Unduhan arsipnya tercatat di log tetapi tidak dihitung untuk retensi arsip.
 
@@ -78,7 +79,7 @@ php artisan db:seed --class=DemoUserSeeder
 | `admin` | Admin |
 | `pusat` | User Pusat (Divisi Operasional) |
 | `audit` | Internal Control & Audit (lihat saja) |
-| `teller.jnp`, `kacab.jnp` | Teller dan Kepala Cabang Jeneponto (GHTS) |
+| `teller.jnp`, `penaksir.jnp`, `kacab.jnp` | Teller, Penaksir, dan Kepala Cabang Jeneponto (GHTS) |
 | `am.sulsel`, `aom.sulsel` | Area Manager dan Area Operation Manager (alternatif) |
 | `teller.bjs`, `kacab.bjs` | Teller dan Kepala Cabang Banjarsari (GCDA) |
 | `am.gcda`, `dir.gcda`, `dir.gcda2` | Area Manager, Direktur GCDA, Direktur GCDA 2 (alternatif) |

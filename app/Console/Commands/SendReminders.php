@@ -59,7 +59,8 @@ class SendReminders extends Command
     private function notifyBranch(Submission $submission, string $title, string $message): void
     {
         Notification::send(
-            User::where('branch_id', $submission->branch_id)->whereIn('role', [Role::KepalaCabang, Role::Teller])->where('is_active', true)->get(),
+            User::where('branch_id', $submission->branch_id)->whereIn('role', [Role::KepalaCabang, Role::Teller])->where('is_active', true)->get()
+                ->push($submission->submitter)->filter()->unique('id'),
             new SubmissionNotification($submission, $title, $message, 'warning'),
         );
     }

@@ -22,7 +22,7 @@
                 <section class="card p-5 sm:p-6">
                     <h2 class="text-base font-semibold text-slate-900">1. Data nasabah</h2>
                     <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                        @if ($branches->count() > 1 || auth()->user()->role === \App\Enums\Role::AreaManager)
+                        @if ($branches->count() > 1 || ! auth()->user()->role->isBranchUser())
                             <div class="sm:col-span-2">
                                 <label class="form-label" for="branch_id">Cabang</label>
                                 <select id="branch_id" name="branch_id" class="form-input" @disabled($isEdit)>
@@ -30,7 +30,7 @@
                                         <option value="{{ $branch->id }}" @selected(old('branch_id', $submission->branch_id) == $branch->id)>{{ $branch->name }}</option>
                                     @endforeach
                                 </select>
-                                <p class="form-hint">Area Manager mengajukan atas nama cabang saat Kepala Cabang berhalangan; level Area Manager lalu disetujui GM.</p>
+                                <p class="form-hint">Cabang yang Kepala Cabangnya berhalangan dan mendelegasikan kepada Anda. Jika Area Manager yang mengajukan, level Area Manager disetujui GM.</p>
                             </div>
                         @endif
                         <div>

@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Enums\SubmissionStatus;
 use App\Models\Branch;
 use App\Models\CollateralCategory;
+use App\Models\Delegation;
 use App\Models\Product;
 use App\Models\Submission;
 use App\Models\User;
@@ -78,10 +79,13 @@ class SubmissionController extends Controller
 
         $this->workflow->log($submission, $user, 'draf_dibuat');
 
-        if ($user->role === Role::Teller) {
+        if (! $user->canSubmitSubmission($submission)) {
+            $heads = User::where('branch_id', $branch->id)->where('role', Role::KepalaCabang)->where('is_active', true)->get();
+            $standIns = User::whereIn('id', Delegation::active()->whereIn('from_user_id', $heads->pluck('id'))->pluck('to_user_id'))->get();
+
             Notification::send(
-                User::where('branch_id', $branch->id)->where('role', Role::KepalaCabang)->where('is_active', true)->get(),
-                new SubmissionNotification($submission, 'Draf baru dari Teller', $user->name.' membuat draf pengajuan untuk '.$submission->customer_name.'.', 'info'),
+                $heads->merge($standIns)->unique('id'),
+                new SubmissionNotification($submission, 'Draf baru dari '.$user->role->label(), $user->name.' membuat draf pengajuan untuk '.$submission->customer_name.'.', 'info'),
             );
         }
 
@@ -147,7 +151,7 @@ class SubmissionController extends Controller
     public function submit(Request $request, Submission $submission): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($this->canSubmit($user, $submission), 403, 'Hanya Kepala Cabang yang dapat mengajukan dan menandatangani.');
+        abort_unless($this->canSubmit($user, $submission), 403, 'Hanya Kepala Cabang atau penerima delegasinya yang dapat mengajukan dan menandatangani.');
 
         $request->validate([
             'password' => ['required', 'string'],
@@ -198,9 +202,10 @@ class SubmissionController extends Controller
     private function validated(Request $request, User $user): array
     {
         $facilityRules = collect(Submission::EXISTING_FACILITY_FIELDS)->keys()->mapWithKeys(fn (string $key) => ["existing_facility.{$key}" => ['nullable', 'string', 'max:255']])->all();
+        $branchIds = $user->draftingBranchIds();
 
         $data = $request->validate([
-            'branch_id' => [$user->role === Role::AreaManager && $request->isMethod('post') ? 'required' : 'nullable', Rule::exists('branches', 'id')->where('area_id', $user->area_id)],
+            'branch_id' => [$branchIds->count() > 1 && $request->isMethod('post') ? 'required' : 'nullable', Rule::in($branchIds->all())],
             'transaction_type' => ['required', Rule::in(array_keys(Submission::TRANSACTION_TYPES))],
             'product_id' => ['required', 'exists:products,id'],
             'collateral_category_id' => ['required', 'exists:collateral_categories,id'],
@@ -226,7 +231,7 @@ class SubmissionController extends Controller
 
         $data['reasons'] = array_values(array_filter($data['reasons'], fn (?string $reason) => filled($reason)));
         $data['existing_facility'] = $data['transaction_type'] === 'perpanjangan' ? array_filter($data['existing_facility'] ?? [], 'filled') : null;
-        $data['branch_id'] = $user->role === Role::AreaManager ? ($data['branch_id'] ?? null) : $user->branch_id;
+        $data['branch_id'] = $data['branch_id'] ?? $branchIds->first();
 
         return $data;
     }
@@ -240,13 +245,13 @@ class SubmissionController extends Controller
             'submission' => $submission,
             'products' => Product::orderBy('id')->get(),
             'categories' => CollateralCategory::orderBy('sort_order')->get(),
-            'branches' => $user->role === Role::AreaManager ? Branch::where('area_id', $user->area_id)->orderBy('code')->get() : collect([$user->branch])->filter(),
+            'branches' => Branch::whereIn('id', $user->draftingBranchIds())->orderBy('code')->get(),
         ];
     }
 
     private function ensureCanCreate(User $user): void
     {
-        abort_unless($user->role->isBranchUser() || $user->role === Role::AreaManager, 403, 'Hanya user cabang (atau Area Manager saat Kepala Cabang berhalangan) yang dapat membuat pengajuan.');
+        abort_unless($user->canCreateSubmissions(), 403, 'Hanya user cabang atau penerima delegasi Kepala Cabang yang dapat membuat pengajuan.');
     }
 
     private function ensureCanView(User $user, Submission $submission): void
@@ -256,27 +261,11 @@ class SubmissionController extends Controller
 
     private function canEdit(User $user, Submission $submission): bool
     {
-        if (! $submission->status->isEditable()) {
-            return false;
-        }
-
-        return match ($user->role) {
-            Role::Teller, Role::KepalaCabang => $user->branch_id === $submission->branch_id,
-            Role::AreaManager => $submission->created_by === $user->id,
-            default => false,
-        };
+        return $user->canEditSubmission($submission);
     }
 
     private function canSubmit(User $user, Submission $submission): bool
     {
-        if (! $submission->status->isEditable()) {
-            return false;
-        }
-
-        return match ($user->role) {
-            Role::KepalaCabang => $user->branch_id === $submission->branch_id,
-            Role::AreaManager => $submission->created_by === $user->id,
-            default => false,
-        };
+        return $user->canSubmitSubmission($submission);
     }
 }

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AttachmentType;
-use App\Enums\Role;
 use App\Models\Submission;
 use App\Models\SubmissionAttachment;
 use Illuminate\Http\RedirectResponse;
@@ -57,10 +56,6 @@ class AttachmentController extends Controller
     private function ensureCanManage(Request $request, Submission $submission): void
     {
         $user = $request->user();
-        $allowed = $submission->status->isEditable()
-            && (($user->role->isBranchUser() && $user->branch_id === $submission->branch_id)
-                || ($user->role === Role::AreaManager && $submission->created_by === $user->id));
-
-        abort_unless($allowed, 403, 'Lampiran hanya dapat diubah saat pengajuan berstatus Draf atau Perlu Revisi.');
+        abort_unless($user->canEditSubmission($submission), 403, 'Lampiran hanya dapat diubah saat pengajuan berstatus Draf atau Perlu Revisi.');
     }
 }

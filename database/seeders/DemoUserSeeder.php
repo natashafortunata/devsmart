@@ -29,6 +29,7 @@ class DemoUserSeeder extends Seeder
             ['audit', 'Internal Control & Audit', Role::InternalAudit, 'Internal Control & Audit', []],
 
             ['teller.jnp', 'Teller Jeneponto', Role::Teller, null, ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id, 'branch_id' => $jeneponto->id]],
+            ['penaksir.jnp', 'Penaksir Jeneponto', Role::Penaksir, 'Penaksir Jeneponto', ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id, 'branch_id' => $jeneponto->id]],
             ['kacab.jnp', 'Muh Suharto', Role::KepalaCabang, 'Kepala Cabang Jeneponto', ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id, 'branch_id' => $jeneponto->id]],
             ['am.sulsel', 'Muh Nur Fajri', Role::AreaManager, 'Area Manager GHTS Jeneponto', ['company_id' => $ghts->id, 'area_id' => $areaSulsel->id]],
             ['aom.sulsel', 'Area Operation Manager Sulsel', Role::AreaOperationManager, 'Area Operation Manager', ['company_id' => $ghts->id, 'is_alternate' => true]],

@@ -26,8 +26,9 @@ class DashboardController extends Controller
             ? Submission::where('status', SubmissionStatus::Disetujui)->where('requires_wet_signature', true)->whereNull('wet_signature_path')->with('company')->get()
             : collect();
 
-        $drafts = $user->role->isBranchUser()
-            ? $visible()->whereIn('status', [SubmissionStatus::Draf, SubmissionStatus::PerluRevisi])->latest('updated_at')->limit(5)->get()
+        $canCreate = $user->canCreateSubmissions();
+        $drafts = $canCreate
+            ? Submission::whereIn('branch_id', $user->draftingBranchIds())->whereIn('status', [SubmissionStatus::Draf, SubmissionStatus::PerluRevisi])->latest('updated_at')->limit(5)->get()
             : collect();
 
         $recent = $visible()->with(['branch', 'company'])->latest('updated_at')->limit(8)->get();
@@ -41,6 +42,6 @@ class DashboardController extends Controller
             ])
             : collect();
 
-        return view('dashboard', compact('counts', 'pendingSteps', 'needsSbg', 'needsWetSignature', 'drafts', 'recent', 'companySummary'));
+        return view('dashboard', compact('counts', 'pendingSteps', 'needsSbg', 'needsWetSignature', 'drafts', 'canCreate', 'recent', 'companySummary'));
     }
 }

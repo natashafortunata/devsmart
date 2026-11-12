@@ -15,6 +15,7 @@ use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class SubmissionWorkflowTest extends TestCase
@@ -213,6 +214,63 @@ class SubmissionWorkflowTest extends TestCase
         }
 
         return $submission;
+    }
+
+    public function test_penaksir_submits_only_with_kepala_cabang_delegation(): void
+    {
+        $submission = $this->createReadySubmission('penaksir.jnp', ltv: 93);
+
+        $this->actingAs($this->user('penaksir.jnp'))
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_data' => self::SIGNATURE])
+            ->assertForbidden();
+
+        $this->delegateKepalaCabang('kacab.jnp', 'penaksir.jnp')->assertSessionHasNoErrors();
+        $this->submit($submission, 'penaksir.jnp');
+
+        $submission->refresh();
+        $this->assertSame(SubmissionStatus::MenungguApproval, $submission->status);
+        $this->assertSame($this->user('penaksir.jnp')->id, $submission->submitted_by);
+
+        // Penaksir bukan approver: langkah Area Manager tetap disetujui Area Manager.
+        $this->approveCurrentStep($submission, 'am.sulsel');
+        $this->assertSame(3, $submission->fresh()->current_sequence);
+    }
+
+    public function test_area_manager_creates_submission_only_with_kepala_cabang_delegation(): void
+    {
+        $areaManager = $this->user('am.sulsel');
+        $this->actingAs($areaManager)->get(route('submissions.create'))->assertForbidden();
+
+        $this->delegateKepalaCabang('kacab.jnp', 'am.sulsel')->assertSessionHasNoErrors();
+        $this->actingAs($areaManager)->get(route('submissions.create'))->assertOk()->assertSee('Cabang Jeneponto');
+
+        $submission = $this->createReadySubmission('am.sulsel', ltv: 93);
+        $this->assertSame($this->user('kacab.jnp')->branch_id, $submission->branch_id);
+        $this->submit($submission, 'am.sulsel');
+
+        // Area Manager yang mengajukan: level Area Manager disetujui GM (BR-24).
+        $this->approveCurrentStep($submission, 'gm.sd');
+        $this->assertSame(SubmissionStatus::MenungguApproval, $submission->fresh()->status);
+    }
+
+    public function test_kepala_cabang_delegation_requires_stand_in_covering_the_branch(): void
+    {
+        $this->delegateKepalaCabang('kacab.jnp', 'am.gcda')->assertSessionHasErrors('to_user_id');
+        $this->delegateKepalaCabang('kacab.jnp', 'teller.jnp')->assertSessionHasErrors('to_user_id');
+        $this->delegateKepalaCabang('kacab.jnp', 'aom.sulsel')->assertSessionHasNoErrors();
+
+        $this->assertTrue($this->user('aom.sulsel')->canCreateSubmissions());
+    }
+
+    private function delegateKepalaCabang(string $from, string $to): TestResponse
+    {
+        return $this->actingAs($this->user('admin'))->post(route('master.delegations.store'), [
+            'from_user_id' => $this->user($from)->id,
+            'to_user_id' => $this->user($to)->id,
+            'starts_on' => now()->toDateString(),
+            'ends_on' => now()->addDays(2)->toDateString(),
+            'reason' => 'Kepala Cabang cuti',
+        ]);
     }
 
     private function submit(Submission $submission, string $username): void

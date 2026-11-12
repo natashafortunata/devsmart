@@ -1,4 +1,4 @@
-<x-layouts.app title="Delegasi approval" subtitle="Mengikuti Surat Edaran 031/PT GHA-DIR/VII/2025. Persetujuan delegasi tampil dengan nama pejabat yang menyetujui, tanpa penanda delegasi.">
+<x-layouts.app title="Delegasi" subtitle="Pengganti Kepala Cabang dan approver yang berhalangan (Surat Edaran 031/PT GHA-DIR/VII/2025). Dokumen tampil dengan nama pejabat yang menandatangani, tanpa penanda delegasi.">
     <x-read-only-notice menu="delegasi" />
     <div class="grid gap-6 lg:grid-cols-3">
         @can('menu', ['delegasi', 'edit'])
@@ -6,16 +6,31 @@
             @csrf
             <h3 class="font-semibold">Atur delegasi</h3>
             <div>
-                <label class="form-label">Approver yang cuti/berhalangan</label>
+                <label class="form-label">Pejabat yang cuti/berhalangan</label>
                 <select name="from_user_id" class="form-input" required>
-                    @foreach ($approvers->where('is_alternate', false) as $approver)<option value="{{ $approver->id }}">{{ $approver->name }} · {{ $approver->positionLabel() }}</option>@endforeach
+                    @if ($branchHeads->isNotEmpty())
+                        <optgroup label="Kepala Cabang (pengaju)">
+                            @foreach ($branchHeads as $head)<option value="{{ $head->id }}" @selected(old('from_user_id') == $head->id)>{{ $head->name }} · {{ $head->branch?->name ?? $head->positionLabel() }}</option>@endforeach
+                        </optgroup>
+                    @endif
+                    <optgroup label="Approver">
+                        @foreach ($approvers->where('is_alternate', false) as $approver)<option value="{{ $approver->id }}" @selected(old('from_user_id') == $approver->id)>{{ $approver->name }} · {{ $approver->positionLabel() }}</option>@endforeach
+                    </optgroup>
                 </select>
             </div>
             <div>
                 <label class="form-label">Penerima delegasi</label>
                 <select name="to_user_id" class="form-input" required>
-                    @foreach ($approvers as $approver)<option value="{{ $approver->id }}">{{ $approver->name }} · {{ $approver->positionLabel() }}</option>@endforeach
+                    @if ($standIns->where('role', \App\Enums\Role::Penaksir)->isNotEmpty())
+                        <optgroup label="Penaksir (pengganti Kepala Cabang)">
+                            @foreach ($standIns->where('role', \App\Enums\Role::Penaksir) as $standIn)<option value="{{ $standIn->id }}" @selected(old('to_user_id') == $standIn->id)>{{ $standIn->name }} · {{ $standIn->branch?->name ?? 'Penaksir' }}</option>@endforeach
+                        </optgroup>
+                    @endif
+                    <optgroup label="Approver">
+                        @foreach ($approvers as $approver)<option value="{{ $approver->id }}" @selected(old('to_user_id') == $approver->id)>{{ $approver->name }} · {{ $approver->positionLabel() }}</option>@endforeach
+                    </optgroup>
                 </select>
+                @error('to_user_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div><label class="form-label">Mulai</label><input type="date" name="starts_on" value="{{ now()->toDateString() }}" class="form-input" required></div>
@@ -26,6 +41,7 @@
             <div class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                 <p class="font-semibold">Acuan pejabat alternatif</p>
                 <ul class="mt-1 list-disc space-y-0.5 pl-4">
+                    <li>Kepala Cabang → Penaksir (cabang sama), Area Manager, atau AOM, yang lalu mengajukan atas nama cabang</li>
                     <li>Area Manager → Area Operation Manager</li>
                     <li>GM Sales &amp; Distribution → GM Operasional</li>
                     <li>Direktur Utama → Direktur Keuangan bersama GM S&amp;D / GM Operasional (GCDA: Direktur Bisnis &amp; Operasional)</li>
@@ -43,7 +59,7 @@
                 @forelse ($delegations as $delegation)
                     @php $active = now()->between($delegation->starts_on->startOfDay(), $delegation->ends_on->endOfDay()); @endphp
                     <tr>
-                        <td>{{ $delegation->fromUser->name }}<p class="text-xs text-slate-500">{{ $delegation->fromUser->positionLabel() }}</p></td>
+                        <td>{{ $delegation->fromUser->name }}<p class="text-xs text-slate-500">{{ $delegation->fromUser->positionLabel() }}{{ $delegation->fromUser->role === \App\Enums\Role::KepalaCabang && $delegation->fromUser->branch ? ' · '.$delegation->fromUser->branch->name : '' }}</p></td>
                         <td>{{ $delegation->toUser->name }}<p class="text-xs text-slate-500">{{ $delegation->toUser->positionLabel() }}</p></td>
                         <td class="text-xs whitespace-nowrap">{{ $delegation->starts_on->format('d-m-Y') }} s.d. {{ $delegation->ends_on->format('d-m-Y') }}<p class="text-slate-500">{{ $delegation->reason }}</p></td>
                         <td>@if ($active)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-300">Aktif</span>@else<span class="badge bg-slate-100 text-slate-500 ring-slate-300">Tidak aktif</span>@endif</td>

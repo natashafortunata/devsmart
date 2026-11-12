@@ -5,6 +5,7 @@ namespace App\Enums;
 enum Role: string
 {
     case Teller = 'teller';
+    case Penaksir = 'penaksir';
     case KepalaCabang = 'kepala_cabang';
     case AreaManager = 'area_manager';
     case AreaOperationManager = 'area_operation_manager';
@@ -21,6 +22,7 @@ enum Role: string
     {
         return match ($this) {
             self::Teller => 'Teller',
+            self::Penaksir => 'Penaksir',
             self::KepalaCabang => 'Kepala Cabang',
             self::AreaManager => 'Area Manager',
             self::AreaOperationManager => 'Area Operation Manager',
@@ -75,7 +77,16 @@ enum Role: string
 
     public function isBranchUser(): bool
     {
-        return in_array($this, [self::Teller, self::KepalaCabang], true);
+        return in_array($this, [self::Teller, self::Penaksir, self::KepalaCabang], true);
+    }
+
+    /**
+     * Peran yang dapat menerima delegasi Kepala Cabang yang berhalangan hadir
+     * (membuat, menandatangani, dan mengajukan pengajuan cabang tersebut).
+     */
+    public function canStandInForKepalaCabang(): bool
+    {
+        return in_array($this, [self::Penaksir, self::AreaManager, self::AreaOperationManager], true);
     }
 
     public function isApprover(): bool

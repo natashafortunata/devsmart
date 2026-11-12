@@ -7,7 +7,7 @@
                 <a href="{{ route('submissions.index', ['status' => $case->value]) }}" class="rounded-full px-3.5 py-1.5 text-sm font-medium {{ $status === $case->value ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50' }}">{{ $case->label() }} <span class="opacity-70">{{ $counts[$case->value] ?? 0 }}</span></a>
             @endforeach
         </div>
-        @if (auth()->user()->role->isBranchUser() || auth()->user()->role === \App\Enums\Role::AreaManager)
+        @if (auth()->user()->canCreateSubmissions())
             <a href="{{ route('submissions.create') }}" class="btn btn-primary">+ Buat pengajuan</a>
         @endif
     </div>

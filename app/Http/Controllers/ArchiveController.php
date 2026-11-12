@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\DeviationType;
-use App\Enums\Role;
 use App\Enums\SubmissionStatus;
 use App\Models\Branch;
 use App\Models\Submission;
@@ -66,7 +65,8 @@ class ArchiveController extends Controller
 
         $submission->downloads()->create([
             'user_id' => $user->id,
-            'counts_for_retention' => $user->hasRole(Role::KepalaCabang, Role::Teller) && $user->branch_id === $submission->branch_id,
+            // Unduhan pengaju (termasuk pengganti Kepala Cabang) atau user cabang tersebut dihitung untuk retensi arsip.
+            'counts_for_retention' => ($user->role->isBranchUser() && $user->branch_id === $submission->branch_id) || $user->id === $submission->submitted_by,
         ]);
         $this->workflow->log($submission, $user, 'arsip_diunduh');
 

@@ -50,10 +50,15 @@
                 </div>
             @endif
 
-            @if ($user->role->isBranchUser())
+            @if ($canCreate)
                 <div class="card">
                     <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-                        <h2 class="font-semibold text-slate-900">Draf dan pengajuan perlu revisi</h2>
+                        <div>
+                            <h2 class="font-semibold text-slate-900">Draf dan pengajuan perlu revisi</h2>
+                            @unless ($user->role->isBranchUser())
+                                <p class="text-xs text-slate-500">Anda menggantikan Kepala Cabang lewat delegasi aktif.</p>
+                            @endunless
+                        </div>
                         <a href="{{ route('submissions.create') }}" class="btn btn-primary btn-sm">+ Buat pengajuan</a>
                     </div>
                     <div class="divide-y divide-slate-100">
