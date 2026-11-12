@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\Submission;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -27,7 +28,7 @@ class SubmissionWorkflowTest extends TestCase
         parent::setUp();
 
         Storage::fake();
-        $this->seed(DatabaseSeeder::class);
+        $this->seed([DatabaseSeeder::class, DemoUserSeeder::class]);
     }
 
     public function test_ltv_deviation_for_ghts_goes_through_holding_and_needs_wet_signature(): void

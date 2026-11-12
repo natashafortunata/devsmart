@@ -62,9 +62,15 @@ Perusahaan, area, dan cabang diambil dari `database/data/master_cabang_erp.csv` 
 php artisan db:seed --class=BranchMasterSeeder
 ```
 
-## Akun uji (seeder)
+## Akun
 
-Semua akun memakai kata sandi awal yang ditetapkan di `database/seeders/UserSeeder.php`; ganti sebelum dipakai di server produksi.
+`php artisan migrate --seed` hanya membuat akun **Administrator** (`admin`, kata sandi awal di `database/seeders/UserSeeder.php`; segera ganti). Akun lain dibuat Admin lewat menu **Pengguna**.
+
+Akun contoh di bawah ada di `database/seeders/DemoUserSeeder.php`. Seeder ini dipakai uji otomatis dan tidak ikut `--seed`. Untuk demo lokal, jalankan manual:
+
+```bash
+php artisan db:seed --class=DemoUserSeeder
+```
 
 | Username | Peran |
 | --- | --- |

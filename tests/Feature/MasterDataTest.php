@@ -11,6 +11,7 @@ use App\Models\MenuPermission;
 use App\Models\User;
 use App\Support\MenuCatalog;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +26,7 @@ class MasterDataTest extends TestCase
         parent::setUp();
 
         Storage::fake('public');
-        $this->seed(DatabaseSeeder::class);
+        $this->seed([DatabaseSeeder::class, DemoUserSeeder::class]);
     }
 
     public function test_admin_uploads_company_logo(): void
