@@ -13,6 +13,7 @@ enum Role: string
     case DirekturKeuangan = 'direktur_keuangan';
     case DirekturBisnisOperasional = 'direktur_bo';
     case UserPusat = 'user_pusat';
+    case InternalAudit = 'internal_audit';
     case Admin = 'admin';
 
     public function label(): string
@@ -27,6 +28,7 @@ enum Role: string
             self::DirekturKeuangan => 'Direktur Keuangan',
             self::DirekturBisnisOperasional => 'Direktur Bisnis & Operasional',
             self::UserPusat => 'User Pusat',
+            self::InternalAudit => 'Internal Control & Audit',
             self::Admin => 'Admin',
         };
     }
@@ -74,6 +76,7 @@ enum Role: string
         return in_array($this, [
             self::Admin,
             self::UserPusat,
+            self::InternalAudit,
             self::GmSalesDistribution,
             self::DirekturUtama,
             self::DirekturKeuangan,

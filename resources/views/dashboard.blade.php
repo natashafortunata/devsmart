@@ -72,6 +72,38 @@
                 </div>
             @endif
 
+            @if ($companySummary->isNotEmpty())
+                <div class="card overflow-hidden">
+                    <div class="border-b border-slate-100 px-5 py-4">
+                        <h2 class="font-semibold text-slate-900">Ringkasan seluruh perusahaan</h2>
+                        <p class="text-xs text-slate-500">Jumlah pengajuan per status untuk setiap perusahaan grup.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="table-base">
+                            <thead>
+                                <tr>
+                                    <th>Perusahaan</th>
+                                    @foreach ($cards as $card)<th class="text-center">{{ $card['status']->label() }}</th>@endforeach
+                                    <th class="text-center">SBG belum diisi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                @foreach ($companySummary as $row)
+                                    <tr>
+                                        <td><div class="flex items-center gap-2"><x-company-logo :company="$row['company']" class="h-7 w-7 text-[9px]" /><span class="font-medium">{{ $row['company']->code }}</span></div></td>
+                                        @foreach ($cards as $card)
+                                            @php $total = $row['counts'][$card['status']->value] ?? 0; @endphp
+                                            <td class="text-center {{ $total > 0 ? 'font-semibold text-slate-800' : 'text-slate-300' }}">{{ $total }}</td>
+                                        @endforeach
+                                        <td class="text-center {{ $row['sbg_missing'] > 0 ? 'font-semibold text-amber-600' : 'text-slate-300' }}">{{ $row['sbg_missing'] }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
+
             <div class="card">
                 <div class="border-b border-slate-100 px-5 py-4"><h2 class="font-semibold text-slate-900">Aktivitas terbaru</h2></div>
                 <div class="overflow-x-auto">

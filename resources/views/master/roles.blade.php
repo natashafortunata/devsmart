@@ -1,7 +1,13 @@
-<x-layouts.app title="Master Peranan" subtitle="Jabatan wewenang untuk Master Pinjaman, Sewa, dan LTV, serta peran yang boleh mengubah master deviasi">
-    <div class="grid gap-6 xl:grid-cols-5">
-        {{-- Master Jabatan --}}
-        <div class="card overflow-hidden xl:col-span-3" x-data="{ adding: false }">
+<x-layouts.app title="Master Peranan" subtitle="Jabatan wewenang, hak akses menu per peran, dan ringkasan akses">
+<div x-data="{ tab: new URLSearchParams(location.search).get('tab') || 'jabatan' }" class="space-y-5">
+    <div class="flex gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+        @foreach (['jabatan' => 'Jabatan wewenang', 'akses' => 'Hak akses menu', 'ringkasan' => 'Ringkasan per peran'] as $key => $label)
+            <button type="button" @click="tab = '{{ $key }}'; history.replaceState(null, '', '?tab={{ $key }}')" :class="tab === '{{ $key }}' ? 'bg-brand-600 text-white shadow' : 'text-slate-600 hover:bg-slate-50'" class="flex-1 rounded-xl px-3 py-2 text-sm font-semibold">{{ $label }}</button>
+        @endforeach
+    </div>
+
+    <div x-show="tab === 'jabatan'">
+        <div class="card overflow-hidden" x-data="{ adding: false }">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                 <div>
                     <h2 class="font-semibold text-slate-900">Jabatan wewenang</h2>
@@ -48,33 +54,80 @@
             </div>
         </div>
 
-        {{-- Hak akses --}}
-        <form method="POST" action="{{ route('master.roles.permissions') }}" class="card overflow-hidden xl:col-span-2">
-            @csrf
-            <div class="border-b border-slate-100 px-5 py-4">
-                <h2 class="font-semibold text-slate-900">Hak akses ubah master deviasi</h2>
-                <p class="text-xs text-slate-500">Admin selalu dapat mengubah semua master. Centang peran lain yang juga boleh mengubah.</p>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="table-base">
-                    <thead><tr><th>Peran</th>@foreach ($masters as $label)<th class="text-center">{{ str_replace('Master ', '', $label) }}</th>@endforeach</tr></thead>
-                    <tbody class="divide-y divide-slate-100">
-                        <tr class="bg-slate-50/60">
-                            <td class="font-medium">Admin</td>
-                            @foreach ($masters as $key => $label)<td class="text-center"><input type="checkbox" checked disabled class="rounded border-slate-300"></td>@endforeach
-                        </tr>
-                        @foreach ($roles as $role)
-                            <tr>
-                                <td>{{ $role->label() }}</td>
-                                @foreach ($masters as $key => $label)
-                                    <td class="text-center"><input type="checkbox" name="permissions[{{ $key }}][]" value="{{ $role->value }}" @checked(($permissions[$key] ?? collect())->contains($role->value)) class="rounded border-slate-300 text-brand-600"></td>
-                                @endforeach
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <div class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-right"><button class="btn btn-primary btn-sm">Simpan hak akses</button></div>
-        </form>
     </div>
+
+    {{-- Hak akses menu --}}
+    <form x-show="tab === 'akses'" x-cloak method="POST" action="{{ route('master.roles.permissions') }}" class="card overflow-hidden">
+        @csrf @method('PUT')
+        <div class="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 md:flex-row md:items-center md:justify-between">
+            <div>
+                <h2 class="font-semibold text-slate-900">Hak akses menu per peran</h2>
+                <p class="text-xs text-slate-500">Mengatur menu yang dapat dilihat dan diubah. Transaksi (membuat, mengajukan, menyetujui, tanda tangan) tetap mengikuti peran. Sel bergembok adalah akses minimum untuk transaksi peran tersebut. Admin selalu memiliki semua akses.</p>
+            </div>
+            <button class="btn btn-primary btn-sm shrink-0">Simpan hak akses</button>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="table-base">
+                <thead>
+                    <tr>
+                        <th class="sticky left-0 z-10 bg-slate-50">Peran</th>
+                        @foreach ($menus as $menuKey => $menu)
+                            <th class="text-center whitespace-nowrap"><span class="block text-[10px] font-normal normal-case text-slate-400">{{ $menu['group'] }}</span>{{ $menu['label'] }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    <tr class="bg-slate-50/60">
+                        <td class="sticky left-0 z-10 bg-slate-50 font-semibold whitespace-nowrap">Admin</td>
+                        @foreach ($menus as $menu)<td class="text-center text-xs font-semibold text-emerald-700">{{ in_array('edit', $menu['levels'], true) ? 'Ubah' : 'Lihat' }}</td>@endforeach
+                    </tr>
+                    @foreach ($roles as $role)
+                        <tr>
+                            <td class="sticky left-0 z-10 bg-white font-medium whitespace-nowrap">{{ $role->label() }}</td>
+                            @foreach ($menus as $menuKey => $menu)
+                                @php
+                                    $current = $access[$role->value][$menuKey];
+                                    $minimum = $required[$role->value][$menuKey] ?? 'none';
+                                @endphp
+                                <td class="px-2 text-center">
+                                    <select name="access[{{ $role->value }}][{{ $menuKey }}]"
+                                            class="rounded-lg border px-1.5 py-1 text-xs {{ $current === 'edit' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : ($current === 'view' ? 'border-brand-200 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-400') }}"
+                                            title="{{ $minimum !== 'none' ? 'Minimal '.\App\Support\MenuCatalog::levelLabel($minimum).' untuk transaksi peran ini' : '' }}">
+                                        @if ($minimum === 'none')<option value="none" @selected($current === 'none')>Tidak ada</option>@endif
+                                        <option value="view" @selected($current === 'view')>Lihat{{ $minimum === 'view' ? ' 🔒' : '' }}</option>
+                                        @if (in_array('edit', $menu['levels'], true))<option value="edit" @selected($current === 'edit')>Ubah</option>@endif
+                                    </select>
+                                </td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </form>
+
+    {{-- Ringkasan per peran --}}
+    <div x-show="tab === 'ringkasan'" x-cloak class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        @foreach ($roles as $role)
+            @php $grouped = collect($menus)->map(fn ($menu, $key) => $menu + ['access' => $access[$role->value][$key]])->reject(fn ($menu) => $menu['access'] === 'none'); @endphp
+            <div class="card p-5">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-semibold">{{ $role->label() }}</h3>
+                    <span class="text-xs text-slate-500">{{ $grouped->count() }} menu</span>
+                </div>
+                <p class="mt-1 text-xs text-slate-500">
+                    {{ $role->isBranchUser() ? 'Membuat draf/pengajuan cabangnya.' : ($role->isApprover() ? 'Menyetujui sesuai rute approval.' : 'Tidak melakukan transaksi.') }}
+                    {{ $role->seesAllBranches() ? 'Data seluruh perusahaan dan cabang.' : 'Data sesuai cakupan cabang/area/perusahaannya.' }}
+                </p>
+                <ul class="mt-3 flex flex-wrap gap-1.5">
+                    @forelse ($grouped as $menu)
+                        <li class="rounded-md px-2 py-0.5 text-xs font-medium {{ $menu['access'] === 'edit' ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-brand-700' }}">{{ $menu['label'] }} · {{ \App\Support\MenuCatalog::levelLabel($menu['access']) }}</li>
+                    @empty
+                        <li class="text-xs text-slate-400">Hanya Dashboard</li>
+                    @endforelse
+                </ul>
+            </div>
+        @endforeach
+    </div>
+</div>
 </x-layouts.app>

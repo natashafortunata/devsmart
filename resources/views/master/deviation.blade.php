@@ -1,5 +1,6 @@
 @php $groupKey = $config['group']; @endphp
 <x-layouts.app :title="$config['title']" :subtitle="$config['subtitle']">
+    <x-read-only-notice :menu="$type" />
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-wrap gap-2">
             @foreach ($companies as $item)
@@ -15,7 +16,9 @@
             <div class="card overflow-hidden" x-data="{ adding: false }">
                 <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3">
                     <h3 class="font-semibold text-slate-900">{{ $group['name'] }}</h3>
+                    @can('menu', [$type, 'edit'])
                     <button type="button" class="btn btn-secondary btn-sm" @click="adding = !adding">+ Baris</button>
+                    @endcan
                 </div>
                 <table class="table-base">
                     <thead><tr><th>Jabatan</th><th>Batas bawah</th><th>Batas atas</th><th></th></tr></thead>
@@ -30,8 +33,12 @@
                                         <span>{{ $config['unit'] === 'Rp' ? rupiah($row->{$config['min']}) : persen($row->{$config['min']}) }}</span>
                                         <span>{{ $row->{$config['max']} === null ? 'tanpa batas' : ($config['unit'] === 'Rp' ? rupiah($row->{$config['max']}) : persen($row->{$config['max']})) }}</span>
                                         <span class="flex gap-1">
+                                            @can('menu', [$type, 'edit'])
                                             <button type="button" class="rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50" @click="edit = true">Ubah</button>
+                                            @can('menu', [$type, 'edit'])
+                                            @endcan
                                             <form method="POST" action="{{ route('master.deviation.destroy', [$type, $row->id]) }}" onsubmit="return confirm('Hapus baris ini?')">@csrf @method('DELETE')<button class="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">Hapus</button></form>
+                                            @endcan
                                         </span>
                                     </div>
                                 </td>
@@ -55,6 +62,7 @@
                     @endforelse
                     </tbody>
                 </table>
+                @can('menu', [$type, 'edit'])
                 <form x-show="adding" x-cloak method="POST" action="{{ route('master.deviation.store', $type) }}" class="grid gap-2 border-t border-slate-100 bg-slate-50 p-4 sm:grid-cols-[1.3fr_1fr_1fr_auto]">
                     @csrf
                     <input type="hidden" name="company_id" value="{{ $company->id }}">
@@ -64,6 +72,7 @@
                     <input type="number" step="0.01" name="{{ $config['max'] }}" placeholder="Batas atas" class="form-input">
                     <button class="btn btn-primary btn-sm">Tambah</button>
                 </form>
+                @endcan
             </div>
         @endforeach
     </div>

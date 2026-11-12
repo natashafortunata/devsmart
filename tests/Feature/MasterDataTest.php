@@ -7,8 +7,9 @@ use App\Models\Area;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LtvLimit;
-use App\Models\MasterPermission;
+use App\Models\MenuPermission;
 use App\Models\User;
+use App\Support\MenuCatalog;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -96,14 +97,41 @@ class MasterDataTest extends TestCase
         $this->actingAs($gm)->get(route('master.stle.index'))->assertForbidden();
 
         $this->actingAs($this->user('admin'))->put(route('master.roles.permissions'), [
-            'permissions' => ['sewa' => ['gm_sd'], 'stle' => ['gm_sd']],
+            'access' => ['gm_sd' => ['sewa' => 'edit', 'stle' => 'view', 'arsip' => 'none']],
         ])->assertSessionHasNoErrors();
 
-        $this->assertTrue(MasterPermission::where('master', 'sewa')->where('role', 'gm_sd')->exists());
-        $this->actingAs($gm)->get(route('master.deviation.index', 'sewa'))->assertOk();
-        $this->actingAs($gm)->get(route('master.stle.index'))->assertOk();
+        $this->assertSame('edit', MenuPermission::where('menu', 'sewa')->where('role', 'gm_sd')->value('access'));
+        $this->actingAs($gm)->get(route('master.deviation.index', 'sewa'))->assertOk()->assertSee('+ Baris');
+        $this->actingAs($gm)->get(route('master.stle.index'))->assertOk()->assertSee('Mode lihat saja');
+        $this->actingAs($gm)->post(route('master.stle.store'), ['company_id' => 1, 'value' => 2_200_000, 'effective_from' => now()->toDateString()])->assertForbidden();
         $this->actingAs($gm)->get(route('master.deviation.index', 'ltv'))->assertForbidden();
         $this->actingAs($gm)->get(route('master.roles.index'))->assertForbidden();
+
+        // Akses minimum transaksi approver (Arsip) tetap dipertahankan walau dikirim "none".
+        $this->assertSame(MenuCatalog::VIEW, MenuPermission::accessFor($gm->role, 'arsip'));
+        $this->actingAs($gm)->get(route('archive.index'))->assertOk();
+    }
+
+    public function test_internal_audit_sees_everything_but_cannot_change_or_transact(): void
+    {
+        $audit = $this->user('audit');
+
+        foreach (['dashboard', 'submissions.index', 'archive.index', 'master.companies.index', 'master.areas.index', 'master.branches.index', 'master.users.index', 'master.stle.index', 'master.delegations.index', 'master.audit.index'] as $route) {
+            $this->actingAs($audit)->get(route($route))->assertOk();
+        }
+        foreach (['pinjaman', 'sewa', 'ltv'] as $type) {
+            $this->actingAs($audit)->get(route('master.deviation.index', $type))->assertOk()->assertDontSee('+ Baris');
+        }
+
+        $this->actingAs($audit)->get(route('dashboard'))->assertSee('Ringkasan seluruh perusahaan');
+        $this->actingAs($audit)->get(route('master.companies.index'))->assertSee('Mode lihat saja')->assertDontSee('Tambah perusahaan');
+
+        $company = Company::where('code', 'GCDA')->first();
+        $this->actingAs($audit)->put(route('master.companies.update', $company), ['code' => 'GCDA', 'name' => 'Diubah', 'logo_color' => '#000000'])->assertForbidden();
+        $this->actingAs($audit)->post(route('master.areas.store'), ['company_id' => $company->id, 'name' => 'Area Audit'])->assertForbidden();
+        $this->actingAs($audit)->get(route('submissions.create'))->assertForbidden();
+        $this->actingAs($audit)->get(route('master.roles.index'))->assertForbidden();
+        $this->actingAs($audit)->get(route('approvals.index'))->assertForbidden();
     }
 
     private function user(string $username): User

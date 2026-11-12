@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Role;
 use App\Enums\SubmissionStatus;
+use App\Models\Company;
 use App\Models\Submission;
 use App\Services\ApprovalRouter;
 use Illuminate\Http\Request;
@@ -31,6 +32,15 @@ class DashboardController extends Controller
 
         $recent = $visible()->with(['branch', 'company'])->latest('updated_at')->limit(8)->get();
 
-        return view('dashboard', compact('counts', 'pendingSteps', 'needsSbg', 'needsWetSignature', 'drafts', 'recent'));
+        // Ringkasan seluruh perusahaan untuk peran yang melihat semua cabang (mis. Internal Control & Audit).
+        $companySummary = $user->role->seesAllBranches()
+            ? Company::orderBy('code')->get()->map(fn (Company $company) => [
+                'company' => $company,
+                'counts' => Submission::where('company_id', $company->id)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+                'sbg_missing' => Submission::where('company_id', $company->id)->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number')->count(),
+            ])
+            : collect();
+
+        return view('dashboard', compact('counts', 'pendingSteps', 'needsSbg', 'needsWetSignature', 'drafts', 'recent', 'companySummary'));
     }
 }

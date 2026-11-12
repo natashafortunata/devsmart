@@ -7,8 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\ApprovalPosition;
 use App\Models\LoanLimit;
 use App\Models\LtvLimit;
-use App\Models\MasterPermission;
+use App\Models\MenuPermission;
 use App\Models\RateLimit;
+use App\Support\MenuCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -31,9 +32,12 @@ class RoleController extends Controller
             'positions' => $positions,
             'usage' => $usage,
             'approverRoles' => ApprovalPosition::approverRoleOptions(),
-            'masters' => MasterPermission::MASTERS,
-            'roles' => collect(Role::cases())->reject(fn (Role $role) => $role === Role::Admin),
-            'permissions' => MasterPermission::all()->groupBy('master')->map->pluck('role'),
+            'menus' => MenuCatalog::MENUS,
+            'roles' => MenuCatalog::configurableRoles(),
+            'access' => collect(MenuCatalog::configurableRoles())->mapWithKeys(fn (Role $role) => [
+                $role->value => collect(MenuCatalog::MENUS)->keys()->mapWithKeys(fn (string $menu) => [$menu => MenuPermission::accessFor($role, $menu)])->all(),
+            ])->all(),
+            'required' => collect(MenuCatalog::configurableRoles())->mapWithKeys(fn (Role $role) => [$role->value => MenuCatalog::requiredFor($role)])->all(),
         ]);
     }
 
@@ -66,25 +70,42 @@ class RoleController extends Controller
         return back()->with('success', 'Jabatan dihapus.');
     }
 
+    /**
+     * Menyimpan tabel hak akses menu. Akses minimum untuk transaksi setiap peran selalu dipertahankan.
+     */
     public function updatePermissions(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'permissions' => ['nullable', 'array'],
-            'permissions.*' => ['array'],
-            'permissions.*.*' => [Rule::enum(Role::class)],
+            'access' => ['required', 'array'],
+            'access.*' => ['array'],
+            'access.*.*' => [Rule::in([MenuCatalog::NONE, MenuCatalog::VIEW, MenuCatalog::EDIT])],
         ]);
 
-        MasterPermission::query()->delete();
+        MenuPermission::query()->delete();
 
-        foreach ($data['permissions'] ?? [] as $master => $roles) {
-            abort_unless(array_key_exists($master, MasterPermission::MASTERS), 422);
+        foreach (MenuCatalog::configurableRoles() as $role) {
+            $required = MenuCatalog::requiredFor($role);
 
-            foreach ($roles as $role) {
-                MasterPermission::create(['master' => $master, 'role' => $role]);
+            foreach (MenuCatalog::MENUS as $menu => $config) {
+                $level = $data['access'][$role->value][$menu] ?? MenuCatalog::NONE;
+
+                if ($level !== MenuCatalog::NONE && ! in_array($level, $config['levels'], true)) {
+                    $level = MenuCatalog::VIEW;
+                }
+
+                if (MenuCatalog::rank($required[$menu] ?? MenuCatalog::NONE) > MenuCatalog::rank($level)) {
+                    $level = $required[$menu];
+                }
+
+                if ($level !== MenuCatalog::NONE) {
+                    MenuPermission::create(['menu' => $menu, 'role' => $role->value, 'access' => $level]);
+                }
             }
         }
 
-        return back()->with('success', 'Hak akses ubah master deviasi disimpan.');
+        MenuPermission::forgetCache();
+
+        return back()->with('success', 'Hak akses menu disimpan.');
     }
 
     /**

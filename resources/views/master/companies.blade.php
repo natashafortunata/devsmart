@@ -1,4 +1,5 @@
 <x-layouts.app title="Perusahaan" subtitle="Perusahaan grup pengguna SMART; logo dan nama dipakai pada kop PDF, master deviasi mengikuti perusahaan">
+    <x-read-only-notice menu="perusahaan" />
     <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         @foreach ($companies as $company)
             <div class="card p-5" x-data="{ edit: false }">
@@ -17,7 +18,9 @@
                         <p class="mt-1 text-xs text-amber-600">Logo belum diunggah; kop PDF memakai lingkaran warna.</p>
                     @endunless
                     <div class="mt-4 flex gap-2">
+                        @can('menu', ['perusahaan', 'edit'])
                         <button class="btn btn-secondary btn-sm" @click="edit = true">Ubah</button>
+                        @endcan
                     </div>
                 </div>
                 <form x-show="edit" x-cloak method="POST" action="{{ route('master.companies.update', $company) }}" enctype="multipart/form-data" class="space-y-3">
@@ -32,6 +35,7 @@
             </div>
         @endforeach
 
+        @can('menu', ['perusahaan', 'edit'])
         <form method="POST" action="{{ route('master.companies.store') }}" enctype="multipart/form-data" class="card space-y-3 border-dashed p-5">
             @csrf
             <h3 class="font-semibold">Tambah perusahaan</h3>
@@ -41,5 +45,6 @@
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="director_has_access" value="1" checked class="rounded border-slate-300"> Direktur PT memakai akun SMART</label>
             <button class="btn btn-primary btn-sm">Tambah</button>
         </form>
+        @endcan
     </div>
 </x-layouts.app>

@@ -4,6 +4,7 @@
     };
 @endphp
 <x-layouts.app title="Pengguna" subtitle="Akun, peran, dan cakupan data. Pejabat alternatif hanya menerima pengajuan lewat delegasi.">
+    <x-read-only-notice menu="pengguna" />
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" x-data="{ open: false }">
         <form method="GET" class="flex flex-1 gap-2">
             <input name="q" value="{{ request('q') }}" placeholder="Cari nama atau username" class="form-input max-w-xs">
@@ -12,15 +13,19 @@
                 @foreach ($roles as $value => $label)<option value="{{ $value }}" @selected(request('role') === $value)>{{ $label }}</option>@endforeach
             </select>
         </form>
+        @can('menu', ['pengguna', 'edit'])
         <button class="btn btn-primary" @click="open = true">+ Tambah pengguna</button>
+        @endcan
         <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
             <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl" @click.outside="open = false">
                 <h3 class="text-lg font-semibold">Tambah pengguna</h3>
+                @can('menu', ['pengguna', 'edit'])
                 <form method="POST" action="{{ route('master.users.store') }}" class="mt-4">
                     @csrf
                     @include('master.partials.user-fields', $fields())
                     <div class="mt-5 flex justify-end gap-2"><button type="button" class="btn btn-secondary" @click="open = false">Batal</button><button class="btn btn-primary">Simpan</button></div>
                 </form>
+                @endcan
             </div>
         </div>
     </div>
@@ -46,9 +51,13 @@
                         </td>
                         <td class="text-right whitespace-nowrap">
                             @if ($user->isLocked())
+                                @can('menu', ['pengguna', 'edit'])
                                 <form method="POST" action="{{ route('master.users.unlock', $user) }}" class="inline">@csrf<button class="btn btn-warning btn-sm">Buka kunci</button></form>
+                                @endcan
                             @endif
+                            @can('menu', ['pengguna', 'edit'])
                             <button class="btn btn-secondary btn-sm" @click="open = true">Ubah</button>
+                            @endcan
                             <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 text-left whitespace-normal">
                                 <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl" @click.outside="open = false">
                                     <h3 class="text-lg font-semibold">Ubah {{ $user->name }}</h3>

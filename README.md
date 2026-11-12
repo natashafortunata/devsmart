@@ -9,7 +9,12 @@
 - **Direktur PT tanpa akses** (GHTS): dilewati di sistem, tanda tangan basah di lembar 1, hasil pindai diunggah Admin ke arsip.
 - **PDF final tiga lembar**: memo, persetujuan lanjutan (Holding), lampiran; setiap tanda tangan memiliki QR yang dapat diverifikasi publik di `/verifikasi/{kode}`.
 - **Arsip**: pencarian (nomor memo, nomor SBG, cabang, jenis deviasi, status, tanggal), log unduhan, nomor SBG setelah disetujui, pengingat harian SBG dan unduh arsip, penghapusan arsip 1 tahun.
-- **Master (Admin)**: perusahaan (dengan unggah logo PNG/JPG untuk kop PDF), Master Area, Master Cabang, pengguna (buka kunci akun), Master Peranan (jabatan wewenang dan hak akses ubah master deviasi), Master Pinjaman, Master Sewa, Master LTV, Master STLE, delegasi, dan log audit perubahan master.
+- **Master (Admin)**: perusahaan (dengan unggah logo PNG/JPG untuk kop PDF), Master Area, Master Cabang, pengguna (buka kunci akun), Master Peranan, Master Pinjaman, Master Sewa, Master LTV, Master STLE, delegasi, dan log audit perubahan master.
+- **Master Peranan** (khusus Admin) punya tiga tab:
+  - Jabatan wewenang.
+  - Hak akses menu: per peran tiap menu diatur Tidak ada, Lihat, atau Ubah. Akses minimum untuk transaksi peran tersebut (🔒) tidak bisa dicabut.
+  - Ringkasan per peran.
+- **Internal Control & Audit**: peran pengawasan tanpa transaksi. Bisa melihat dashboard seluruh perusahaan, pengajuan, arsip, semua master, dan log audit. Unduhan arsipnya tercatat di log tetapi tidak dihitung untuk retensi arsip.
 
 ## Kebutuhan
 
@@ -64,7 +69,8 @@ Semua akun memakai kata sandi awal yang ditetapkan di `database/seeders/UserSeed
 | Username | Peran |
 | --- | --- |
 | `admin` | Admin |
-| `pusat` | User Pusat |
+| `pusat` | User Pusat (Divisi Operasional) |
+| `audit` | Internal Control & Audit (lihat saja) |
 | `teller.jnp`, `kacab.jnp` | Teller dan Kepala Cabang Jeneponto (GHTS) |
 | `am.sulsel`, `aom.sulsel` | Area Manager dan Area Operation Manager (alternatif) |
 | `teller.bjs`, `kacab.bjs` | Teller dan Kepala Cabang Banjarsari (GCDA) |

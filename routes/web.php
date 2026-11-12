@@ -39,53 +39,68 @@ Route::middleware('auth')->group(function () {
     Route::get('/notifikasi/{id}', [NotificationController::class, 'open'])->name('notifications.open');
 
     Route::post('/pengajuan/evaluasi', [SubmissionController::class, 'evaluate'])->name('submissions.evaluate');
-    Route::resource('pengajuan', SubmissionController::class)
-        ->parameters(['pengajuan' => 'submission'])
-        ->names('submissions');
+    Route::get('/pengajuan', [SubmissionController::class, 'index'])->middleware('menu:pengajuan')->name('submissions.index');
+    Route::get('/pengajuan/create', [SubmissionController::class, 'create'])->name('submissions.create');
+    Route::post('/pengajuan', [SubmissionController::class, 'store'])->name('submissions.store');
+    Route::get('/pengajuan/{submission}', [SubmissionController::class, 'show'])->middleware('menu:pengajuan')->name('submissions.show');
+    Route::get('/pengajuan/{submission}/edit', [SubmissionController::class, 'edit'])->name('submissions.edit');
+    Route::put('/pengajuan/{submission}', [SubmissionController::class, 'update'])->name('submissions.update');
+    Route::delete('/pengajuan/{submission}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
     Route::post('/pengajuan/{submission}/ajukan', [SubmissionController::class, 'submit'])->name('submissions.submit');
-    Route::get('/pengajuan/{submission}/pdf', [SubmissionController::class, 'pdf'])->name('submissions.pdf');
+    Route::get('/pengajuan/{submission}/pdf', [SubmissionController::class, 'pdf'])->middleware('menu:pengajuan')->name('submissions.pdf');
     Route::post('/pengajuan/{submission}/lampiran', [AttachmentController::class, 'store'])->name('attachments.store');
-    Route::get('/lampiran/{attachment}', [AttachmentController::class, 'show'])->name('attachments.show');
+    Route::get('/lampiran/{attachment}', [AttachmentController::class, 'show'])->middleware('menu:pengajuan')->name('attachments.show');
     Route::delete('/lampiran/{attachment}', [AttachmentController::class, 'destroy'])->name('attachments.destroy');
 
-    Route::get('/persetujuan', [ApprovalController::class, 'index'])->name('approvals.index');
+    Route::get('/persetujuan', [ApprovalController::class, 'index'])->middleware('menu:persetujuan')->name('approvals.index');
     Route::post('/persetujuan/{step}/setujui', [ApprovalController::class, 'approve'])->name('approvals.approve');
     Route::post('/persetujuan/{step}/tolak', [ApprovalController::class, 'reject'])->name('approvals.reject');
     Route::post('/persetujuan/{step}/revisi', [ApprovalController::class, 'return'])->name('approvals.return');
 
-    Route::get('/arsip', [ArchiveController::class, 'index'])->name('archive.index');
-    Route::get('/arsip/{submission}/unduh', [ArchiveController::class, 'download'])->name('archive.download');
+    Route::middleware('menu:arsip')->group(function () {
+        Route::get('/arsip', [ArchiveController::class, 'index'])->name('archive.index');
+        Route::get('/arsip/{submission}/unduh', [ArchiveController::class, 'download'])->name('archive.download');
+        Route::get('/arsip/{submission}/tanda-tangan-basah', [ArchiveController::class, 'downloadWetSignature'])->name('archive.wet-signature.download');
+    });
     Route::put('/arsip/{submission}/sbg', [ArchiveController::class, 'updateSbg'])->name('archive.sbg');
     Route::post('/arsip/{submission}/tanda-tangan-basah', [ArchiveController::class, 'uploadWetSignature'])->middleware('role:admin')->name('archive.wet-signature');
-    Route::get('/arsip/{submission}/tanda-tangan-basah', [ArchiveController::class, 'downloadWetSignature'])->name('archive.wet-signature.download');
 
-    Route::middleware('role:admin')->prefix('master')->name('master.')->group(function () {
-        Route::resource('perusahaan', CompanyController::class)->parameters(['perusahaan' => 'company'])->names('companies')->except(['show', 'create', 'edit']);
-        Route::resource('area', AreaController::class)->parameters(['area' => 'area'])->names('areas')->except(['show', 'create', 'edit']);
-        Route::resource('cabang', BranchController::class)->parameters(['cabang' => 'branch'])->names('branches')->except(['show', 'create', 'edit']);
-        Route::resource('pengguna', UserController::class)->parameters(['pengguna' => 'user'])->names('users')->except(['show', 'create', 'edit']);
-        Route::post('pengguna/{user}/buka-kunci', [UserController::class, 'unlock'])->name('users.unlock');
-        Route::get('peranan', [RoleController::class, 'index'])->name('roles.index');
-        Route::post('peranan/jabatan', [RoleController::class, 'storePosition'])->name('roles.positions.store');
-        Route::put('peranan/jabatan/{position}', [RoleController::class, 'updatePosition'])->name('roles.positions.update');
-        Route::delete('peranan/jabatan/{position}', [RoleController::class, 'destroyPosition'])->name('roles.positions.destroy');
-        Route::put('peranan/hak-akses', [RoleController::class, 'updatePermissions'])->name('roles.permissions');
-        Route::resource('delegasi', DelegationController::class)->parameters(['delegasi' => 'delegation'])->names('delegations')->only(['index', 'store', 'destroy']);
-        Route::get('log-audit', AuditLogController::class)->name('audit.index');
-    });
-
-    // Master deviasi: Admin dan peran yang diberi hak akses di Master Peranan.
     Route::prefix('master')->name('master.')->group(function () {
-        Route::middleware('can:manage-master,type')->whereIn('type', ['pinjaman', 'sewa', 'ltv'])->group(function () {
-            Route::get('deviasi/{type}', [DeviationMasterController::class, 'index'])->name('deviation.index');
-            Route::post('deviasi/{type}', [DeviationMasterController::class, 'store'])->name('deviation.store');
-            Route::put('deviasi/{type}/{id}', [DeviationMasterController::class, 'update'])->name('deviation.update');
-            Route::delete('deviasi/{type}/{id}', [DeviationMasterController::class, 'destroy'])->name('deviation.destroy');
+        // Akses lihat/ubah setiap menu master diatur di Master Peranan; Admin selalu boleh.
+        $crud = function (string $menu, string $uri, string $controller, string $name, string $parameter): void {
+            Route::get($uri, [$controller, 'index'])->middleware("menu:{$menu},view")->name("{$name}.index");
+            Route::post($uri, [$controller, 'store'])->middleware("menu:{$menu},edit")->name("{$name}.store");
+            Route::put($uri.'/{'.$parameter.'}', [$controller, 'update'])->middleware("menu:{$menu},edit")->name("{$name}.update");
+            Route::delete($uri.'/{'.$parameter.'}', [$controller, 'destroy'])->middleware("menu:{$menu},edit")->name("{$name}.destroy");
+        };
+        $crud('perusahaan', 'perusahaan', CompanyController::class, 'companies', 'company');
+        $crud('area', 'area', AreaController::class, 'areas', 'area');
+        $crud('cabang', 'cabang', BranchController::class, 'branches', 'branch');
+        $crud('pengguna', 'pengguna', UserController::class, 'users', 'user');
+        Route::post('pengguna/{user}/buka-kunci', [UserController::class, 'unlock'])->middleware('menu:pengguna,edit')->name('users.unlock');
+
+        Route::whereIn('type', ['pinjaman', 'sewa', 'ltv'])->group(function () {
+            Route::get('deviasi/{type}', [DeviationMasterController::class, 'index'])->middleware('menu::type,view')->name('deviation.index');
+            Route::post('deviasi/{type}', [DeviationMasterController::class, 'store'])->middleware('menu::type,edit')->name('deviation.store');
+            Route::put('deviasi/{type}/{id}', [DeviationMasterController::class, 'update'])->middleware('menu::type,edit')->name('deviation.update');
+            Route::delete('deviasi/{type}/{id}', [DeviationMasterController::class, 'destroy'])->middleware('menu::type,edit')->name('deviation.destroy');
         });
-        Route::middleware('can:manage-stle')->group(function () {
-            Route::get('stle', [StleController::class, 'index'])->name('stle.index');
-            Route::post('stle', [StleController::class, 'store'])->name('stle.store');
-            Route::delete('stle/{stle}', [StleController::class, 'destroy'])->name('stle.destroy');
+        Route::get('stle', [StleController::class, 'index'])->middleware('menu:stle,view')->name('stle.index');
+        Route::post('stle', [StleController::class, 'store'])->middleware('menu:stle,edit')->name('stle.store');
+        Route::delete('stle/{stle}', [StleController::class, 'destroy'])->middleware('menu:stle,edit')->name('stle.destroy');
+
+        Route::get('delegasi', [DelegationController::class, 'index'])->middleware('menu:delegasi,view')->name('delegations.index');
+        Route::post('delegasi', [DelegationController::class, 'store'])->middleware('menu:delegasi,edit')->name('delegations.store');
+        Route::delete('delegasi/{delegation}', [DelegationController::class, 'destroy'])->middleware('menu:delegasi,edit')->name('delegations.destroy');
+        Route::get('log-audit', AuditLogController::class)->middleware('menu:log_audit,view')->name('audit.index');
+
+        // Master Peranan hanya untuk Admin agar Admin tidak dapat mengunci dirinya sendiri.
+        Route::middleware('role:admin')->group(function () {
+            Route::get('peranan', [RoleController::class, 'index'])->name('roles.index');
+            Route::post('peranan/jabatan', [RoleController::class, 'storePosition'])->name('roles.positions.store');
+            Route::put('peranan/jabatan/{position}', [RoleController::class, 'updatePosition'])->name('roles.positions.update');
+            Route::delete('peranan/jabatan/{position}', [RoleController::class, 'destroyPosition'])->name('roles.positions.destroy');
+            Route::put('peranan/hak-akses', [RoleController::class, 'updatePermissions'])->name('roles.permissions');
         });
     });
 });
