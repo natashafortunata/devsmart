@@ -54,4 +54,23 @@
         <p class="form-hint">Untuk Teller, Penaksir, dan Kepala Cabang. Daftar cabang mengikuti area yang dipilih.</p>
     </div>
     <label class="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="is_alternate" value="1" @checked($user?->is_alternate) class="rounded border-slate-300"> Pejabat alternatif (mis. GM Operasional, Direktur GCDA 2; Area Operation Manager otomatis alternatif)</label>
+
+    {{-- Jabatan tambahan: satu orang merangkap dua jabatan, mis. Direktur PT GCDA sekaligus GM Operasional. --}}
+    <div class="rounded-2xl border border-dashed border-slate-300 p-4 sm:col-span-2">
+        <p class="text-sm font-semibold text-slate-800">Jabatan tambahan (opsional)</p>
+        <p class="form-hint mt-0.5">Untuk pengguna yang merangkap jabatan. Jabatan tambahan selalu sebagai pejabat alternatif: menyetujui lewat delegasi (menu Delegasi), dan tanda tangannya memakai nama jabatan tambahan ini.</p>
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+                <label class="form-label">Peran jabatan tambahan</label>
+                <select name="secondary_role" class="form-input">
+                    <option value="">Tidak ada</option>
+                    @foreach ($secondaryRoles as $value => $label)<option value="{{ $value }}" @selected($user?->secondary_role?->value === $value)>{{ $label }}</option>@endforeach
+                </select>
+            </div>
+            <div>
+                <label class="form-label">Nama jabatan tambahan (tampil di dokumen)</label>
+                <input name="secondary_position" value="{{ $user?->secondary_position }}" placeholder="mis. GM Operasional" class="form-input">
+            </div>
+        </div>
+    </div>
 </div>

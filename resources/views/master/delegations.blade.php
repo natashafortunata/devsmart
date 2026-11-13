@@ -27,7 +27,7 @@
                         </optgroup>
                     @endif
                     <optgroup label="Approver">
-                        @foreach ($approvers as $approver)<option value="{{ $approver->id }}" @selected(old('to_user_id') == $approver->id)>{{ $approver->name }} · {{ $approver->positionLabel() }}</option>@endforeach
+                        @foreach ($approvers as $approver)<option value="{{ $approver->id }}" @selected(old('to_user_id') == $approver->id)>{{ $approver->name }} · {{ $approver->positionsLabel() }}</option>@endforeach
                     </optgroup>
                 </select>
                 @error('to_user_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
@@ -43,7 +43,7 @@
                 <ul class="mt-1 list-disc space-y-0.5 pl-4">
                     <li>Kepala Cabang → Penaksir (cabang sama), Area Manager, atau AOM, yang lalu mengajukan atas nama cabang</li>
                     <li>Area Manager → Area Operation Manager</li>
-                    <li>GM Sales &amp; Distribution → GM Operasional</li>
+                    <li>GM Sales &amp; Distribution → GM Operasional (dirangkap Direktur PT GCDA; atur di jabatan tambahan pengguna)</li>
                     <li>Direktur Utama → Direktur Keuangan bersama GM S&amp;D / GM Operasional (GCDA: Direktur Bisnis &amp; Operasional)</li>
                     <li>Direktur GCDA → Direktur GCDA 2</li>
                     <li>Direktur Bisnis &amp; Operasional → Direktur Utama atau Direktur Keuangan</li>
@@ -60,7 +60,7 @@
                     @php $active = now()->between($delegation->starts_on->startOfDay(), $delegation->ends_on->endOfDay()); @endphp
                     <tr>
                         <td>{{ $delegation->fromUser->name }}<p class="text-xs text-slate-500">{{ $delegation->fromUser->positionLabel() }}{{ $delegation->fromUser->role === \App\Enums\Role::KepalaCabang && $delegation->fromUser->branch ? ' · '.$delegation->fromUser->branch->name : '' }}</p></td>
-                        <td>{{ $delegation->toUser->name }}<p class="text-xs text-slate-500">{{ $delegation->toUser->positionLabel() }}</p></td>
+                        <td>{{ $delegation->toUser->name }}<p class="text-xs text-slate-500">{{ $delegation->toUser->positionsLabel() }}</p></td>
                         <td class="text-xs whitespace-nowrap">{{ $delegation->starts_on->format('d-m-Y') }} s.d. {{ $delegation->ends_on->format('d-m-Y') }}<p class="text-slate-500">{{ $delegation->reason }}</p></td>
                         <td>@if ($active)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-300">Aktif</span>@else<span class="badge bg-slate-100 text-slate-500 ring-slate-300">Tidak aktif</span>@endif</td>
                         @can('menu', ['delegasi', 'edit'])

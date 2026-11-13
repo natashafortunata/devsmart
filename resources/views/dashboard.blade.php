@@ -22,7 +22,7 @@
 
     <div class="mt-6 grid gap-6 xl:grid-cols-3">
         <div class="space-y-6 xl:col-span-2">
-            @if ($user->role->isApprover())
+            @if ($user->isApproverInAnyPosition())
                 <div class="card">
                     <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                         <div>

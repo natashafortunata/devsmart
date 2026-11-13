@@ -29,6 +29,7 @@ class UserController extends Controller
         return view('master.users', [
             'users' => $users,
             'roles' => Role::options(),
+            'secondaryRoles' => self::secondaryRoleOptions(),
             'companies' => Company::ordered()->get(),
             'areas' => Area::with('company')->orderBy('code')->get(),
             'branches' => Branch::with('company')->orderBy('code')->get(),
@@ -81,11 +82,21 @@ class UserController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'role' => ['required', Rule::enum(Role::class)],
             'position' => ['nullable', 'string', 'max:255'],
+            'secondary_role' => ['nullable', Rule::in(array_keys(self::secondaryRoleOptions())), 'different:role'],
+            'secondary_position' => ['nullable', 'string', 'max:255'],
             'company_id' => ['nullable', 'exists:companies,id'],
             'area_id' => ['nullable', 'exists:areas,id'],
             'branch_id' => ['nullable', 'exists:branches,id'],
             'password' => [$user ? 'nullable' : 'required', Password::min(8)],
-        ], ['username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.'], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'password' => 'kata sandi']);
+        ], [
+            'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.',
+            'secondary_role.different' => 'Jabatan tambahan harus berbeda dari peran utama.',
+        ], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'secondary_role' => 'jabatan tambahan', 'secondary_position' => 'nama jabatan tambahan', 'password' => 'kata sandi']);
+
+        if (blank($data['secondary_role'] ?? null)) {
+            $data['secondary_role'] = null;
+            $data['secondary_position'] = null;
+        }
 
         if (filled($data['branch_id'] ?? null)) {
             $branch = Branch::find($data['branch_id']);
@@ -96,5 +107,18 @@ class UserController extends Controller
         }
 
         return $data + ['is_alternate' => Role::from($data['role'])->isAlwaysAlternate() || $request->boolean('is_alternate')];
+    }
+
+    /**
+     * Peran yang dapat dirangkap sebagai jabatan tambahan (selalu pejabat alternatif, menyetujui lewat delegasi).
+     *
+     * @return array<string, string>
+     */
+    public static function secondaryRoleOptions(): array
+    {
+        return collect(Role::cases())
+            ->filter(fn (Role $role) => $role->isApprover())
+            ->mapWithKeys(fn (Role $role) => [$role->value => $role->label()])
+            ->all();
     }
 }

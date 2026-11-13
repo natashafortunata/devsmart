@@ -11,6 +11,7 @@ use App\Models\Delegation;
 use App\Models\Product;
 use App\Models\Submission;
 use App\Models\User;
+use App\Services\ApprovalRouter;
 use App\Services\DeviationEvaluator;
 use App\Services\SubmissionWorkflow;
 use Database\Seeders\DatabaseSeeder;
@@ -137,6 +138,46 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($this->user('gm.sd'))->post(route('approvals.reject', $step), ['note' => 'Risiko terlalu tinggi.'])->assertSessionHasNoErrors();
 
         $this->assertSame(SubmissionStatus::Ditolak, $submission->fresh()->status);
+    }
+
+    public function test_director_with_secondary_gm_operasional_position_signs_gm_step_via_delegation(): void
+    {
+        $admin = $this->user('admin');
+        $director = $this->user('dir.gcda');
+
+        // Direktur PT GCDA merangkap GM Operasional (alternatif GM Sales & Distribution).
+        $this->actingAs($admin)->put(route('master.users.update', $director), [
+            'name' => $director->name, 'username' => $director->username, 'email' => $director->email,
+            'role' => 'direktur_pt', 'position' => 'Direktur GCDA', 'company_id' => $director->company_id,
+            'secondary_role' => 'gm_sd', 'secondary_position' => 'GM Operasional', 'is_active' => 1,
+        ])->assertSessionHasNoErrors();
+        $director->refresh();
+        $this->assertSame('Direktur GCDA / GM Operasional', $director->positionsLabel());
+        $this->actingAs($admin)->get(route('master.users.index'))->assertSee('+ GM Operasional');
+
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+        $this->submit($submission, 'kacab.jnp');
+        $this->approveCurrentStep($submission, 'am.sulsel');
+        $gmStep = $submission->fresh()->steps->firstWhere('role.value', 'gm_sd');
+
+        // Tanpa delegasi, jabatan tambahan belum dapat menyetujui langkah GM.
+        $this->assertFalse(app(ApprovalRouter::class)->canAct($director, $gmStep));
+
+        $this->actingAs($admin)->post(route('master.delegations.store'), [
+            'from_user_id' => $this->user('gm.sd')->id, 'to_user_id' => $director->id,
+            'starts_on' => now()->toDateString(), 'ends_on' => now()->addDay()->toDateString(),
+        ])->assertSessionHasNoErrors();
+
+        // Pengajuan GHTS dapat dibuka walaupun peran utamanya Direktur PT GCDA.
+        $this->actingAs($director)->get(route('submissions.show', $submission))->assertOk();
+        $this->approveCurrentStep($submission, 'dir.gcda');
+
+        $signature = $submission->fresh()->signatures()->where('approval_step_id', $gmStep->id)->first();
+        $this->assertSame('GM Operasional', $signature->signer_position);
+        $this->assertSame($director->id, $gmStep->fresh()->decided_by);
+
+        $this->approveCurrentStep($submission, 'dirut');
+        $this->assertSame(SubmissionStatus::Disetujui, $submission->fresh()->status);
     }
 
     public function test_wrong_password_three_times_locks_account(): void

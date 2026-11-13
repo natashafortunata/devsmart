@@ -72,7 +72,7 @@ class SignatureService
             'user_id' => $user->id,
             'action' => $action,
             'signer_name' => $user->name,
-            'signer_position' => $user->positionLabel(),
+            'signer_position' => $user->positionFor($step?->role),
             'image_path' => $path,
             'verification_code' => Str::upper(Str::random(24)),
             'signed_at' => now(),

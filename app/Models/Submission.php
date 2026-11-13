@@ -259,7 +259,8 @@ class Submission extends Model
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         match (true) {
-            $user->role->seesAllBranches() => null,
+            // Jabatan tambahan tingkat Holding (mis. GM Operasional) membuka seluruh cabang agar pengajuan delegasinya dapat dibuka.
+            $user->role->seesAllBranches(), (bool) $user->secondary_role?->seesAllBranches() => null,
             $user->role->isBranchUser() => $query->where('branch_id', $user->branch_id),
             $user->role->isAreaLevel() && $user->area_id !== null => $query->whereHas('branch', fn (Builder $branch) => $branch->where('area_id', $user->area_id)),
             $user->role === Role::AreaOperationManager => $query->where('company_id', $user->company_id),

@@ -13,7 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role', 'position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'is_active', 'failed_attempts', 'locked_at'])]
+#[Fillable(['name', 'username', 'email', 'password', 'role', 'position', 'secondary_role', 'secondary_position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'is_active', 'failed_attempts', 'locked_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -33,6 +33,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
+            'secondary_role' => Role::class,
             'is_alternate' => 'boolean',
             'is_active' => 'boolean',
             'locked_at' => 'datetime',
@@ -144,6 +145,40 @@ class User extends Authenticatable
     public function positionLabel(): string
     {
         return $this->position ?: $this->role->label();
+    }
+
+    /**
+     * Label jabatan tambahan, mis. "GM Operasional".
+     */
+    public function secondaryPositionLabel(): ?string
+    {
+        return $this->secondary_role ? ($this->secondary_position ?: $this->secondary_role->label()) : null;
+    }
+
+    /**
+     * Semua jabatan untuk daftar pilihan, mis. "Direktur GCDA / GM Operasional".
+     */
+    public function positionsLabel(): string
+    {
+        return collect([$this->positionLabel(), $this->secondaryPositionLabel()])->filter()->implode(' / ');
+    }
+
+    /**
+     * Jabatan yang tampil di tanda tangan sesuai langkah yang disetujui: jabatan tambahan bila langkah itu
+     * milik peran tambahannya (mis. langkah GM ditandatangani sebagai "GM Operasional").
+     */
+    public function positionFor(?Role $stepRole): string
+    {
+        if ($stepRole !== null && $this->secondary_role === $stepRole && $this->role !== $stepRole) {
+            return $this->secondaryPositionLabel();
+        }
+
+        return $this->positionLabel();
+    }
+
+    public function isApproverInAnyPosition(): bool
+    {
+        return $this->role->isApprover() || (bool) $this->secondary_role?->isApprover();
     }
 
     public function initials(): string

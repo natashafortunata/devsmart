@@ -23,7 +23,7 @@ class DelegationController extends Controller
 
         return view('master.delegations', [
             'delegations' => Delegation::with(['fromUser.branch', 'toUser'])->latest('starts_on')->paginate(20),
-            'approvers' => $users->filter(fn (User $user) => $user->role->isApprover())->values(),
+            'approvers' => $users->filter(fn (User $user) => $user->isApproverInAnyPosition())->values(),
             'branchHeads' => $users->where('role', Role::KepalaCabang)->values(),
             'standIns' => $users->filter(fn (User $user) => $user->role->canStandInForKepalaCabang())->values(),
         ]);
@@ -49,7 +49,7 @@ class DelegationController extends Controller
             if ($from->branch === null || ! $to->coversBranch($from->branch)) {
                 throw ValidationException::withMessages(['to_user_id' => 'Penerima delegasi harus berada di cabang/area yang sama dengan '.($from->branch?->name ?? 'Kepala Cabang').'.']);
             }
-        } elseif (! $from->role->isApprover() || ! $to->role->isApprover()) {
+        } elseif (! $from->role->isApprover() || ! $to->isApproverInAnyPosition()) {
             throw ValidationException::withMessages(['to_user_id' => 'Delegasi approval hanya antar-approver.']);
         }
 
