@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Dijalankan scheduler sekali sehari: pengingat nomor SBG, pengingat unduh arsip, dan penghapusan arsip 1 tahun.
+ * Dijalankan scheduler sekali sehari: pengingat nomor SBG dan penghapusan arsip 1 tahun yang sudah diunduh.
  */
 #[Signature('smart:reminders')]
-#[Description('Kirim pengingat nomor SBG dan unduh arsip, serta hapus arsip berumur 1 tahun yang sudah diunduh')]
+#[Description('Kirim pengingat nomor SBG dan hapus arsip berumur 1 tahun yang sudah diunduh')]
 class SendReminders extends Command
 {
     public function handle(): int
@@ -32,26 +32,20 @@ class SendReminders extends Command
                 $sbgCount++;
             });
 
+        // Pengingat unduh arsip dikirim terpisah setiap 5 jam oleh smart:archive-reminders.
         $deleted = 0;
-        $archiveReminders = 0;
         Submission::with('branch')
             ->whereIn('status', [SubmissionStatus::Disetujui, SubmissionStatus::Ditolak])
             ->where('finished_at', '<=', now()->subYear())
-            ->each(function (Submission $submission) use (&$deleted, &$archiveReminders): void {
-                if ($submission->downloads()->where('counts_for_retention', true)->exists()) {
-                    Storage::deleteDirectory('arsip/'.$submission->id);
-                    Storage::deleteDirectory('lampiran/'.$submission->id);
-                    $submission->delete();
-                    $deleted++;
-
-                    return;
-                }
-
-                $this->notifyBranch($submission, 'Arsip belum diunduh', 'Arsip '.$submission->number.' sudah berumur 1 tahun. Unduh PDF final agar arsip dapat dibersihkan dari SMART.');
-                $archiveReminders++;
+            ->whereHas('downloads', fn ($query) => $query->where('counts_for_retention', true))
+            ->each(function (Submission $submission) use (&$deleted): void {
+                Storage::deleteDirectory('arsip/'.$submission->id);
+                Storage::deleteDirectory('lampiran/'.$submission->id);
+                $submission->delete();
+                $deleted++;
             });
 
-        $this->info("Pengingat SBG: {$sbgCount}, pengingat arsip: {$archiveReminders}, arsip dihapus: {$deleted}.");
+        $this->info("Pengingat SBG: {$sbgCount}, arsip dihapus: {$deleted}.");
 
         return self::SUCCESS;
     }

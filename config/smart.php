@@ -25,4 +25,16 @@ return [
 
     'max_karat' => 24,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Pengingat unduh arsip
+    |--------------------------------------------------------------------------
+    |
+    | Selang waktu (jam) pengingat unduh dokumen final kepada pengaju, Kepala Cabang,
+    | dan Teller sampai dokumen diunduh.
+    |
+    */
+
+    'archive_reminder_hours' => (int) env('SMART_ARCHIVE_REMINDER_HOURS', 5),
+
 ];

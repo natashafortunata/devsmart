@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('smart:reminders')->dailyAt('08:00');
+Schedule::command('smart:archive-reminders')->hourly()->withoutOverlapping();

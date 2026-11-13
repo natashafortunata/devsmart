@@ -180,6 +180,45 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame(SubmissionStatus::Disetujui, $submission->fresh()->status);
     }
 
+    public function test_archive_download_reminder_every_five_hours_until_downloaded(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+        $this->submit($submission, 'kacab.jnp');
+        foreach (['am.sulsel', 'gm.sd', 'dirut'] as $approver) {
+            $this->approveCurrentStep($submission, $approver);
+        }
+        $this->assertSame(SubmissionStatus::Disetujui, $submission->fresh()->status);
+
+        $kacab = $this->user('kacab.jnp');
+        $reminders = fn () => $kacab->unreadNotifications()->get()->where('data.title', 'Arsip belum diunduh');
+
+        $this->artisan('smart:archive-reminders')->assertSuccessful();
+        $this->assertCount(0, $reminders());
+
+        $this->travel(5)->hours();
+        $this->artisan('smart:archive-reminders')->assertSuccessful();
+        $this->assertCount(1, $reminders());
+        $this->assertCount(1, $this->user('teller.jnp')->unreadNotifications()->get()->where('data.title', 'Arsip belum diunduh'));
+
+        // Belum 5 jam sejak pengingat terakhir: tidak dikirim lagi.
+        $this->travel(2)->hours();
+        $this->artisan('smart:archive-reminders')->assertSuccessful();
+        $firstReminder = $reminders()->first();
+
+        // 5 jam berikutnya: pengingat baru menggantikan yang lama (tetap satu yang belum dibaca).
+        $this->travel(3)->hours();
+        $this->artisan('smart:archive-reminders')->assertSuccessful();
+        $this->assertCount(1, $reminders());
+        $this->assertNotSame($firstReminder->id, $reminders()->first()->id);
+
+        // Setelah diunduh pengaju, pengingat berhenti.
+        $this->actingAs($kacab)->get(route('archive.download', $submission))->assertOk();
+        $kacab->unreadNotifications->markAsRead();
+        $this->travel(6)->hours();
+        $this->artisan('smart:archive-reminders')->assertSuccessful();
+        $this->assertCount(0, $reminders());
+    }
+
     public function test_wrong_password_three_times_locks_account(): void
     {
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);

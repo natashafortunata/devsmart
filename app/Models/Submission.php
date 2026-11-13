@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
     'appraisal', 'stle', 'loan_limit_normal', 'ltv_normal', 'ltv_requested', 'rate_normal', 'rate_requested',
     'existing_facility', 'reasons', 'route_level', 'requires_wet_signature', 'wet_signature_path',
     'wet_signature_uploaded_by', 'wet_signature_uploaded_at', 'sbg_number', 'sbg_updated_by', 'sbg_updated_at',
-    'submitted_at', 'finished_at', 'final_pdf_path',
+    'submitted_at', 'finished_at', 'archive_reminded_at', 'final_pdf_path',
 ])]
 class Submission extends Model
 {
@@ -75,6 +75,7 @@ class Submission extends Model
             'sbg_updated_at' => 'datetime',
             'submitted_at' => 'datetime',
             'finished_at' => 'datetime',
+            'archive_reminded_at' => 'datetime',
         ];
     }
 
