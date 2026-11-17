@@ -60,86 +60,83 @@
                 </form>
             </div>
 
-            {{-- Ilustrasi dashboard --}}
+            {{-- Ilustrasi SMART: Management (pengaturan), Approval (dokumen bertanda tangan), Records (arsip), Tracking (alur persetujuan di layar) --}}
             <div class="hidden lg:block" aria-hidden="true">
-                <svg viewBox="0 0 560 420" class="w-full" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    {{-- gumpalan latar dan daun --}}
-                    <path d="M92 250c-14-70 34-140 104-160 54-16 96 10 150-6 62-18 112 6 130 60 22 66-6 132-70 150-60 17-118-4-176 6-66 12-124-6-138-50z" fill="#adc8e8" opacity=".55"/>
-                    <path d="M70 300c-6-40 18-70 40-78-4 28 2 52 18 74z" fill="#7ca6d8" opacity=".55"/>
-                    <path d="M492 150c30 6 46 34 40 62-20-14-40-18-62-14 6-18 14-34 22-48z" fill="#7ca6d8" opacity=".5"/>
-                    <path d="M110 186c-10-22-6-46 12-62 6 22 4 42-12 62z" fill="#4c82c4" opacity=".35"/>
+                <svg viewBox="0 0 560 420" class="w-full" fill="none" xmlns="http://www.w3.org/2000/svg" style="font-family: inherit">
+                    {{-- gumpalan latar --}}
+                    <path d="M118 262c-16-74 30-150 104-170 56-15 98 12 152-4 64-19 116 6 134 62 22 68-8 134-74 152-62 17-120-4-180 6-68 12-122-4-136-46z" fill="#adc8e8" opacity=".45"/>
+                    <circle cx="520" cy="190" r="10" fill="#adc8e8"/>
+                    <circle cx="30" cy="180" r="7" fill="#adc8e8"/>
 
                     {{-- lantai --}}
-                    <path d="M40 336h480" stroke="#7ca6d8" stroke-width="2"/>
-                    <ellipse cx="290" cy="340" rx="200" ry="20" fill="#d6e4f4" opacity=".7"/>
+                    <ellipse cx="296" cy="322" rx="178" ry="16" fill="#d6e4f4" opacity=".8"/>
+                    <path d="M150 320h292" stroke="#7ca6d8" stroke-width="2"/>
 
-                    {{-- monitor --}}
-                    <rect x="150" y="92" width="290" height="196" rx="14" fill="#eef4fb" stroke="#4c82c4" stroke-width="3"/>
-                    <rect x="150" y="92" width="38" height="196" rx="14" fill="#7ca6d8"/>
-                    <rect x="174" y="92" width="14" height="196" fill="#7ca6d8"/>
-                    <circle cx="169" cy="118" r="7" fill="#d6e4f4"/>
-                    <circle cx="169" cy="146" r="7" fill="#d6e4f4"/>
-                    <circle cx="169" cy="174" r="7" fill="#d6e4f4"/>
-                    <circle cx="169" cy="202" r="7" fill="#d6e4f4"/>
-                    <circle cx="169" cy="230" r="7" fill="#d6e4f4"/>
+                    {{-- ===== TRACKING: layar dengan alur persetujuan bertahap ===== --}}
+                    <rect x="160" y="84" width="272" height="184" rx="14" fill="#eef4fb" stroke="#4c82c4" stroke-width="3"/>
+                    <rect x="180" y="102" width="92" height="8" rx="4" fill="#7ca6d8"/>
+                    <rect x="180" y="116" width="58" height="6" rx="3" fill="#adc8e8"/>
+                    <circle cx="398" cy="106" r="4" fill="#adc8e8"/>
+                    <circle cx="410" cy="106" r="4" fill="#adc8e8"/>
 
-                    {{-- isi layar: baris teks --}}
-                    <rect x="206" y="112" width="96" height="8" rx="4" fill="#7ca6d8"/>
-                    <rect x="206" y="128" width="120" height="8" rx="4" fill="#adc8e8"/>
-                    <rect x="206" y="144" width="80" height="8" rx="4" fill="#adc8e8"/>
+                    {{-- garis alur: 3 tahap selesai, tahap terakhir berjalan --}}
+                    <path d="M204 156h188" stroke="#adc8e8" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M204 156h124" stroke="#2d66ab" stroke-width="5" stroke-linecap="round"/>
+                    @foreach ([204, 266, 328] as $x)
+                        <circle cx="{{ $x }}" cy="156" r="14" fill="#2d66ab"/>
+                        <path d="M{{ $x - 6 }} 156l4 4 8-8" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="{{ $x - 18 }}" y="180" width="36" height="6" rx="3" fill="#adc8e8"/>
+                    @endforeach
+                    <circle cx="390" cy="156" r="14" fill="#fff" stroke="#7ca6d8" stroke-width="3"/>
+                    <circle cx="390" cy="156" r="5" fill="#7ca6d8"/>
+                    <rect x="372" y="180" width="36" height="6" rx="3" fill="#d6e4f4"/>
 
-                    {{-- isi layar: grafik batang horizontal --}}
-                    <rect x="206" y="172" width="100" height="12" rx="3" fill="#adc8e8"/>
-                    <rect x="206" y="172" width="64" height="12" rx="3" fill="#4c82c4"/>
-                    <rect x="206" y="192" width="100" height="12" rx="3" fill="#adc8e8"/>
-                    <rect x="206" y="192" width="86" height="12" rx="3" fill="#4c82c4"/>
-                    <rect x="206" y="212" width="100" height="12" rx="3" fill="#adc8e8"/>
-                    <rect x="206" y="212" width="44" height="12" rx="3" fill="#4c82c4"/>
-
-                    {{-- isi layar: grafik lingkaran --}}
-                    <circle cx="362" cy="178" r="42" fill="#adc8e8"/>
-                    <path d="M362 178V136a42 42 0 0140.6 52.9z" fill="#2d66ab"/>
-                    <path d="M362 178l40.6 10.9A42 42 0 01384 214.3z" fill="#7ca6d8"/>
-                    <rect x="416" y="146" width="12" height="8" rx="2" fill="#2d66ab"/>
-                    <rect x="416" y="162" width="12" height="8" rx="2" fill="#7ca6d8"/>
-
-                    {{-- isi layar: ringkasan bawah --}}
-                    <rect x="206" y="246" width="218" height="26" rx="6" fill="#d6e4f4"/>
-                    <circle cx="222" cy="259" r="6" fill="#7ca6d8"/>
-                    <rect x="234" y="255" width="40" height="8" rx="4" fill="#adc8e8"/>
-                    <circle cx="300" cy="259" r="6" fill="#7ca6d8"/>
-                    <rect x="312" y="255" width="40" height="8" rx="4" fill="#adc8e8"/>
-                    <circle cx="378" cy="259" r="6" fill="#7ca6d8"/>
-                    <rect x="390" y="255" width="26" height="8" rx="4" fill="#adc8e8"/>
+                    {{-- baris pengajuan dengan status --}}
+                    <rect x="182" y="206" width="228" height="44" rx="8" fill="#d6e4f4"/>
+                    <rect x="194" y="214" width="22" height="28" rx="3" fill="#fff" stroke="#4c82c4" stroke-width="2"/>
+                    <path d="M199 223h12M199 229h12M199 235h8" stroke="#adc8e8" stroke-width="2" stroke-linecap="round"/>
+                    <rect x="226" y="217" width="110" height="7" rx="3.5" fill="#7ca6d8"/>
+                    <rect x="226" y="231" width="76" height="6" rx="3" fill="#adc8e8"/>
+                    <rect x="350" y="220" width="48" height="16" rx="8" fill="#2d66ab"/>
 
                     {{-- kaki monitor --}}
-                    <rect x="282" y="288" width="26" height="30" fill="#7ca6d8"/>
-                    <rect x="248" y="316" width="94" height="10" rx="5" fill="#4c82c4"/>
+                    <rect x="283" y="268" width="26" height="40" fill="#7ca6d8"/>
+                    <rect x="250" y="306" width="92" height="10" rx="5" fill="#4c82c4"/>
 
-                    {{-- papan grafik di kiri --}}
-                    <rect x="62" y="232" width="78" height="64" rx="6" fill="#fff" stroke="#4c82c4" stroke-width="2.5"/>
-                    <rect x="74" y="272" width="8" height="14" rx="2" fill="#7ca6d8"/>
-                    <rect x="88" y="258" width="8" height="28" rx="2" fill="#4c82c4"/>
-                    <rect x="102" y="248" width="8" height="38" rx="2" fill="#2d66ab"/>
-                    <rect x="116" y="264" width="8" height="22" rx="2" fill="#7ca6d8"/>
+                    {{-- penanda lokasi dan rute ke tahap berjalan --}}
+                    <path d="M470 118c-6 22-30 36-62 38" stroke="#2d66ab" stroke-width="2.5" stroke-dasharray="5 6" stroke-linecap="round"/>
+                    <path d="M478 62c-13 0-23 10-23 23 0 17 23 37 23 37s23-20 23-37c0-13-10-23-23-23z" fill="#2d66ab"/>
+                    <circle cx="478" cy="85" r="8" fill="#fff"/>
+                    <text x="478" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="#1b4072"><tspan fill="#b08934">T</tspan>racking</text>
 
-                    {{-- balok 3D di kanan bawah --}}
-                    <rect x="456" y="282" width="20" height="54" fill="#4c82c4"/>
-                    <rect x="476" y="300" width="20" height="36" fill="#2d66ab"/>
-                    <rect x="496" y="312" width="20" height="24" fill="#7ca6d8"/>
+                    {{-- ===== MANAGEMENT: kartu pengaturan ===== --}}
+                    <rect x="34" y="58" width="108" height="76" rx="12" fill="#fff" stroke="#4c82c4" stroke-width="2.5"/>
+                    <circle cx="66" cy="96" r="15" stroke="#4c82c4" stroke-width="7" stroke-dasharray="4.6 3.3"/>
+                    <circle cx="66" cy="96" r="10" fill="#4c82c4"/>
+                    <circle cx="66" cy="96" r="4" fill="#fff"/>
+                    <path d="M94 80h36M94 96h36M94 112h36" stroke="#adc8e8" stroke-width="4" stroke-linecap="round"/>
+                    <circle cx="118" cy="80" r="5" fill="#2d66ab"/>
+                    <circle cx="104" cy="96" r="5" fill="#2d66ab"/>
+                    <circle cx="124" cy="112" r="5" fill="#2d66ab"/>
+                    <text x="88" y="154" text-anchor="middle" font-size="13" font-weight="700" fill="#1b4072"><tspan fill="#b08934">M</tspan>anagement</text>
 
-                    {{-- kartu melayang --}}
-                    <rect x="432" y="196" width="88" height="30" rx="6" fill="#fff" stroke="#adc8e8" stroke-width="2"/>
-                    <rect x="442" y="205" width="52" height="5" rx="2.5" fill="#7ca6d8"/>
-                    <rect x="442" y="214" width="34" height="5" rx="2.5" fill="#adc8e8"/>
+                    {{-- ===== APPROVAL: dokumen bertanda tangan dengan cap centang ===== --}}
+                    <rect x="40" y="196" width="96" height="112" rx="8" fill="#fff" stroke="#4c82c4" stroke-width="2.5"/>
+                    <path d="M54 214h52M54 226h68M54 238h44" stroke="#adc8e8" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M54 274c8-14 14-14 16-4s8 10 14-4 10-10 12 2" stroke="#2d66ab" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M54 286h44" stroke="#7ca6d8" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="122" cy="292" r="19" fill="#2d66ab" stroke="#fff" stroke-width="3"/>
+                    <path d="M113 292l6 6 12-12" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text x="88" y="336" text-anchor="middle" font-size="13" font-weight="700" fill="#1b4072"><tspan fill="#b08934">A</tspan>pproval</text>
 
-                    {{-- koin grafik dan bulatan melayang --}}
-                    <g transform="rotate(-18 120 70)">
-                        <ellipse cx="120" cy="72" rx="34" ry="30" fill="#7ca6d8"/>
-                        <ellipse cx="120" cy="66" rx="34" ry="30" fill="#adc8e8"/>
-                        <path d="M120 66V36a34 30 0 0131.2 41.7z" fill="#4c82c4"/>
-                    </g>
-                    <circle cx="478" cy="96" r="13" fill="#7ca6d8"/>
+                    {{-- ===== RECORDS: map arsip berisi dokumen ===== --}}
+                    <path d="M456 226h28l8 10h44a6 6 0 016 6v58a6 6 0 01-6 6h-80a6 6 0 01-6-6v-68a6 6 0 016-6z" fill="#7ca6d8"/>
+                    <rect x="464" y="234" width="64" height="44" rx="3" fill="#fff" stroke="#adc8e8" stroke-width="2"/>
+                    <path d="M472 244h40M472 252h48M472 260h30" stroke="#adc8e8" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M450 258h92a6 6 0 016 7l-6 35a6 6 0 01-6 5h-80a6 6 0 01-6-6z" fill="#4c82c4"/>
+                    <rect x="474" y="272" width="44" height="14" rx="7" fill="#fff" opacity=".9"/>
+                    <path d="M484 279h24" stroke="#4c82c4" stroke-width="3" stroke-linecap="round"/>
+                    <text x="496" y="330" text-anchor="middle" font-size="13" font-weight="700" fill="#1b4072"><tspan fill="#b08934">R</tspan>ecords</text>
                 </svg>
             </div>
         </div>
