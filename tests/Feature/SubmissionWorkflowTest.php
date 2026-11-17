@@ -55,6 +55,21 @@ class SubmissionWorkflowTest extends TestCase
             'GM Sales & Distribution',
             'Direktur Utama PT. Gemilang Hartadinata Abadi',
         ], $submission->recipientLines());
+        // Memo lembar 1 hanya ditujukan kepada pejabat lembar 1 (Area Manager dan Direktur PT).
+        $this->assertSame(['Area Manager', 'Direktur '.$submission->company->name], $submission->recipientLines(sheet: 1));
+
+        $memo = view('pdf.submission', [
+            'submission' => $submission->load(['branch', 'product', 'collaterals.category', 'attachments', 'steps.decider', 'signatures']),
+            'sheetOneSteps' => $submission->steps->where('sheet', 1)->values(),
+            'sheetTwoSteps' => $submission->steps->where('sheet', 2)->values(),
+            'submitterSignature' => null, 'signatureImages' => [], 'qrCodes' => [],
+            'imageAttachments' => collect(), 'otherAttachments' => collect(),
+        ])->render();
+        $this->assertStringContainsString('MEMO DINAS DEVIASI', $memo);
+        $this->assertStringContainsString(': Pengajuan Deviasi LTV', $memo);
+        $this->assertStringNotContainsString('dari 3', $memo);
+        $this->assertStringNotContainsString('lihat lembar 2', $memo);
+        $this->assertStringNotContainsString('4.</td><td>Direktur Utama', $memo);
         $this->assertSame('15265468.75', $submission->appraisal);
         $this->assertSame(ApprovalStep::STATUS_MANUAL, $submission->steps->firstWhere('role.value', 'direktur_pt')->status);
 

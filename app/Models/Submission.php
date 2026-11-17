@@ -117,13 +117,15 @@ class Submission extends Model
      * Baris "Kepada" memo sesuai urutan rute, mis. "Direktur PT. Gadai Cahaya Dana Abadi" untuk Direktur PT
      * dan "Direktur Utama PT. Gemilang Hartadinata Abadi" untuk pejabat Holding.
      *
+     * @param  int|null  $sheet  Batasi ke pejabat pada lembar tertentu (memo lembar 1 hanya berisi Area Manager dan Direktur PT).
      * @return array<int, string>
      */
-    public function recipientLines(): array
+    public function recipientLines(?int $sheet = null): array
     {
         $holding = config('smart.holding_name');
 
         return $this->steps
+            ->when($sheet !== null, fn ($steps) => $steps->where('sheet', $sheet))
             ->sortBy([['sequence', 'asc'], ['id', 'asc']])
             ->pluck('role')
             ->unique(fn (Role $role) => $role->value)

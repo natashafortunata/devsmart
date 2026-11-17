@@ -9,8 +9,6 @@
         ApprovalStep::STATUS_RETURNED => 'Dikembalikan',
         ApprovalStep::STATUS_WAITING => 'Menunggu',
     ];
-    $sheetCount = 1 + ($sheetTwoSteps->isNotEmpty() ? 1 : 0) + ($submission->attachments->isNotEmpty() ? 1 : 0);
-    $sheetNumber = 0;
     $number = $submission->number ?? 'DRAF-'.$submission->id;
 @endphp
 <!DOCTYPE html>
@@ -46,7 +44,6 @@
 @if (! $submission->status->isFinal())<div class="draft">PRATINJAU</div>@endif
 
 {{-- ================= LEMBAR 1: MEMO ================= --}}
-@php $sheetNumber++; @endphp
 <div class="footer"><table><tr><td>{{ $number }} · Dokumen dibuat otomatis oleh SMART. Pindai barcode/QR untuk memverifikasi tanda tangan digital.</td><td style="text-align:right">{{ $company->code }} · {{ $submission->branch->name }}</td></tr></table></div>
 <div class="kop">
     <table><tr>
@@ -54,12 +51,12 @@
         <td><div class="kop-name">{{ strtoupper($company->name) }}</div><div class="muted">{{ $submission->branch->name }}{{ $submission->branch->address ? ' · '.$submission->branch->address : '' }}</div></td>
     </tr></table>
 </div>
-<h1>MEMO PENGAJUAN DEVIASI</h1>
-<p class="muted" style="text-align:center; margin-top:-6px">Lembar {{ $sheetNumber }} dari {{ $sheetCount }}</p>
+<h1>MEMO DINAS DEVIASI</h1>
+
 <table class="header">
     <tr><td style="width:90px">Nomor</td><td>: {{ $number }}</td></tr>
     <tr><td>Tanggal</td><td>: {{ ($submission->submitted_at ?? $submission->created_at)->translatedFormat('d F Y') }}</td></tr>
-    @php $recipients = $submission->recipientLines(); @endphp
+    @php $recipients = $submission->recipientLines(sheet: 1); @endphp
     <tr>
         <td>Kepada</td>
         <td>
@@ -76,7 +73,7 @@
     </tr>
     <tr><td>Dari</td><td>: Kepala {{ $submission->branch->name }}</td></tr>
     <tr><td>Lampiran</td><td>: {{ $submission->attachments->count() }} berkas</td></tr>
-    <tr><td>Perihal</td><td>: {{ $submission->perihal() }}</td></tr>
+    <tr><td>Perihal</td><td>: Pengajuan {{ $submission->perihal() }}</td></tr>
 </table>
 
 <h2>A. Data nasabah</h2>
@@ -165,14 +162,13 @@
     @endforelse
 </table>
 @if ($sheetTwoSteps->isNotEmpty())
-    <p class="muted" style="margin-top:6px">Persetujuan lanjutan GM Sales &amp; Distribution dan Direktur Utama (Holding): lihat lembar 2.</p>
+    
 @else
     <p class="status">Status: {{ strtoupper($submission->status->label()) }}{{ $submission->finished_at ? ' ('.tanggal($submission->finished_at).')' : '' }}</p>
 @endif
 
 {{-- ================= LEMBAR 2: PERSETUJUAN LANJUTAN ================= --}}
 @if ($sheetTwoSteps->isNotEmpty())
-    @php $sheetNumber++; @endphp
     <div class="page-break"></div>
     <div class="kop">
         <table><tr>
@@ -181,7 +177,7 @@
         </tr></table>
     </div>
     <h1>LEMBAR PERSETUJUAN LANJUTAN</h1>
-    <p class="muted" style="text-align:center; margin-top:-6px">Persetujuan tingkat Holding · Lembar {{ $sheetNumber }} dari {{ $sheetCount }}</p>
+    <p class="muted" style="text-align:center; margin-top:-6px">Persetujuan tingkat Holding</p>
     <h2>Ringkasan pengajuan</h2>
     <table class="grid">
         <tr><td style="width:30%">Nomor memo</td><td>{{ $number }} (lembar 1)</td></tr>
@@ -218,11 +214,10 @@
 
 {{-- ================= LEMBAR 3: LAMPIRAN ================= --}}
 @if ($submission->attachments->isNotEmpty())
-    @php $sheetNumber++; @endphp
     @foreach ($imageAttachments as $attachment)
         <div class="page-break"></div>
         <h1>LAMPIRAN {{ $loop->iteration }} · {{ strtoupper($attachment['label']) }}</h1>
-        <p class="muted" style="text-align:center">{{ $attachment['name'] }} · Lembar {{ $sheetNumber }} dari {{ $sheetCount }}</p>
+        <p class="muted" style="text-align:center">{{ $attachment['name'] }}</p>
         <div class="attachment" style="text-align:center"><img src="{{ $attachment['data'] }}"></div>
     @endforeach
     @if ($otherAttachments->isNotEmpty())
