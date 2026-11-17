@@ -234,6 +234,28 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertCount(0, $reminders());
     }
 
+    public function test_regenerate_final_pdfs_keeps_signatures_and_logs_it(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+        $this->submit($submission, 'kacab.jnp');
+        foreach (['am.sulsel', 'gm.sd', 'dirut'] as $approver) {
+            $this->approveCurrentStep($submission, $approver);
+        }
+        $submission->refresh();
+        $codes = $submission->signatures()->pluck('verification_code')->sort()->values()->all();
+        Storage::put($submission->final_pdf_path, 'format lama');
+
+        $this->artisan('smart:regenerate-pdfs --dry-run')->expectsOutput('PDF final yang akan dibuat ulang: 1.')->assertSuccessful();
+        $this->assertSame('format lama', Storage::get($submission->final_pdf_path));
+
+        $this->artisan('smart:regenerate-pdfs')->expectsOutput('PDF final dibuat ulang: 1 dari 1.')->assertSuccessful();
+
+        $this->assertStringStartsWith('%PDF', Storage::get($submission->final_pdf_path));
+        $this->assertSame($codes, $submission->signatures()->pluck('verification_code')->sort()->values()->all());
+        $this->assertTrue($submission->logs()->where('action', 'pdf_dibuat_ulang')->exists());
+        $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.show', $submission))->assertSee('PDF final dibuat ulang');
+    }
+
     public function test_wrong_password_three_times_locks_account(): void
     {
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);

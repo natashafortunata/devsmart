@@ -8,6 +8,7 @@
         'disetujui' => 'Disetujui', 'ditolak' => 'Ditolak', 'dikembalikan' => 'Dikembalikan untuk revisi', 'dibatalkan' => 'Dibatalkan',
         'selesai' => 'Selesai disetujui', 'arsip_diunduh' => 'Arsip diunduh', 'sbg_diperbarui' => 'Nomor SBG diperbarui',
         'tanda_tangan_basah_diunggah' => 'Scan tanda tangan basah diunggah',
+        'pdf_dibuat_ulang' => 'PDF final dibuat ulang (format terbaru)',
     ];
     $stepStyles = [
         ApprovalStep::STATUS_APPROVED => ['bg-emerald-500 text-white', 'Disetujui'],
