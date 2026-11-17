@@ -37,7 +37,7 @@
                 <tbody class="divide-y divide-slate-100">
                 @foreach ($users as $user)
                     <tr x-data="{ open: false }">
-                        <td><p class="font-semibold">{{ $user->name }}</p><p class="text-xs text-slate-500">{{ $user->username }} · {{ $user->email }}</p></td>
+                        <td><p class="font-semibold">{{ $user->name }}</p><p class="text-xs text-slate-500">{{ $user->username }}</p></td>
                         <td>
                             {{ $user->role->label() }}<p class="text-xs text-slate-500">{{ $user->position }}{{ $user->is_alternate ? ' · pejabat alternatif' : '' }}</p>
                             @if ($user->secondary_role)

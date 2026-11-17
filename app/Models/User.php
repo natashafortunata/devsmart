@@ -13,7 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
-#[Fillable(['name', 'username', 'email', 'password', 'role', 'position', 'secondary_role', 'secondary_position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'is_active', 'failed_attempts', 'locked_at'])]
+#[Fillable(['name', 'username', 'password', 'role', 'position', 'secondary_role', 'secondary_position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'is_active', 'failed_attempts', 'locked_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -30,7 +30,6 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
             'secondary_role' => Role::class,
@@ -62,6 +61,19 @@ class User extends Authenticatable
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * Pesan salah kata sandi berjumlah, mis. "Salah kata sandi 1/3 kali, akun akan terkunci."
+     */
+    public static function failedAttemptMessage(int $attempts): string
+    {
+        return 'Salah kata sandi '.$attempts.'/'.self::MAX_FAILED_ATTEMPTS.' kali, akun akan terkunci.';
+    }
+
+    public static function lockedMessage(): string
+    {
+        return 'Salah kata sandi '.self::MAX_FAILED_ATTEMPTS.'/'.self::MAX_FAILED_ATTEMPTS.' kali. Akun dikunci; hubungi Admin untuk mengaktifkan kembali.';
     }
 
     public function isLocked(): bool

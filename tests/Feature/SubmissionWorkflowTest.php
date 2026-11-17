@@ -147,7 +147,7 @@ class SubmissionWorkflowTest extends TestCase
 
         // Direktur PT GCDA merangkap GM Operasional (alternatif GM Sales & Distribution).
         $this->actingAs($admin)->put(route('master.users.update', $director), [
-            'name' => $director->name, 'username' => $director->username, 'email' => $director->email,
+            'name' => $director->name, 'username' => $director->username,
             'role' => 'direktur_pt', 'position' => 'Direktur GCDA', 'company_id' => $director->company_id,
             'secondary_role' => 'gm_sd', 'secondary_position' => 'GM Operasional', 'is_active' => 1,
         ])->assertSessionHasNoErrors();
@@ -224,9 +224,11 @@ class SubmissionWorkflowTest extends TestCase
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
         $kacab = $this->user('kacab.jnp');
 
-        foreach (range(1, 3) as $attempt) {
-            $this->actingAs($kacab)->post(route('submissions.submit', $submission), ['password' => 'salah', 'signature_data' => self::SIGNATURE]);
+        foreach (range(1, 2) as $attempt) {
+            $this->actingAs($kacab)->post(route('submissions.submit', $submission), ['password' => 'salah', 'signature_data' => self::SIGNATURE])
+                ->assertSessionHasErrors(['password' => "Salah kata sandi {$attempt}/3 kali, akun akan terkunci."]);
         }
+        $this->actingAs($kacab)->post(route('submissions.submit', $submission), ['password' => 'salah', 'signature_data' => self::SIGNATURE]);
 
         $this->assertTrue($kacab->fresh()->isLocked());
         $this->assertSame(SubmissionStatus::Draf, $submission->fresh()->status);

@@ -28,23 +28,23 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ], [], ['username' => 'username', 'password' => 'kata sandi']);
 
-        $user = User::where('username', $credentials['username'])->orWhere('email', $credentials['username'])->first();
+        $user = User::where('username', $credentials['username'])->first();
 
         if ($user?->isLocked()) {
-            throw ValidationException::withMessages(['username' => 'Akun Anda terkunci karena 3 kali salah kata sandi. Hubungi Admin untuk mengaktifkan kembali.']);
+            throw ValidationException::withMessages(['username' => 'Akun Anda terkunci karena '.User::MAX_FAILED_ATTEMPTS.' kali salah kata sandi. Hubungi Admin untuk mengaktifkan kembali.']);
         }
 
-        if ($user === null || ! $user->is_active || ! Hash::check($credentials['password'], $user->password)) {
-            if ($user !== null && $user->is_active) {
-                $attempts = $user->failed_attempts + 1;
-                $user->forceFill(['failed_attempts' => $attempts, 'locked_at' => $attempts >= User::MAX_FAILED_ATTEMPTS ? now() : null])->save();
+        if ($user === null || ! $user->is_active) {
+            throw ValidationException::withMessages(['username' => 'Username tidak terdaftar atau tidak aktif.']);
+        }
 
-                if ($user->isLocked()) {
-                    throw ValidationException::withMessages(['username' => 'Kata sandi salah 3 kali. Akun dikunci; hubungi Admin untuk mengaktifkan kembali.']);
-                }
-            }
+        if (! Hash::check($credentials['password'], $user->password)) {
+            $attempts = $user->failed_attempts + 1;
+            $user->forceFill(['failed_attempts' => $attempts, 'locked_at' => $attempts >= User::MAX_FAILED_ATTEMPTS ? now() : null])->save();
 
-            throw ValidationException::withMessages(['username' => 'Username atau kata sandi tidak sesuai.']);
+            throw ValidationException::withMessages([
+                'password' => $user->isLocked() ? User::lockedMessage() : User::failedAttemptMessage($attempts),
+            ]);
         }
 
         $user->forceFill(['failed_attempts' => 0])->save();

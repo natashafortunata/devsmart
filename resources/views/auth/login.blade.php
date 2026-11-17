@@ -27,10 +27,10 @@
                 <form method="POST" action="{{ route('login.store') }}" class="mt-8 space-y-6" x-data="{ show: false }">
                     @csrf
                     <div>
-                        <label for="username" class="text-sm font-medium text-slate-700">Username atau email</label>
+                        <label for="username" class="text-sm font-medium text-slate-700">Username</label>
                         <input id="username" name="username" value="{{ old('username') }}" autofocus autocomplete="username" required
                                class="mt-1 block w-full border-0 border-b border-slate-300 bg-transparent px-0 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:ring-0 focus:outline-none"
-                               placeholder="Masukkan username atau email">
+                               placeholder="Masukkan username">
                         @error('username')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                     </div>
 
@@ -45,6 +45,11 @@
                                 <svg x-show="show" x-cloak class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0112 6c6 0 9.5 6 9.5 6a17 17 0 01-3.2 3.9M6.6 7.6A17 17 0 002.5 12s3.5 6 9.5 6a9.6 9.6 0 004.2-.9M9.9 9.9a3 3 0 004.2 4.2"/></svg>
                             </button>
                         </div>
+                        @error('password')
+                            <p class="mt-1 text-xs font-semibold text-rose-600">{{ $message }}</p>
+                        @else
+                            <p class="mt-1 text-xs text-slate-400">Akun dikunci setelah {{ \App\Models\User::MAX_FAILED_ATTEMPTS }} kali salah kata sandi.</p>
+                        @enderror
                     </div>
 
                     <label class="flex items-center gap-2 text-sm text-slate-500">

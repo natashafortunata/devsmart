@@ -16,7 +16,6 @@ class UserSeeder extends Seeder
     {
         User::firstOrCreate(['username' => 'admin'], [
             'name' => 'Administrator',
-            'email' => 'admin@smart.test',
             'password' => 'password',
             'role' => Role::Admin,
             'position' => 'Admin SMART (Head Office)',

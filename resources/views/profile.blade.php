@@ -9,7 +9,7 @@
                 </div>
             </div>
             <dl class="mt-6 space-y-3 text-sm">
-                @foreach (['Username' => $user->username, 'Email' => $user->email, 'Peran' => $user->role->label(), 'Perusahaan' => $user->company?->name ?? 'Holding / Pusat', 'Area' => $user->area?->name ?? '-', 'Cabang' => $user->branch?->name ?? '-'] as $label => $value)
+                @foreach (['Username' => $user->username, 'Peran' => $user->role->label(), 'Perusahaan' => $user->company?->name ?? 'Holding / Pusat', 'Area' => $user->area?->name ?? '-', 'Cabang' => $user->branch?->name ?? '-'] as $label => $value)
                     <div class="flex justify-between gap-4 border-b border-slate-100 pb-2"><dt class="text-slate-500">{{ $label }}</dt><dd class="text-right font-medium">{{ $value }}</dd></div>
                 @endforeach
             </dl>

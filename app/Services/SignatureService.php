@@ -39,14 +39,10 @@ class SignatureService
         if ($user->isLocked()) {
             auth()->logout();
 
-            throw ValidationException::withMessages([
-                'password' => 'Kata sandi salah 3 kali. Akun dikunci; hubungi Admin untuk mengaktifkan kembali.',
-            ]);
+            throw ValidationException::withMessages(['password' => User::lockedMessage()]);
         }
 
-        throw ValidationException::withMessages([
-            'password' => 'Kata sandi salah. Sisa percobaan: '.(User::MAX_FAILED_ATTEMPTS - $attempts).'.',
-        ]);
+        throw ValidationException::withMessages(['password' => User::failedAttemptMessage($attempts)]);
     }
 
     /**

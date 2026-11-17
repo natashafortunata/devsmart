@@ -21,7 +21,6 @@
     <div><label class="form-label">Nama lengkap</label><input name="name" value="{{ $user?->name }}" class="form-input" required></div>
     <div><label class="form-label">Jabatan (tampil di dokumen)</label><input name="position" value="{{ $user?->position }}" class="form-input"></div>
     <div><label class="form-label">Username</label><input name="username" value="{{ $user?->username }}" class="form-input" required></div>
-    <div><label class="form-label">Email</label><input type="email" name="email" value="{{ $user?->email }}" class="form-input" required></div>
     <div>
         <label class="form-label">Peran</label>
         <select name="role" class="form-input" required>

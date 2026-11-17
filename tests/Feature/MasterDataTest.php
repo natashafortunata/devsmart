@@ -128,12 +128,35 @@ class MasterDataTest extends TestCase
         $this->actingAs($this->user('audit'))->post(route('master.products.store'), ['code' => 'X1', 'name' => 'X'])->assertForbidden();
     }
 
+    public function test_login_uses_username_and_counts_wrong_passwords(): void
+    {
+        $this->get(route('login'))->assertOk()->assertSee('Akun dikunci setelah 3 kali salah kata sandi.')->assertDontSee('email');
+
+        $attempt = fn (string $password) => $this->from(route('login'))->post(route('login.store'), ['username' => 'teller.jnp', 'password' => $password]);
+
+        $attempt('salah-1')->assertSessionHasErrors(['password' => 'Salah kata sandi 1/3 kali, akun akan terkunci.']);
+        $attempt('salah-2')->assertSessionHasErrors(['password' => 'Salah kata sandi 2/3 kali, akun akan terkunci.']);
+        $attempt('salah-3')->assertSessionHasErrors(['password' => User::lockedMessage()]);
+        $this->assertTrue($this->user('teller.jnp')->isLocked());
+        $attempt('password')->assertSessionHasErrors('username');
+        $this->assertGuest();
+
+        // Login hanya dengan username; percobaan benar mengatur ulang hitungan.
+        $this->from(route('login'))->post(route('login.store'), ['username' => 'kacab.jnp', 'password' => 'salah'])->assertSessionHasErrors('password');
+        $this->post(route('login.store'), ['username' => 'kacab.jnp', 'password' => 'password'])->assertRedirect(route('dashboard'));
+        $this->assertSame(0, $this->user('kacab.jnp')->failed_attempts);
+
+        auth()->logout();
+        $this->from(route('login'))->post(route('login.store'), ['username' => 'tidak.ada', 'password' => 'x'])
+            ->assertSessionHasErrors(['username' => 'Username tidak terdaftar atau tidak aktif.']);
+    }
+
     public function test_area_operation_manager_is_area_level_alternate(): void
     {
         $area = Area::where('code', '020')->firstOrFail();
 
         $this->actingAs($this->user('admin'))->post(route('master.users.store'), [
-            'name' => 'AOM Jeneponto', 'username' => 'aom.jnp', 'email' => 'aom.jnp@smart.test',
+            'name' => 'AOM Jeneponto', 'username' => 'aom.jnp',
             'role' => 'area_operation_manager', 'area_id' => $area->id, 'password' => 'rahasia123',
         ])->assertSessionHasNoErrors();
 

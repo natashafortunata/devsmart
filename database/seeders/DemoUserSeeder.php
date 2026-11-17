@@ -50,7 +50,6 @@ class DemoUserSeeder extends Seeder
         foreach ($users as [$username, $name, $role, $position, $extra]) {
             User::firstOrCreate(['username' => $username], [
                 'name' => $name,
-                'email' => $username.'@smart.test',
                 'password' => 'password',
                 'role' => $role,
                 'position' => $position,

@@ -79,7 +79,6 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'regex:/^[A-Za-z0-9._-]+$/', 'max:50', Rule::unique('users')->ignore($user)],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'role' => ['required', Rule::enum(Role::class)],
             'position' => ['nullable', 'string', 'max:255'],
             'secondary_role' => ['nullable', Rule::in(array_keys(self::secondaryRoleOptions())), 'different:role'],
