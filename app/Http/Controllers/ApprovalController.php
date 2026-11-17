@@ -15,7 +15,8 @@ class ApprovalController extends Controller
 
     public function index(Request $request, ApprovalRouter $router): View
     {
-        $steps = $router->pendingFor($request->user())->load(['submission.creator', 'submission.submitter']);
+        // pendingFor() sudah memuat cabang, perusahaan, pembuat, dan pengaju setiap pengajuan.
+        $steps = $router->pendingFor($request->user());
 
         return view('approvals.index', compact('steps'));
     }

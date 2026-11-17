@@ -97,3 +97,23 @@ php artisan db:seed --class=DemoUserSeeder
 ```bash
 php artisan test
 ```
+
+## Menjalankan untuk banyak pengguna (produksi)
+
+`php artisan serve` hanya melayani **satu permintaan dalam satu waktu**, sehingga terasa berat bila dipakai banyak orang sekaligus. Untuk 100+ pengguna:
+
+1. Jalankan di web server sungguhan: Nginx atau Apache dengan **PHP-FPM** (atau Laravel Herd/Forge/Cloud), dengan **OPcache** aktif.
+2. Di `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`.
+3. Setelah setiap pembaruan kode:
+
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   npm run build
+   php artisan migrate --force
+   php artisan optimize
+   ```
+
+4. Aktifkan scheduler (cron/Task Scheduler) yang menjalankan `php artisan schedule:run` setiap menit.
+5. Opsional untuk beban tinggi: pakai Redis untuk `CACHE_STORE` dan `SESSION_DRIVER` (saat ini `database`).
+
+Di dalam aplikasi sudah ada optimasi: indeks database untuk kolom yang sering disaring, pengecekan persetujuan tanpa kueri berulang, formulir pengguna yang dimuat saat dibuka, bilah progres saat berpindah halaman, dan tombol simpan yang terkunci selama diproses.

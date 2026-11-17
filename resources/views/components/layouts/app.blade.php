@@ -39,6 +39,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="h-full bg-slate-100 text-slate-800 antialiased" x-data="{ sidebar: false }">
+<div id="page-progress" aria-hidden="true"></div>
 <div class="min-h-screen lg:flex">
     {{-- Sidebar --}}
     <div x-show="sidebar" x-cloak class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden" @click="sidebar = false"></div>

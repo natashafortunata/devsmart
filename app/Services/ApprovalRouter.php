@@ -78,6 +78,9 @@ class ApprovalRouter
         };
     }
 
+    /**
+     * Dicek tanpa kueri per langkah: pejabat utama dibandingkan langsung, delegasi aktif dimuat sekali per request.
+     */
     public function canAct(User $user, ApprovalStep $step): bool
     {
         if ($step->status !== ApprovalStep::STATUS_WAITING || $step->is_wet_signature) {
@@ -97,14 +100,59 @@ class ApprovalRouter
             return $user->role === Role::GmSalesDistribution && ! $user->is_alternate;
         }
 
-        if ($this->primaryApprovers($step)->whereKey($user->id)->exists()) {
+        if ($this->isPrimaryApproverFor($user, $step)) {
             return true;
         }
 
-        return Delegation::active()
-            ->where('to_user_id', $user->id)
-            ->whereIn('from_user_id', $this->primaryApprovers($step)->select('id'))
-            ->exists();
+        return $this->delegatorsOf($user)->contains(fn (User $delegator) => $this->isPrimaryApproverFor($delegator, $step));
+    }
+
+    /**
+     * Sama dengan primaryApprovers(), tetapi untuk satu pengguna tanpa kueri.
+     */
+    private function isPrimaryApproverFor(User $candidate, ApprovalStep $step): bool
+    {
+        if (! $candidate->is_active || $candidate->is_alternate || $candidate->role !== $step->role) {
+            return false;
+        }
+
+        return match ($step->role) {
+            Role::AreaManager => $candidate->area_id === $step->submission->branch->area_id,
+            Role::DirekturPt => $candidate->company_id === $step->submission->company_id,
+            default => true,
+        };
+    }
+
+    /**
+     * Pejabat yang mendelegasikan kepada pengguna ini pada periode aktif.
+     *
+     * @return Collection<int, User>
+     */
+    private function delegatorsOf(User $user): Collection
+    {
+        return $this->remember("delegators.{$user->id}", fn () => User::query()
+            ->whereIn('id', Delegation::active()->where('to_user_id', $user->id)->select('from_user_id'))
+            ->get());
+    }
+
+    /**
+     * Simpan hasil perhitungan selama satu request (badge sidebar, dashboard, dan halaman Persetujuan memakai hasil yang sama).
+     *
+     * @template TValue
+     *
+     * @param  \Closure(): TValue  $callback
+     * @return TValue
+     */
+    private function remember(string $key, \Closure $callback): mixed
+    {
+        $attributes = request()->attributes;
+        $key = 'approval_router.'.$key;
+
+        if (! $attributes->has($key)) {
+            $attributes->set($key, $callback());
+        }
+
+        return $attributes->get($key);
     }
 
     /**
@@ -131,13 +179,23 @@ class ApprovalRouter
             return new \Illuminate\Database\Eloquent\Collection;
         }
 
-        return ApprovalStep::query()
-            ->where('status', ApprovalStep::STATUS_WAITING)
-            ->where('is_wet_signature', false)
-            ->whereHas('submission', fn (Builder $query) => $query->whereColumn('submissions.current_sequence', 'approval_steps.sequence'))
-            ->with(['submission.branch', 'submission.company'])
-            ->get()
-            ->filter(fn (ApprovalStep $step) => $this->canAct($user, $step))
-            ->values();
+        return $this->remember("pending.{$user->id}", function () use ($user) {
+            // Hanya langkah dengan peran yang mungkin ditangani pengguna ini (perannya sendiri, peran pemberi delegasi,
+            // dan langkah Area Manager untuk GM pada BR-24).
+            $roles = $this->delegatorsOf($user)->pluck('role')->push($user->role);
+            if ($roles->contains(Role::GmSalesDistribution)) {
+                $roles->push(Role::AreaManager);
+            }
+
+            return ApprovalStep::query()
+                ->where('status', ApprovalStep::STATUS_WAITING)
+                ->where('is_wet_signature', false)
+                ->whereIn('role', $roles->map(fn (Role $role) => $role->value)->unique()->values())
+                ->whereHas('submission', fn (Builder $query) => $query->whereColumn('submissions.current_sequence', 'approval_steps.sequence'))
+                ->with(['submission.branch', 'submission.company', 'submission.submitter', 'submission.creator'])
+                ->get()
+                ->filter(fn (ApprovalStep $step) => $this->canAct($user, $step))
+                ->values();
+        });
     }
 }

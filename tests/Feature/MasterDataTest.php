@@ -128,6 +128,23 @@ class MasterDataTest extends TestCase
         $this->actingAs($this->user('audit'))->post(route('master.products.store'), ['code' => 'X1', 'name' => 'X'])->assertForbidden();
     }
 
+    public function test_user_forms_load_on_demand(): void
+    {
+        $admin = $this->user('admin');
+        $director = $this->user('dir.gcda');
+
+        // Daftar tidak lagi memuat formulir per baris (ringan), hanya tombol yang memuat formulir saat dibuka.
+        $list = $this->actingAs($admin)->get(route('master.users.index'))->assertOk();
+        $this->assertStringNotContainsString('name="secondary_role"', $list->getContent());
+        $list->assertSee('\/pengguna\/'.$director->id.'\/ubah', false);
+
+        $this->actingAs($admin)->get(route('master.users.edit', $director))->assertOk()
+            ->assertSee('Jabatan tambahan')->assertSee('value="'.$director->username.'"', false)->assertSee('Akun aktif');
+        $this->actingAs($admin)->get(route('master.users.create'))->assertOk()->assertSee(route('master.users.store'), false);
+
+        $this->actingAs($this->user('audit'))->get(route('master.users.edit', $director))->assertForbidden();
+    }
+
     public function test_login_uses_username_and_counts_wrong_passwords(): void
     {
         $this->get(route('login'))->assertOk()->assertSee('Akun dikunci setelah 3 kali salah kata sandi.')->assertDontSee('email');
@@ -169,7 +186,7 @@ class MasterDataTest extends TestCase
 
         $this->actingAs($aom)->get(route('approvals.index'))->assertOk();
         $this->actingAs($this->user('admin'))->get(route('approvals.index'))->assertOk();
-        $this->actingAs($this->user('admin'))->get(route('master.users.index'))->assertOk()->assertSee('data-area="'.$area->id.'"', false);
+        $this->actingAs($this->user('admin'))->get(route('master.users.create'))->assertOk()->assertSee('data-area="'.$area->id.'"', false);
         $this->actingAs($aom)->get(route('submissions.create'))->assertForbidden();
     }
 

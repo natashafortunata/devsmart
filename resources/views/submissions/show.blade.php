@@ -44,7 +44,7 @@
                     Pratinjau PDF
                 </a>
                 @if ($submission->status->isFinal() && $submission->final_pdf_path)
-                    <a href="{{ route('archive.download', $submission) }}" class="btn btn-primary">Unduh PDF final</a>
+                    <a href="{{ route('archive.download', $submission) }}" download class="btn btn-primary">Unduh PDF final</a>
                 @endif
                 @if ($canEdit)
                     <a href="{{ route('submissions.edit', $submission) }}" class="btn btn-secondary">Ubah data</a>
@@ -332,7 +332,7 @@
                     <h3 class="font-semibold text-slate-900">Tanda tangan basah Direktur PT {{ $submission->company->code }}</h3>
                     <p class="mt-1 text-xs text-slate-500">Admin mencetak lembar 1, meminta tanda tangan basah, memindainya secara manual, lalu mengunggah hasilnya.</p>
                     @if ($submission->wet_signature_path)
-                        <a href="{{ route('archive.wet-signature.download', $submission) }}" class="btn btn-secondary mt-3 w-full">Unduh lembar 1 bertanda tangan basah</a>
+                        <a href="{{ route('archive.wet-signature.download', $submission) }}" download class="btn btn-secondary mt-3 w-full">Unduh lembar 1 bertanda tangan basah</a>
                         <p class="mt-1 text-xs text-slate-500">Diunggah {{ tanggal($submission->wet_signature_uploaded_at) }}</p>
                     @endif
                     @if ($user->isAdmin())

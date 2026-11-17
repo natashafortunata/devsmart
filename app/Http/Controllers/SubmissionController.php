@@ -112,6 +112,7 @@ class SubmissionController extends Controller
         $submission->load(['company', 'branch.area', 'product', 'collaterals.category', 'creator', 'submitter', 'attachments', 'steps.decider', 'steps.signature', 'signatures', 'logs.user', 'sbgUpdater']);
 
         $user = $request->user();
+        $submission->steps->each->setRelation('submission', $submission);
         $actionableStep = $submission->steps->first(fn ($step) => $router->canAct($user, $step));
         $evaluation = $this->workflow->evaluate($submission);
         $missing = $submission->status->isEditable() ? $this->workflow->missingRequirements($submission) : [];

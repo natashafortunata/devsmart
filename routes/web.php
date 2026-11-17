@@ -79,6 +79,8 @@ Route::middleware('auth')->group(function () {
         $crud('area', 'area', AreaController::class, 'areas', 'area');
         $crud('cabang', 'cabang', BranchController::class, 'branches', 'branch');
         $crud('pengguna', 'pengguna', UserController::class, 'users', 'user');
+        Route::get('pengguna/tambah', [UserController::class, 'create'])->middleware('menu:pengguna,edit')->name('users.create');
+        Route::get('pengguna/{user}/ubah', [UserController::class, 'edit'])->middleware('menu:pengguna,edit')->name('users.edit');
         Route::post('pengguna/{user}/buka-kunci', [UserController::class, 'unlock'])->middleware('menu:pengguna,edit')->name('users.unlock');
         $crud('produk', 'produk-gadai', ProductController::class, 'products', 'product');
         $crud('kategori_jaminan', 'kategori-jaminan', CollateralCategoryController::class, 'categories', 'category');

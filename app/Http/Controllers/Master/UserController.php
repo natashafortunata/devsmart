@@ -26,14 +26,36 @@ class UserController extends Controller
             ->orderBy('role')->orderBy('name')
             ->paginate(20)->withQueryString();
 
+        // Formulir tambah/ubah tidak ikut dirender per baris; dimuat saat dibuka (create/edit) agar halaman ringan.
         return view('master.users', [
             'users' => $users,
+            'roles' => Role::options(),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('master.partials.user-form', $this->formData(null));
+    }
+
+    public function edit(User $user): View
+    {
+        return view('master.partials.user-form', $this->formData($user));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formData(?User $user): array
+    {
+        return [
+            'user' => $user,
             'roles' => Role::options(),
             'secondaryRoles' => self::secondaryRoleOptions(),
             'companies' => Company::ordered()->get(),
             'areas' => Area::with('company')->orderBy('code')->get(),
-            'branches' => Branch::with('company')->orderBy('code')->get(),
-        ]);
+            'branches' => Branch::orderBy('code')->get(['id', 'code', 'name', 'area_id', 'company_id']),
+        ];
     }
 
     public function store(Request $request): RedirectResponse

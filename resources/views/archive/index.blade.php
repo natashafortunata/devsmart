@@ -51,7 +51,7 @@
                         <td class="text-xs whitespace-nowrap text-slate-500">{{ tanggal($submission->finished_at, false) }}</td>
                         <td class="text-center text-xs">{{ $submission->downloads_count }}</td>
                         <td class="text-right whitespace-nowrap">
-                            <a href="{{ route('archive.download', $submission) }}" class="btn btn-secondary btn-sm">Unduh PDF</a>
+                            <a href="{{ route('archive.download', $submission) }}" download class="btn btn-secondary btn-sm">Unduh PDF</a>
                         </td>
                     </tr>
                 @empty

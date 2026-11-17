@@ -7,6 +7,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen overflow-x-hidden bg-[#f2f6fd] antialiased">
+<div id="page-progress" aria-hidden="true"></div>
 {{-- Bentuk latar lembut --}}
 <div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden">
     <div class="absolute -top-40 right-[-10%] h-[34rem] w-[34rem] rounded-full bg-brand-200/50 blur-2xl"></div>

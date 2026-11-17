@@ -185,6 +185,47 @@ Alpine.data('submissionForm', (config) => ({
 }));
 
 /**
+ * Modal yang memuat isinya saat dibuka, agar halaman daftar tetap ringan.
+ */
+Alpine.data('lazyModal', () => ({
+    open: false,
+    loading: false,
+    error: null,
+    title: '',
+
+    async show(url, title) {
+        const body = this.$refs.body;
+        this.title = title;
+        this.error = null;
+        this.loading = true;
+        this.open = true;
+        body.innerHTML = '';
+
+        try {
+            const response = await fetch(url, { headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' } });
+            if (response.redirected && new URL(response.url).pathname === '/login') {
+                this.error = 'Sesi Anda berakhir. Muat ulang halaman lalu masuk kembali.';
+                return;
+            }
+            if (!response.ok) {
+                throw new Error(response.statusText);
+            }
+            // Alpine otomatis menginisialisasi HTML baru di dalam komponen ini.
+            body.innerHTML = await response.text();
+            this.$nextTick(() => body.querySelector('input:not([type=hidden]), select')?.focus());
+        } catch (error) {
+            this.error = 'Formulir gagal dimuat. Periksa koneksi lalu coba lagi.';
+        } finally {
+            this.loading = false;
+        }
+    },
+
+    close() {
+        this.open = false;
+    },
+}));
+
+/**
  * Input rupiah: tampil dengan pemisah ribuan (41.160.000), dikirim sebagai angka murni (41160000).
  */
 Alpine.data('rupiahInput', (initial) => ({
@@ -271,6 +312,67 @@ Alpine.data('dropzone', () => ({
         this.files = Array.from(event.dataTransfer.files).map((file) => file.name);
     },
 }));
+
+/**
+ * Umpan balik saat berpindah halaman atau mengirim formulir: bilah progres di atas layar dan tombol simpan
+ * berubah menjadi "Memproses…" agar tidak ditekan dua kali. Formulir dapat menolak dengan data-no-busy.
+ */
+const pageProgress = {
+    timer: null,
+
+    start() {
+        const bar = document.getElementById('page-progress');
+        if (!bar) {
+            return;
+        }
+        bar.classList.add('is-loading');
+        clearTimeout(this.timer);
+        // Unduhan file tidak meninggalkan halaman; sembunyikan lagi bila halaman tidak berganti.
+        this.timer = setTimeout(() => this.stop(), 8000);
+    },
+
+    stop() {
+        document.getElementById('page-progress')?.classList.remove('is-loading');
+        document.querySelectorAll('[data-busy-label]').forEach((button) => {
+            button.innerHTML = button.dataset.busyLabel;
+            button.disabled = false;
+            delete button.dataset.busyLabel;
+        });
+    },
+};
+
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+    const url = new URL(link.href, window.location.href);
+    const samePage = url.pathname === window.location.pathname && url.search === window.location.search && url.hash;
+    if (url.origin !== window.location.origin || link.target === '_blank' || link.hasAttribute('download') || samePage) {
+        return;
+    }
+    pageProgress.start();
+});
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || form.target === '_blank' || form.hasAttribute('data-no-busy')) {
+        return;
+    }
+    pageProgress.start();
+
+    const button = event.submitter ?? form.querySelector('button:not([type=button]), [type=submit]');
+    if (button && !button.dataset.busyLabel && button.tagName === 'BUTTON') {
+        // Tunda agar nilai tombol tetap ikut terkirim sebelum dinonaktifkan.
+        setTimeout(() => {
+            button.dataset.busyLabel = button.innerHTML;
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner spinner-sm"></span> Memproses…';
+        }, 0);
+    }
+});
+
+window.addEventListener('pageshow', () => pageProgress.stop());
 
 window.Alpine = Alpine;
 Alpine.start();
