@@ -37,9 +37,35 @@ class AdminFee extends Model
     ];
 
     /**
-     * Kode produk yang diatur SE 018 (Gadai Emas Reguler).
+     * Kode produk Gadai Reguler pada data contoh (seeder).
      */
     public const SE_018_PRODUCT_CODE = 'REG';
+
+    /**
+     * Produk yang memakai tiering biaya administrasi SE 018: [kode => nama].
+     *
+     * @var array<string, string>
+     */
+    public const SE_018_PRODUCTS = [
+        'GEM' => 'Gadai Emas Reguler',
+        'GOH' => 'Gadai Opsi Hartadinata',
+        'REM' => 'Rahn Emas Reguler',
+        'ROH' => 'Rahn Opsi Hartadinata',
+        'REB' => 'Rahn Spesial Berkah',
+        'RMU' => 'Rahn Spesial Munah',
+    ];
+
+    /**
+     * Kode produk pada data contoh (seeder) yang setara dengan produk SE 018.
+     *
+     * @var array<int, string>
+     */
+    public const SE_018_SEED_ALIASES = ['REG', 'OPH'];
+
+    public static function appliesToProductCode(string $code): bool
+    {
+        return array_key_exists($code, self::SE_018_PRODUCTS) || in_array($code, self::SE_018_SEED_ALIASES, true);
+    }
 
     /**
      * @return array<string, string>

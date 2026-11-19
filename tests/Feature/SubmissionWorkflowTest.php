@@ -267,6 +267,12 @@ class SubmissionWorkflowTest extends TestCase
             $this->assertSame((float) $fee, AdminFee::normalFor($kacab->company_id, $regular, $amount), "Uang pinjaman {$amount}");
         }
 
+        // Berlaku juga untuk Gadai Opsi Hartadinata (dan produk Rahn pada data asli); produk lain belum diatur.
+        $this->assertSame(50_000.0, AdminFee::normalFor($kacab->company_id, Product::where('code', 'OPH')->value('id'), 10_000_000));
+        $this->assertNull(AdminFee::normalFor($kacab->company_id, Product::where('code', 'ELK')->value('id'), 10_000_000));
+        $this->assertTrue(AdminFee::appliesToProductCode('RMU'));
+        $this->assertFalse(AdminFee::appliesToProductCode('GEL'));
+
         $store = fn (?int $adminFee) => $this->actingAs($kacab)->post(route('submissions.store'), [
             'transaction_type' => 'gadai_baru', 'product_id' => $regular,
             'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => 'Emasku', 'quantity' => 1, 'unit' => 'pcs', 'karat' => 24, 'gross_weight' => 10, 'net_weight' => 10]],

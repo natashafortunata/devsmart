@@ -73,11 +73,14 @@ class MasterDeviationSeeder extends Seeder
 
             StleValue::create(['company_id' => $company->id, 'value' => 2_125_000, 'effective_from' => '2026-10-01']);
 
-            // Master Biaya Administrasi: tiering SE 018/PT. GHA-DIR/IV/2026 untuk Gadai Reguler.
-            if ($regularId = $products[AdminFee::SE_018_PRODUCT_CODE] ?? null) {
+            // Master Biaya Administrasi: tiering SE 018/PT. GHA-DIR/IV/2026 untuk produk yang diatur SE tersebut.
+            foreach ($products as $code => $productId) {
+                if (! AdminFee::appliesToProductCode($code)) {
+                    continue;
+                }
                 foreach (AdminFee::SE_018_TIERS as [$min, $max, $fee]) {
                     AdminFee::firstOrCreate(
-                        ['company_id' => $company->id, 'product_id' => $regularId, 'min_amount' => $min],
+                        ['company_id' => $company->id, 'product_id' => $productId, 'min_amount' => $min],
                         ['max_amount' => $max, 'fee' => $fee],
                     );
                 }
