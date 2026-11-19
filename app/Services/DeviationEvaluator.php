@@ -22,7 +22,7 @@ class DeviationEvaluator
 
     /**
      * @return array{
-     *     normals: array{loan_limit: float|null, ltv: float|null, rate: float|null, stle: float|null, admin_fee: float|null},
+     *     normals: array{loan_limit: float|null, ltv: float|null, rate: float|null, stle: float|null, admin_fee: float|null, one_obligor_limit: float},
      *     deviations: array<string, array{label: string, level: string, level_label: string}>,
      *     level: string|null,
      *     level_label: string,
@@ -33,8 +33,9 @@ class DeviationEvaluator
      */
     /**
      * @param  array<int, int|string|null>  $categoryIds  Kategori setiap barang jaminan; LTV dibandingkan per kategori dan diambil level tertinggi.
+     * @param  float|null  $activeLoansTotal  Total pinjaman aktif nasabah (di luar pinjaman baru) untuk Deviasi One Obligor.
      */
-    public function evaluate(Company $company, ?int $productId, array $categoryIds, ?float $disbursement, ?float $ltv, ?float $rate, ?float $adminFee = null): array
+    public function evaluate(Company $company, ?int $productId, array $categoryIds, ?float $disbursement, ?float $ltv, ?float $rate, ?float $adminFee = null, ?float $activeLoansTotal = null): array
     {
         $positions = ApprovalPosition::byCode();
         $rankOf = fn (string $code) => $positions[$code]->rank ?? ApprovalPosition::NORMAL_RANK;
@@ -42,7 +43,7 @@ class DeviationEvaluator
 
         $deviations = [];
         $errors = [];
-        $normals = ['loan_limit' => null, 'ltv' => null, 'rate' => null, 'stle' => $company->currentStle(), 'admin_fee' => null];
+        $normals = ['loan_limit' => null, 'ltv' => null, 'rate' => null, 'stle' => $company->currentStle(), 'admin_fee' => null, 'one_obligor_limit' => (float) config('smart.one_obligor_limit')];
 
         if ($productId) {
             $loanRows = LoanLimit::where('company_id', $company->id)->where('product_id', $productId)->get();
@@ -123,6 +124,17 @@ class DeviationEvaluator
             }
         }
 
+        // Nasabah dengan total pinjaman aktif di atas batas One Obligor yang mengajukan pinjaman lagi menjadi
+        // Deviasi One Obligor, disetujui sampai Direktur Utama & Direktur Keuangan.
+        if ($activeLoansTotal !== null && round($activeLoansTotal, 2) > $normals['one_obligor_limit']) {
+            $level = $this->oneObligorDeviationLevel($positions);
+            if ($level === null) {
+                $errors[] = 'Jabatan Direktur Utama & Direktur Keuangan belum ada di Master Peranan, sehingga Deviasi One Obligor tidak dapat diajukan.';
+            } else {
+                $deviations[DeviationType::OneObligor->value] = $level;
+            }
+        }
+
         $errors = array_values(array_unique($errors));
 
         $highest = collect($deviations)->sortByDesc(fn (string $code) => $rankOf($code))->first();
@@ -157,6 +169,21 @@ class DeviationEvaluator
             ->sortBy([fn (ApprovalPosition $a, ApprovalPosition $b) => count($a->roles) <=> count($b->roles), fn ($a, $b) => $a->rank <=> $b->rank]);
 
         return $candidates->first()?->code;
+    }
+
+    /**
+     * Jabatan penyetuju Deviasi One Obligor: jabatan aktif terendah yang memuat Direktur Utama dan Direktur Keuangan.
+     *
+     * @param  Collection<string, ApprovalPosition>  $positions
+     */
+    private function oneObligorDeviationLevel(Collection $positions): ?string
+    {
+        return $positions
+            ->filter(fn (ApprovalPosition $position) => $position->is_active
+                && in_array(Role::DirekturUtama->value, $position->roles ?? [], true)
+                && in_array(Role::DirekturKeuangan->value, $position->roles ?? [], true))
+            ->sortBy('rank')
+            ->first()?->code;
     }
 
     /**

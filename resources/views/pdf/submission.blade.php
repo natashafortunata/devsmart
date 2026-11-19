@@ -72,7 +72,7 @@
         </td>
     </tr>
     <tr><td>Dari</td><td>: Kepala {{ $submission->branch->name }}</td></tr>
-    <tr><td>Lampiran</td><td>: {{ $submission->attachments->count() }} berkas</td></tr>
+    <tr><td>Lampiran</td><td>: {{ $submission->attachments->count() }} berkas{{ $submission->activeLoans->isNotEmpty() ? ' + rincian pinjaman aktif nasabah' : '' }}</td></tr>
     <tr><td>Perihal</td><td>: Pengajuan {{ $submission->perihal() }}</td></tr>
 </table>
 
@@ -100,6 +100,9 @@
     <tr><td>LTV</td><td>{{ persen($submission->ltv_normal) }}</td><td>{{ persen($submission->ltv_requested ?? $submission->ltv_normal) }}</td><td>{{ in_array('ltv', $submission->deviation_types ?? []) ? 'Deviasi LTV' : 'Normal' }}</td></tr>
     <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal) }}</td><td>{{ persen($submission->rate_requested ?? $submission->rate_normal) }}</td><td>{{ in_array('rate', $submission->deviation_types ?? []) ? 'Deviasi Rate' : 'Normal' }}</td></tr>
     <tr><td>Biaya administrasi</td><td>{{ rupiah($submission->admin_fee_normal, false) }}</td><td>{{ rupiah($submission->admin_fee_requested ?? $submission->admin_fee_normal, false) }}</td><td>{{ in_array('admin', $submission->deviation_types ?? []) ? 'Deviasi Biaya Administrasi' : 'Normal' }}</td></tr>
+    @if ($submission->activeLoans->isNotEmpty())
+        <tr><td>Total pinjaman aktif nasabah</td><td>maks. {{ rupiah(config('smart.one_obligor_limit'), false) }}</td><td>{{ rupiah($submission->activeLoansTotal(), false) }} ({{ $submission->activeLoans->count() }} SBG)</td><td>{{ in_array('one_obligor', $submission->deviation_types ?? []) ? 'Deviasi One Obligor' : 'Normal' }}; rincian di lampiran</td></tr>
+    @endif
 </table>
 
 @if ($submission->isPerpanjangan() && $submission->existing_facility)
@@ -185,7 +188,7 @@
         <tr><td>Perusahaan / cabang</td><td>{{ $company->name }} / {{ $submission->branch->name }}</td></tr>
         <tr><td>Nasabah</td><td>{{ $submission->customer_name }}</td></tr>
         <tr><td>Perihal</td><td>{{ $submission->perihal() }}</td></tr>
-        <tr><td>Deviasi</td><td>LTV normal {{ persen($submission->ltv_normal) }}, diajukan {{ persen($submission->ltv_requested) }}; pencairan {{ rupiah($submission->disbursement, false) }}</td></tr>
+        <tr><td>Deviasi</td><td>LTV normal {{ persen($submission->ltv_normal) }}, diajukan {{ persen($submission->ltv_requested) }}; pencairan {{ rupiah($submission->disbursement, false) }}@if ($submission->activeLoans->isNotEmpty()); total pinjaman aktif {{ rupiah($submission->activeLoansTotal(), false) }} ({{ $submission->activeLoans->count() }} SBG)@endif</td></tr>
         <tr><td>Persetujuan sebelumnya</td><td>{{ $sheetOneSteps->map(fn ($step) => $step->roleLabel().': '.($step->is_wet_signature ? 'tanda tangan basah di lembar 1' : ($stepStatus[$step->status] ?? $step->status)))->implode('; ') }}</td></tr>
     </table>
     <h2>Persetujuan lanjutan</h2>
@@ -214,6 +217,22 @@
 @endif
 
 {{-- ================= LEMBAR 3: LAMPIRAN ================= --}}
+@if ($submission->activeLoans->isNotEmpty())
+    <div class="page-break"></div>
+    <h1>LAMPIRAN · RINCIAN PINJAMAN AKTIF NASABAH</h1>
+    <p class="muted" style="text-align:center; margin-top:-6px">{{ in_array('one_obligor', $submission->deviation_types ?? []) ? 'Dasar Deviasi One Obligor' : 'Pinjaman aktif nasabah' }} · memo {{ $number }}</p>
+    <table class="grid" style="margin-bottom:6px">
+        <tr><td style="width:30%">Nama nasabah</td><td>{{ $submission->customer_name }}</td></tr>
+        <tr><td>Pinjaman baru yang diajukan</td><td>{{ rupiah($submission->disbursement, false) }} ({{ $submission->product->name }})</td></tr>
+    </table>
+    <table class="grid">
+        <tr><th style="width:6%">No</th><th style="width:26%">Tanggal pencairan</th><th>Nomor SBG</th><th style="width:28%; text-align:right">Nominal pinjaman</th></tr>
+        @foreach ($submission->activeLoans as $loan)
+            <tr><td>{{ $loop->iteration }}</td><td>{{ $loan->disbursed_on->translatedFormat('d F Y') }}</td><td>{{ $loan->sbg_number }}</td><td style="text-align:right">{{ rupiah($loan->amount, false) }}</td></tr>
+        @endforeach
+        <tr><td colspan="3" style="text-align:right"><strong>Total pinjaman aktif</strong> (batas One Obligor {{ rupiah(config('smart.one_obligor_limit'), false) }})</td><td style="text-align:right"><strong>{{ rupiah($submission->activeLoansTotal(), false) }}</strong></td></tr>
+    </table>
+@endif
 @if ($submission->attachments->isNotEmpty())
     @foreach ($imageAttachments as $attachment)
         <div class="page-break"></div>

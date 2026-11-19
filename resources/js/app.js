@@ -67,8 +67,10 @@ Alpine.data('submissionForm', (config) => ({
     transactionType: config.transactionType,
     reasons: config.reasons.length ? config.reasons : [''],
     collaterals: [],
+    activeLoans: [],
     nextKey: 0,
     maxKarat: config.maxKarat,
+    oneObligorLimit: Number(config.oneObligorLimit) || 0,
     branchId: config.branchId,
     evaluation: null,
     loading: false,
@@ -77,7 +79,44 @@ Alpine.data('submissionForm', (config) => ({
     init() {
         const items = config.collaterals?.length ? config.collaterals : [this.blankCollateral()];
         this.collaterals = items.map((item) => this.withKey({ ...this.blankCollateral(), ...item }));
+        this.activeLoans = (config.activeLoans ?? []).map((loan) => ({ ...this.blankActiveLoan(), ...loan, amount: String(loan.amount ?? '').replace(/\D/g, ''), key: this.nextKey++ }));
         this.evaluate();
+    },
+
+    blankActiveLoan() {
+        return { disbursed_on: '', sbg_number: '', amount: '' };
+    },
+
+    /** Rincian pinjaman aktif nasabah untuk Deviasi One Obligor. */
+    addActiveLoan() {
+        this.activeLoans.push({ ...this.blankActiveLoan(), key: this.nextKey++ });
+        this.$nextTick(() => {
+            const inputs = this.$root.querySelectorAll('[data-active-loan-date]');
+            inputs[inputs.length - 1]?.focus();
+        });
+    },
+
+    removeActiveLoan(index) {
+        this.activeLoans.splice(index, 1);
+        this.queueEvaluate();
+    },
+
+    /** Nominal pinjaman aktif ditampilkan dengan pemisah ribuan, dikirim sebagai angka murni. */
+    updateLoanAmount(loan, event) {
+        loan.amount = event.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 15);
+        event.target.value = loan.amount === '' ? '' : rupiah.format(Number(loan.amount));
+    },
+
+    formatNumber(value) {
+        return value === '' || value === null || value === undefined ? '' : rupiah.format(Number(value));
+    },
+
+    get totalActiveLoans() {
+        return this.activeLoans.reduce((sum, loan) => sum + (Number(loan.amount) || 0), 0);
+    },
+
+    get isOneObligor() {
+        return this.oneObligorLimit > 0 && this.totalActiveLoans > this.oneObligorLimit;
     },
 
     blankCollateral() {
@@ -165,6 +204,9 @@ Alpine.data('submissionForm', (config) => ({
                 payload.append('collateral_category_ids[]', item.collateral_category_id);
             }
         });
+        if (this.totalActiveLoans > 0) {
+            payload.append('active_loans_total', String(this.totalActiveLoans));
+        }
 
         this.loading = true;
         try {

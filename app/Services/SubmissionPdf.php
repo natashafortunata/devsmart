@@ -15,7 +15,7 @@ class SubmissionPdf
 
     public function render(Submission $submission): string
     {
-        $submission->loadMissing(['company', 'branch', 'product', 'collaterals.category', 'attachments', 'steps.decider', 'steps.signature', 'signatures']);
+        $submission->loadMissing(['company', 'branch', 'product', 'collaterals.category', 'activeLoans', 'attachments', 'steps.decider', 'steps.signature', 'signatures']);
 
         // Pratinjau draf: nilai normal belum tersimpan (baru disimpan saat diajukan), jadi diambil dari master deviasi tanpa menyimpannya.
         if ($submission->status->isEditable() && $submission->ltv_normal === null) {
@@ -27,6 +27,7 @@ class SubmissionPdf
                 $submission->ltv_requested !== null ? (float) $submission->ltv_requested : null,
                 $submission->rate_requested !== null ? (float) $submission->rate_requested : null,
                 $submission->admin_fee_requested !== null ? (float) $submission->admin_fee_requested : null,
+                $submission->activeLoansTotal(),
             );
             $submission = (clone $submission)->forceFill([
                 'admin_fee_normal' => $evaluation['normals']['admin_fee'],

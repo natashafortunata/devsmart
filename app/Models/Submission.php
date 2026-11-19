@@ -116,6 +116,28 @@ class Submission extends Model
     }
 
     /**
+     * Pinjaman aktif nasabah yang dirinci untuk Deviasi One Obligor.
+     *
+     * @return HasMany<SubmissionActiveLoan, $this>
+     */
+    public function activeLoans(): HasMany
+    {
+        return $this->hasMany(SubmissionActiveLoan::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Total pinjaman aktif nasabah, atau null bila tidak dirinci.
+     *
+     * @param  bool  $fresh  Baca ulang dari database walaupun relasi sudah dimuat.
+     */
+    public function activeLoansTotal(bool $fresh = false): ?float
+    {
+        $loans = $this->relationLoaded('activeLoans') && ! $fresh ? $this->activeLoans : $this->activeLoans()->get();
+
+        return $loans->isEmpty() ? null : (float) $loans->sum(fn (SubmissionActiveLoan $loan) => (float) $loan->amount);
+    }
+
+    /**
      * Baris "Kepada" memo sesuai urutan rute, mis. "Direktur PT. Gadai Cahaya Dana Abadi" untuk Direktur PT
      * dan "Direktur Utama PT. Gemilang Hartadinata Abadi" untuk pejabat Holding.
      *

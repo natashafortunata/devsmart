@@ -14,7 +14,16 @@
             'net_weight' => $item->net_weight !== null ? (float) $item->net_weight : '',
         ])->all()
         : []));
+    $activeLoans = array_values(old('active_loans', $submission->exists
+        ? $submission->activeLoans->map(fn ($loan) => [
+            'disbursed_on' => $loan->disbursed_on?->format('Y-m-d'),
+            'sbg_number' => $loan->sbg_number,
+            'amount' => (string) (int) round((float) $loan->amount),
+        ])->all()
+        : []));
     $collateralErrors = collect($errors->get('collaterals*'))->flatten()->unique();
+    $activeLoanErrors = collect($errors->get('active_loans*'))->flatten()->unique();
+    $oneObligorLimit = (int) config('smart.one_obligor_limit');
     $branchId = old('branch_id', $submission->branch_id ?? $branches->first()?->id);
 @endphp
 <x-layouts.app :title="$isEdit ? 'Ubah pengajuan' : 'Buat pengajuan deviasi'" subtitle="Taksiran dihitung sistem dari karat, STLE (Master STLE), dan berat bersih; nilai lain diinput sesuai formulir gadai">
@@ -23,6 +32,8 @@
               transactionType: @js(old('transaction_type', $submission->transaction_type)),
               reasons: @js(array_values($reasons)),
               collaterals: @js($collaterals),
+              activeLoans: @js($activeLoans),
+              oneObligorLimit: @js($oneObligorLimit),
               maxKarat: @js((int) config('smart.max_karat')),
               branchId: @js((string) $branchId),
               stleByBranch: @js($stleByBranch),
@@ -225,10 +236,64 @@
                     </div>
                 </section>
 
+                {{-- Pinjaman aktif nasabah (Deviasi One Obligor) --}}
+                <section class="card p-5 sm:p-6">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-slate-900">4. Pinjaman aktif nasabah (One Obligor)</h2>
+                            <p class="mt-1 text-xs text-slate-500">Rinci pinjaman aktif nasabah ini (di luar pinjaman baru). Total di atas Rp {{ number_format($oneObligorLimit, 0, ',', '.') }} menjadi Deviasi One Obligor, disetujui sampai Direktur Utama &amp; Direktur Keuangan. Rincian ikut tercetak di lampiran.</p>
+                        </div>
+                        <button type="button" @click="addActiveLoan()" class="btn btn-secondary btn-sm shrink-0">+ Tambah pinjaman</button>
+                    </div>
+
+                    @if ($activeLoanErrors->isNotEmpty())
+                        <ul class="mt-4 space-y-1 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                            @foreach ($activeLoanErrors as $message)<li>{{ $message }}</li>@endforeach
+                        </ul>
+                    @endif
+
+                    <template x-if="activeLoans.length === 0">
+                        <p class="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-500">Tidak ada pinjaman aktif yang dirinci. Tambahkan bila nasabah masih memiliki pinjaman aktif.</p>
+                    </template>
+                    <div class="mt-4 space-y-3" x-show="activeLoans.length > 0">
+                        <div class="hidden grid-cols-12 gap-3 px-1 text-xs font-semibold text-slate-500 sm:grid">
+                            <span class="col-span-1">No</span>
+                            <span class="col-span-3">Tanggal pencairan</span>
+                            <span class="col-span-4">Nomor SBG</span>
+                            <span class="col-span-3">Nominal pinjaman (Rp)</span>
+                        </div>
+                        <template x-for="(loan, index) in activeLoans" :key="loan.key">
+                            <div class="grid gap-3 rounded-2xl border border-slate-200 p-3 sm:grid-cols-12 sm:items-center sm:rounded-none sm:border-0 sm:p-0">
+                                <span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 sm:col-span-1" x-text="index + 1"></span>
+                                <div class="sm:col-span-3">
+                                    <label class="form-label sm:sr-only" :for="`active_loan_date_${index}`">Tanggal pencairan</label>
+                                    <input data-active-loan-date type="date" max="{{ now()->toDateString() }}" :id="`active_loan_date_${index}`" :name="`active_loans[${index}][disbursed_on]`" x-model="loan.disbursed_on" class="form-input" required>
+                                </div>
+                                <div class="sm:col-span-4">
+                                    <label class="form-label sm:sr-only" :for="`active_loan_sbg_${index}`">Nomor SBG</label>
+                                    <input maxlength="50" :id="`active_loan_sbg_${index}`" :name="`active_loans[${index}][sbg_number]`" x-model="loan.sbg_number" placeholder="Nomor SBG" class="form-input" required>
+                                </div>
+                                <div class="sm:col-span-3">
+                                    <label class="form-label sm:sr-only" :for="`active_loan_amount_${index}`">Nominal pinjaman (Rp)</label>
+                                    <input inputmode="numeric" autocomplete="off" :id="`active_loan_amount_${index}`" :value="formatNumber(loan.amount)" @input="updateLoanAmount(loan, $event)" placeholder="mis. 150.000.000" class="form-input text-right" required>
+                                    <input type="hidden" :name="`active_loans[${index}][amount]`" :value="loan.amount">
+                                </div>
+                                <button type="button" @click="removeActiveLoan(index)" class="h-8 w-8 justify-self-end rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 sm:col-span-1" title="Hapus pinjaman">&times;</button>
+                            </div>
+                        </template>
+                    </div>
+                    <div x-show="activeLoans.length > 0" class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm"
+                         :class="isOneObligor ? 'border border-amber-200 bg-amber-50 text-amber-800' : 'bg-slate-50 text-slate-600'">
+                        <span><span x-text="activeLoans.length"></span> pinjaman aktif · batas One Obligor Rp {{ number_format($oneObligorLimit, 0, ',', '.') }}</span>
+                        <span>Total pinjaman aktif <span class="font-semibold" x-text="formatRupiah(totalActiveLoans)"></span></span>
+                        <p x-show="isOneObligor" class="w-full text-xs font-semibold">Melebihi batas: pengajuan ini masuk Deviasi One Obligor.</p>
+                    </div>
+                </section>
+
                 {{-- Alasan --}}
                 <section class="card p-5 sm:p-6">
                     <div class="flex items-center justify-between">
-                        <h2 class="text-base font-semibold text-slate-900">4. Alasan pengajuan</h2>
+                        <h2 class="text-base font-semibold text-slate-900">5. Alasan pengajuan</h2>
                         <button type="button" @click="addReason()" class="btn btn-secondary btn-sm">+ Tambah butir</button>
                     </div>
                     <p class="mt-1 text-xs text-slate-500">Minimal satu butir. Sub-butir (a, b, c) dapat ditulis di dalam butir yang sama.</p>

@@ -191,6 +191,9 @@
                                 <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal ?? $evaluation['normals']['rate']) }}</td><td class="font-semibold">{{ persen($submission->rate_requested ?? $submission->rate_normal ?? $evaluation['normals']['rate']) }}@if ($submission->rate_requested === null)<span class="ml-1 text-xs font-normal text-slate-500">(normal)</span>@endif</td><td>{{ isset($evaluation['deviations']['rate']) ? 'Deviasi Rate · '.$evaluation['deviations']['rate']['level_label'] : 'Normal' }}</td></tr>
                                 @php $adminFeeNormal = $submission->admin_fee_normal ?? $evaluation['normals']['admin_fee']; @endphp
                                 <tr><td>Biaya administrasi</td><td>{{ rupiah($adminFeeNormal) }}</td><td class="font-semibold">{{ rupiah($submission->admin_fee_requested ?? $adminFeeNormal) }}@if ($submission->admin_fee_requested === null)<span class="ml-1 text-xs font-normal text-slate-500">(normal)</span>@elseif ($adminFeeNormal > 0)<span class="ml-1 text-xs font-normal text-slate-500">({{ number_format((float) $submission->admin_fee_requested / (float) $adminFeeNormal * 100, 0, ',', '.') }}% dari normal)</span>@endif</td><td>{{ isset($evaluation['deviations']['admin']) ? 'Deviasi Biaya Administrasi · '.$evaluation['deviations']['admin']['level_label'] : 'Normal' }}</td></tr>
+                                @if ($submission->activeLoans->isNotEmpty())
+                                    <tr><td>Total pinjaman aktif nasabah</td><td>maks. {{ rupiah($evaluation['normals']['one_obligor_limit']) }}</td><td class="font-semibold">{{ rupiah($submission->activeLoansTotal()) }}<span class="ml-1 text-xs font-normal text-slate-500">({{ $submission->activeLoans->count() }} SBG)</span></td><td>{{ isset($evaluation['deviations']['one_obligor']) ? 'Deviasi One Obligor · '.$evaluation['deviations']['one_obligor']['level_label'] : 'Normal' }} · <button type="button" @click="tab = 'lampiran'" class="text-brand-700 hover:underline">rincian di lampiran</button></td></tr>
+                                @endif
                             </tbody>
                         </table>
                     </div>
@@ -218,6 +221,32 @@
 
             {{-- Lampiran --}}
             <div x-show="tab === 'lampiran'" x-cloak class="card p-5 sm:p-6">
+                @if ($submission->activeLoans->isNotEmpty())
+                    <div class="mb-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-semibold text-slate-900">Rincian pinjaman aktif nasabah (One Obligor)</h3>
+                            @isset($evaluation['deviations']['one_obligor'])
+                                <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">Deviasi One Obligor</span>
+                            @endisset
+                        </div>
+                        <div class="mt-2 overflow-x-auto rounded-xl ring-1 ring-slate-200">
+                            <table class="table-base">
+                                <thead><tr><th class="w-10">No</th><th>Tanggal pencairan</th><th>Nomor SBG</th><th class="text-right">Nominal pinjaman</th></tr></thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach ($submission->activeLoans as $loan)
+                                        <tr>
+                                            <td>{{ $loop->iteration }}</td>
+                                            <td class="whitespace-nowrap">{{ $loan->disbursed_on->translatedFormat('d F Y') }}</td>
+                                            <td class="font-medium text-slate-800">{{ $loan->sbg_number }}</td>
+                                            <td class="text-right">{{ rupiah($loan->amount) }}</td>
+                                        </tr>
+                                    @endforeach
+                                    <tr class="bg-slate-50"><td colspan="3" class="text-right text-xs text-slate-500">Total pinjaman aktif · batas One Obligor {{ rupiah($evaluation['normals']['one_obligor_limit']) }}</td><td class="text-right font-semibold text-slate-900">{{ rupiah($submission->activeLoansTotal()) }}</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endif
                 <div class="grid gap-3 sm:grid-cols-2">
                     @foreach ($attachmentTypes as $type)
                         @php $files = $submission->attachments->where('type', $type); @endphp

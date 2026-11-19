@@ -306,6 +306,84 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertArrayNotHasKey('admin', app(SubmissionWorkflow::class)->evaluate(Submission::latest('id')->first())['deviations']);
     }
 
+    public function test_active_loans_above_limit_are_one_obligor_deviation_up_to_dirut_and_dirkeu(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+        $regular = Product::where('code', 'REG')->value('id');
+        $payload = fn (array $activeLoans) => [
+            'transaction_type' => 'gadai_baru', 'product_id' => $regular,
+            'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => 'Emasku', 'quantity' => 1, 'unit' => 'pcs', 'karat' => 24, 'gross_weight' => 10, 'net_weight' => 10]],
+            'customer_name' => 'Nasabah Besar', 'disbursement' => 10_000_000,
+            'active_loans' => $activeLoans,
+            'reasons' => ['Nasabah loyal dengan riwayat pelunasan baik.'],
+        ];
+
+        // Total pinjaman aktif tepat Rp 250.000.000 belum termasuk One Obligor.
+        $this->actingAs($kacab)->post(route('submissions.store'), $payload([
+            ['disbursed_on' => '2026-05-02', 'sbg_number' => 'SBG-A-001', 'amount' => 250_000_000],
+        ]))->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('one_obligor', app(SubmissionWorkflow::class)->evaluate(Submission::latest('id')->first())['deviations']);
+
+        // Rincian wajib lengkap dan nomor SBG tidak boleh ganda.
+        $this->actingAs($kacab)->post(route('submissions.store'), $payload([
+            ['disbursed_on' => '2026-05-02', 'sbg_number' => 'SBG-A-001', 'amount' => 100_000_000],
+            ['disbursed_on' => '', 'sbg_number' => 'SBG-A-001', 'amount' => ''],
+        ]))->assertSessionHasErrors(['active_loans.1.disbursed_on', 'active_loans.1.sbg_number', 'active_loans.1.amount']);
+
+        $this->actingAs($kacab)->post(route('submissions.store'), $payload([
+            ['disbursed_on' => '2026-03-14', 'sbg_number' => 'SBG-A-001', 'amount' => 175_000_000],
+            ['disbursed_on' => '2026-08-20', 'sbg_number' => 'SBG-A-002', 'amount' => 125_000_000],
+        ]))->assertSessionHasNoErrors();
+        $submission = Submission::latest('id')->first();
+        $this->assertSame(['SBG-A-001', 'SBG-A-002'], $submission->activeLoans->pluck('sbg_number')->all());
+        $this->assertSame(300_000_000.0, $submission->activeLoansTotal());
+
+        $evaluation = app(SubmissionWorkflow::class)->evaluate($submission);
+        $this->assertSame(['one_obligor'], array_keys($evaluation['deviations']));
+        $this->assertSame('direktur_utama_keuangan', $evaluation['deviations']['one_obligor']['level']);
+        $this->assertSame('Deviasi One Obligor', $evaluation['deviations']['one_obligor']['label']);
+
+        // Evaluasi langsung di formulir memakai total pinjaman aktif.
+        $this->actingAs($kacab)->postJson(route('submissions.evaluate'), ['product_id' => $regular, 'disbursement' => 10_000_000, 'active_loans_total' => 300_000_000])
+            ->assertOk()->assertJsonPath('deviations.one_obligor.level', 'direktur_utama_keuangan');
+
+        foreach (AttachmentType::required() as $type) {
+            $this->actingAs($kacab)->post(route('attachments.store', $submission), ['type' => $type->value, 'files' => [UploadedFile::fake()->image($type->value.'.jpg', 40, 40)]]);
+        }
+        $this->submit($submission, 'kacab.jnp');
+        $submission->refresh();
+        $this->assertSame(['area_manager', 'direktur_pt', 'gm_sd', 'direktur_utama', 'direktur_keuangan'], $submission->steps->pluck('role.value')->all());
+        $this->assertSame('Deviasi One Obligor - Gadai baru', $submission->perihal());
+
+        $this->actingAs($kacab)->get(route('submissions.show', $submission))
+            ->assertSee('Rincian pinjaman aktif nasabah (One Obligor)')
+            ->assertSee('SBG-A-002')
+            ->assertSee('14 Maret 2026');
+
+        $memo = view('pdf.submission', [
+            'submission' => $submission->load(['branch', 'product', 'collaterals.category', 'activeLoans', 'attachments', 'steps.decider', 'signatures']),
+            'sheetOneSteps' => $submission->steps->where('sheet', 1)->values(),
+            'sheetTwoSteps' => $submission->steps->where('sheet', 2)->values(),
+            'submitterSignature' => null, 'signatureImages' => [], 'qrCodes' => [],
+            'imageAttachments' => collect(), 'otherAttachments' => collect(),
+        ])->render();
+        $this->assertStringContainsString('LAMPIRAN · RINCIAN PINJAMAN AKTIF NASABAH', $memo);
+        $this->assertStringContainsString('Dasar Deviasi One Obligor', $memo);
+        $this->assertStringContainsString('SBG-A-001', $memo);
+        $this->assertStringContainsString('300.000.000', $memo);
+
+        foreach (['am.sulsel' => 'area_manager', 'gm.sd' => 'gm_sd', 'dirut' => 'direktur_utama', 'dirkeu' => 'direktur_keuangan'] as $username => $role) {
+            $step = $submission->steps()->get()->first(fn (ApprovalStep $step) => $step->role->value === $role);
+            $this->actingAs($this->user($username))
+                ->post(route('approvals.approve', $step), ['password' => 'password', 'signature_data' => self::SIGNATURE, 'note' => 'Setuju.'])
+                ->assertSessionHasNoErrors();
+        }
+
+        $submission->refresh();
+        $this->assertSame(SubmissionStatus::Disetujui, $submission->status);
+        Storage::assertExists($submission->final_pdf_path);
+    }
+
     public function test_wrong_password_three_times_locks_account(): void
     {
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
@@ -514,7 +592,7 @@ class SubmissionWorkflowTest extends TestCase
 
         // Data fasilitas eksisting tidak lagi diisi (Surat Pernyataan hanya untuk Deviasi STLE yang ditunda).
         $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.create'))->assertOk()
-            ->assertDontSee('Data fasilitas eksisting')->assertDontSee('existing_facility')->assertSee('4. Alasan pengajuan');
+            ->assertDontSee('Data fasilitas eksisting')->assertDontSee('existing_facility')->assertSee('4. Pinjaman aktif nasabah (One Obligor)')->assertSee('5. Alasan pengajuan');
 
         $this->delegateKepalaCabang('kacab.jnp', 'am.sulsel')->assertSessionHasNoErrors();
         $this->actingAs($areaManager)->get(route('submissions.create'))->assertOk()->assertSee('Cabang Jeneponto');

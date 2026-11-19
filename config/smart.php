@@ -27,6 +27,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Deviasi One Obligor
+    |--------------------------------------------------------------------------
+    |
+    | Nasabah dengan total pinjaman aktif di atas batas ini yang mengajukan pinjaman lagi menjadi
+    | Deviasi One Obligor, disetujui sampai Direktur Utama & Direktur Keuangan.
+    |
+    */
+
+    'one_obligor_limit' => (int) env('SMART_ONE_OBLIGOR_LIMIT', 250_000_000),
+
+    /*
+    |--------------------------------------------------------------------------
     | Pengingat unduh arsip
     |--------------------------------------------------------------------------
     |

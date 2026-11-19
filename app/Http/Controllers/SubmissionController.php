@@ -75,10 +75,11 @@ class SubmissionController extends Controller
 
         $data = $this->validated($request, $user);
         $collaterals = Arr::pull($data, 'collaterals');
+        $activeLoans = Arr::pull($data, 'active_loans');
         $branch = Branch::with('company')->findOrFail($data['branch_id']);
         $stle = $this->stleFor($branch->company);
 
-        $submission = DB::transaction(function () use ($data, $collaterals, $branch, $user, $stle): Submission {
+        $submission = DB::transaction(function () use ($data, $collaterals, $activeLoans, $branch, $user, $stle): Submission {
             $submission = Submission::create($data + [
                 'company_id' => $branch->company_id,
                 'created_by' => $user->id,
@@ -86,6 +87,7 @@ class SubmissionController extends Controller
                 'deviation_types' => [],
             ]);
             $this->syncCollaterals($submission, $collaterals, $stle);
+            $this->syncActiveLoans($submission, $activeLoans);
 
             return $submission;
         });
@@ -109,7 +111,7 @@ class SubmissionController extends Controller
     {
         $this->ensureCanView($request->user(), $submission);
 
-        $submission->load(['company', 'branch.area', 'product', 'collaterals.category', 'creator', 'submitter', 'attachments', 'steps.decider', 'steps.signature', 'signatures', 'logs.user', 'sbgUpdater']);
+        $submission->load(['company', 'branch.area', 'product', 'collaterals.category', 'activeLoans', 'creator', 'submitter', 'attachments', 'steps.decider', 'steps.signature', 'signatures', 'logs.user', 'sbgUpdater']);
 
         $user = $request->user();
         $submission->steps->each->setRelation('submission', $submission);
@@ -146,12 +148,14 @@ class SubmissionController extends Controller
 
         $data = $this->validated($request, $user, $submission);
         $collaterals = Arr::pull($data, 'collaterals');
+        $activeLoans = Arr::pull($data, 'active_loans');
         unset($data['branch_id']);
         $stle = $this->stleFor($submission->company);
 
-        DB::transaction(function () use ($submission, $data, $collaterals, $stle): void {
+        DB::transaction(function () use ($submission, $data, $collaterals, $activeLoans, $stle): void {
             $submission->update($data);
             $this->syncCollaterals($submission, $collaterals, $stle);
+            $this->syncActiveLoans($submission, $activeLoans);
         });
         $this->workflow->log($submission, $user, 'draf_diubah');
 
@@ -204,6 +208,7 @@ class SubmissionController extends Controller
             $number('ltv_requested'),
             $number('rate_requested'),
             $number('admin_fee_requested'),
+            $number('active_loans_total'),
         ));
     }
 
@@ -250,6 +255,11 @@ class SubmissionController extends Controller
             'rate_requested' => ['nullable', 'numeric', 'min:0', 'max:99'],
             // Kosong = biaya administrasi normal; 0 berarti dibebaskan seluruhnya (tetap Deviasi Biaya Administrasi).
             'admin_fee_requested' => ['nullable', 'numeric', 'min:0'],
+            // Rincian pinjaman aktif nasabah (Deviasi One Obligor); kosong bila nasabah tidak memiliki pinjaman aktif.
+            'active_loans' => ['nullable', 'array', 'max:50'],
+            'active_loans.*.disbursed_on' => ['required', 'date', 'before_or_equal:today'],
+            'active_loans.*.sbg_number' => ['required', 'string', 'max:50', 'distinct'],
+            'active_loans.*.amount' => ['required', 'numeric', 'min:1'],
             'reasons' => ['required', 'array', 'min:1'],
             'reasons.*' => ['nullable', 'string', 'max:2000'],
         ], [
@@ -267,6 +277,9 @@ class SubmissionController extends Controller
             'collaterals.*.max_karat' => 'karatase maksimal',
             'collaterals.*.gross_weight' => 'berat kotor',
             'collaterals.*.net_weight' => 'berat bersih',
+            'active_loans.*.disbursed_on' => 'tanggal pencairan pinjaman aktif',
+            'active_loans.*.sbg_number' => 'nomor SBG pinjaman aktif',
+            'active_loans.*.amount' => 'nominal pinjaman aktif',
         ]);
 
         $karatAboveMax = collect($data['collaterals'])
@@ -286,6 +299,7 @@ class SubmissionController extends Controller
         }
 
         $data['collaterals'] = array_values($data['collaterals']);
+        $data['active_loans'] = array_values($data['active_loans'] ?? []);
         $data['reasons'] = array_values(array_filter($data['reasons'], fn (?string $reason) => filled($reason)));
         $data['branch_id'] = $data['branch_id'] ?? $branchIds->first();
 
@@ -355,6 +369,25 @@ class SubmissionController extends Controller
         }
 
         $submission->update(['stle' => $stle, 'appraisal' => round($total, 2)]);
+    }
+
+    /**
+     * Simpan ulang rincian pinjaman aktif nasabah sesuai urutan di formulir.
+     *
+     * @param  array<int, array{disbursed_on: string, sbg_number: string, amount: int|float|string}>  $items
+     */
+    private function syncActiveLoans(Submission $submission, array $items): void
+    {
+        $submission->activeLoans()->delete();
+
+        foreach (array_values($items) as $index => $item) {
+            $submission->activeLoans()->create([
+                'disbursed_on' => $item['disbursed_on'],
+                'sbg_number' => trim($item['sbg_number']),
+                'amount' => $item['amount'],
+                'sort_order' => $index + 1,
+            ]);
+        }
     }
 
     private function ensureCanCreate(User $user): void

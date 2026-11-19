@@ -75,6 +75,7 @@ class SubmissionWorkflow
             $submission->ltv_requested !== null ? (float) $submission->ltv_requested : null,
             $submission->rate_requested !== null ? (float) $submission->rate_requested : null,
             $submission->admin_fee_requested !== null ? (float) $submission->admin_fee_requested : null,
+            $submission->activeLoansTotal(fresh: true),
         );
     }
 

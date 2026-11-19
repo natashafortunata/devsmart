@@ -8,6 +8,7 @@ enum DeviationType: string
     case LimitTransaksi = 'limit';
     case Rate = 'rate';
     case BiayaAdministrasi = 'admin';
+    case OneObligor = 'one_obligor';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum DeviationType: string
             self::LimitTransaksi => 'Deviasi Limit Transaksi',
             self::Rate => 'Deviasi Rate',
             self::BiayaAdministrasi => 'Deviasi Biaya Administrasi',
+            self::OneObligor => 'Deviasi One Obligor',
         };
     }
 }
