@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DeviationType;
 use App\Enums\Role;
+use App\Models\AdminFee;
 use App\Models\ApprovalPosition;
 use App\Models\Company;
 use App\Models\LoanLimit;
@@ -21,7 +22,7 @@ class DeviationEvaluator
 
     /**
      * @return array{
-     *     normals: array{loan_limit: float|null, ltv: float|null, rate: float|null, stle: float|null},
+     *     normals: array{loan_limit: float|null, ltv: float|null, rate: float|null, stle: float|null, admin_fee: float|null},
      *     deviations: array<string, array{label: string, level: string, level_label: string}>,
      *     level: string|null,
      *     level_label: string,
@@ -33,7 +34,7 @@ class DeviationEvaluator
     /**
      * @param  array<int, int|string|null>  $categoryIds  Kategori setiap barang jaminan; LTV dibandingkan per kategori dan diambil level tertinggi.
      */
-    public function evaluate(Company $company, ?int $productId, array $categoryIds, ?float $disbursement, ?float $ltv, ?float $rate): array
+    public function evaluate(Company $company, ?int $productId, array $categoryIds, ?float $disbursement, ?float $ltv, ?float $rate, ?float $adminFee = null): array
     {
         $positions = ApprovalPosition::byCode();
         $rankOf = fn (string $code) => $positions[$code]->rank ?? ApprovalPosition::NORMAL_RANK;
@@ -41,7 +42,7 @@ class DeviationEvaluator
 
         $deviations = [];
         $errors = [];
-        $normals = ['loan_limit' => null, 'ltv' => null, 'rate' => null, 'stle' => $company->currentStle()];
+        $normals = ['loan_limit' => null, 'ltv' => null, 'rate' => null, 'stle' => $company->currentStle(), 'admin_fee' => null];
 
         if ($productId) {
             $loanRows = LoanLimit::where('company_id', $company->id)->where('product_id', $productId)->get();
@@ -101,6 +102,27 @@ class DeviationEvaluator
             }
         }
 
+        // Biaya administrasi normal mengikuti Master Biaya Administrasi (tiering per uang pinjaman). Biaya yang diajukan
+        // di bawahnya menjadi Deviasi Biaya Administrasi, disetujui sampai GM Sales & Distribution.
+        if ($productId && $disbursement !== null) {
+            $normals['admin_fee'] = AdminFee::normalFor($company->id, $productId, $disbursement);
+        }
+
+        if ($adminFee !== null) {
+            if ($normals['admin_fee'] === null) {
+                $errors[] = 'Biaya administrasi normal belum diatur di Master Biaya Administrasi untuk produk dan nilai pencairan ini. Hubungi Admin.';
+            } elseif (round($adminFee, 2) > $normals['admin_fee']) {
+                $errors[] = 'Biaya administrasi yang diajukan tidak boleh melebihi biaya administrasi normal.';
+            } elseif (round($adminFee, 2) < $normals['admin_fee']) {
+                $level = $this->adminFeeDeviationLevel($positions);
+                if ($level === null) {
+                    $errors[] = 'Jabatan GM Sales & Distribution belum ada di Master Peranan, sehingga Deviasi Biaya Administrasi tidak dapat diajukan.';
+                } else {
+                    $deviations[DeviationType::BiayaAdministrasi->value] = $level;
+                }
+            }
+        }
+
         $errors = array_values(array_unique($errors));
 
         $highest = collect($deviations)->sortByDesc(fn (string $code) => $rankOf($code))->first();
@@ -120,6 +142,21 @@ class DeviationEvaluator
             'route' => $this->routeLabels($roles),
             'errors' => $errors,
         ];
+    }
+
+    /**
+     * Jabatan penyetuju Deviasi Biaya Administrasi: jabatan aktif terendah yang hanya berisi GM Sales & Distribution
+     * (Master Peranan), atau jabatan aktif terendah yang memuatnya.
+     *
+     * @param  Collection<string, ApprovalPosition>  $positions
+     */
+    private function adminFeeDeviationLevel(Collection $positions): ?string
+    {
+        $candidates = $positions
+            ->filter(fn (ApprovalPosition $position) => $position->is_active && in_array(Role::GmSalesDistribution->value, $position->roles ?? [], true))
+            ->sortBy([fn (ApprovalPosition $a, ApprovalPosition $b) => count($a->roles) <=> count($b->roles), fn ($a, $b) => $a->rank <=> $b->rank]);
+
+        return $candidates->first()?->code;
     }
 
     /**

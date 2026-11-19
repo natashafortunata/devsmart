@@ -5,6 +5,7 @@ use App\Http\Controllers\ArchiveController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Master\AdminFeeController;
 use App\Http\Controllers\Master\AreaController;
 use App\Http\Controllers\Master\AuditLogController;
 use App\Http\Controllers\Master\BranchController;
@@ -91,6 +92,11 @@ Route::middleware('auth')->group(function () {
             Route::put('deviasi/{type}/{id}', [DeviationMasterController::class, 'update'])->middleware('menu::type,edit')->name('deviation.update');
             Route::delete('deviasi/{type}/{id}', [DeviationMasterController::class, 'destroy'])->middleware('menu::type,edit')->name('deviation.destroy');
         });
+        Route::get('biaya-administrasi', [AdminFeeController::class, 'index'])->middleware('menu:biaya_admin,view')->name('admin-fees.index');
+        Route::post('biaya-administrasi', [AdminFeeController::class, 'store'])->middleware('menu:biaya_admin,edit')->name('admin-fees.store');
+        Route::put('biaya-administrasi/{adminFee}', [AdminFeeController::class, 'update'])->middleware('menu:biaya_admin,edit')->name('admin-fees.update');
+        Route::delete('biaya-administrasi/{adminFee}', [AdminFeeController::class, 'destroy'])->middleware('menu:biaya_admin,edit')->name('admin-fees.destroy');
+
         Route::get('stle', [StleController::class, 'index'])->middleware('menu:stle,view')->name('stle.index');
         Route::post('stle', [StleController::class, 'store'])->middleware('menu:stle,edit')->name('stle.store');
         Route::delete('stle/{stle}', [StleController::class, 'destroy'])->middleware('menu:stle,edit')->name('stle.destroy');

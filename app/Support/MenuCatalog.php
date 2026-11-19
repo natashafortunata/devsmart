@@ -34,6 +34,7 @@ class MenuCatalog
         'pinjaman' => ['label' => 'Master Pinjaman', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
         'sewa' => ['label' => 'Master Sewa', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
         'ltv' => ['label' => 'Master LTV', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
+        'biaya_admin' => ['label' => 'Master Biaya Administrasi', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
         'stle' => ['label' => 'Master STLE', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
         'delegasi' => ['label' => 'Delegasi', 'group' => 'Pengawasan', 'levels' => [self::VIEW, self::EDIT]],
         'log_audit' => ['label' => 'Log Audit', 'group' => 'Pengawasan', 'levels' => [self::VIEW]],

@@ -155,7 +155,7 @@ Alpine.data('submissionForm', (config) => ({
         const form = this.$root.closest('form') ?? this.$root;
         const data = new FormData(form);
         const payload = new URLSearchParams();
-        ['branch_id', 'product_id', 'disbursement', 'ltv_requested', 'rate_requested'].forEach((key) => {
+        ['branch_id', 'product_id', 'disbursement', 'ltv_requested', 'rate_requested', 'admin_fee_requested'].forEach((key) => {
             if (data.get(key)) {
                 payload.append(key, data.get(key));
             }

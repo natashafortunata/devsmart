@@ -99,6 +99,7 @@
     <tr><td>Total taksiran (STLE {{ rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Dihitung dari barang jaminan</td></tr>
     <tr><td>LTV</td><td>{{ persen($submission->ltv_normal) }}</td><td>{{ persen($submission->ltv_requested ?? $submission->ltv_normal) }}</td><td>{{ in_array('ltv', $submission->deviation_types ?? []) ? 'Deviasi LTV' : 'Normal' }}</td></tr>
     <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal) }}</td><td>{{ persen($submission->rate_requested ?? $submission->rate_normal) }}</td><td>{{ in_array('rate', $submission->deviation_types ?? []) ? 'Deviasi Rate' : 'Normal' }}</td></tr>
+    <tr><td>Biaya administrasi</td><td>{{ rupiah($submission->admin_fee_normal, false) }}</td><td>{{ rupiah($submission->admin_fee_requested ?? $submission->admin_fee_normal, false) }}</td><td>{{ in_array('admin', $submission->deviation_types ?? []) ? 'Deviasi Biaya Administrasi' : 'Normal' }}</td></tr>
 </table>
 
 @if ($submission->isPerpanjangan() && $submission->existing_facility)

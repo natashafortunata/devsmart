@@ -203,6 +203,7 @@ class SubmissionController extends Controller
             $number('disbursement'),
             $number('ltv_requested'),
             $number('rate_requested'),
+            $number('admin_fee_requested'),
         ));
     }
 
@@ -247,6 +248,8 @@ class SubmissionController extends Controller
             'total_outstanding' => ['nullable', 'numeric', 'min:0'],
             'ltv_requested' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'rate_requested' => ['nullable', 'numeric', 'min:0', 'max:99'],
+            // Kosong = biaya administrasi normal; 0 berarti dibebaskan seluruhnya (tetap Deviasi Biaya Administrasi).
+            'admin_fee_requested' => ['nullable', 'numeric', 'min:0'],
             'reasons' => ['required', 'array', 'min:1'],
             'reasons.*' => ['nullable', 'string', 'max:2000'],
         ], [
@@ -254,6 +257,7 @@ class SubmissionController extends Controller
         ], [
             'customer_name' => 'nama nasabah',
             'disbursement' => 'pencairan / UP',
+            'admin_fee_requested' => 'biaya administrasi yang diajukan',
             'product_id' => 'produk gadai',
             'collaterals.*.collateral_category_id' => 'kategori barang jaminan',
             'collaterals.*.description' => 'uraian barang jaminan',

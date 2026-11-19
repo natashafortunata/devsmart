@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\AdminFee;
 use App\Models\CollateralCategory;
 use App\Models\Company;
 use App\Models\LoanLimit;
@@ -71,6 +72,16 @@ class MasterDeviationSeeder extends Seeder
             }
 
             StleValue::create(['company_id' => $company->id, 'value' => 2_125_000, 'effective_from' => '2026-10-01']);
+
+            // Master Biaya Administrasi: tiering SE 018/PT. GHA-DIR/IV/2026 untuk Gadai Reguler.
+            if ($regularId = $products[AdminFee::SE_018_PRODUCT_CODE] ?? null) {
+                foreach (AdminFee::SE_018_TIERS as [$min, $max, $fee]) {
+                    AdminFee::firstOrCreate(
+                        ['company_id' => $company->id, 'product_id' => $regularId, 'min_amount' => $min],
+                        ['max_amount' => $max, 'fee' => $fee],
+                    );
+                }
+            }
         }
     }
 }

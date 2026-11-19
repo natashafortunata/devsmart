@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AdminFee;
 use App\Models\ApprovalPosition;
 use App\Models\Area;
 use App\Models\Branch;
@@ -126,6 +127,29 @@ class MasterDataTest extends TestCase
 
         $this->actingAs($this->user('audit'))->get(route('master.products.index'))->assertOk()->assertSee('Mode lihat saja');
         $this->actingAs($this->user('audit'))->post(route('master.products.store'), ['code' => 'X1', 'name' => 'X'])->assertForbidden();
+    }
+
+    public function test_master_admin_fee_lists_se_018_tiers_and_rejects_overlap(): void
+    {
+        $admin = $this->user('admin');
+        $company = Company::where('code', 'GHTS')->first();
+        $regular = Product::where('code', 'REG')->first();
+
+        $this->actingAs($admin)->get(route('master.admin-fees.index', ['company_id' => $company->id]))->assertOk()
+            ->assertSeeInOrder(['REG · Gadai Reguler', 'Rp 5.000.001', 'Rp 10.000.000', 'Rp 50.000', 'tanpa batas', 'Rp 250.000']);
+
+        $this->actingAs($admin)->post(route('master.admin-fees.store'), [
+            'company_id' => $company->id, 'product_id' => $regular->id, 'min_amount' => 9_000_000, 'max_amount' => 12_000_000, 'fee' => 60_000,
+        ])->assertSessionHasErrors('min_amount');
+
+        $tier = AdminFee::where('company_id', $company->id)->where('product_id', $regular->id)->where('min_amount', 5_000_001)->first();
+        $this->actingAs($admin)->put(route('master.admin-fees.update', $tier), [
+            'company_id' => $company->id, 'product_id' => $regular->id, 'min_amount' => 5_000_001, 'max_amount' => 10_000_000, 'fee' => 55_000,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(55_000.0, AdminFee::normalFor($company->id, $regular->id, 10_000_000));
+
+        $this->actingAs($this->user('audit'))->get(route('master.admin-fees.index'))->assertOk()->assertSee('Mode lihat saja');
+        $this->actingAs($this->user('audit'))->delete(route('master.admin-fees.destroy', $tier))->assertForbidden();
     }
 
     public function test_user_forms_load_on_demand(): void

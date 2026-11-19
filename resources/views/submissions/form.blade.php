@@ -200,6 +200,28 @@
                             <input id="rate_requested" type="number" step="0.01" min="0" name="rate_requested" value="{{ old('rate_requested', $submission->rate_requested) }}" class="form-input" :placeholder="evaluation?.normals?.rate ? 'Kosongkan = normal ' + formatPercent(evaluation.normals.rate) : 'Kosongkan = rate normal'">
                             <p class="form-hint">Rate normal: <span class="font-semibold" x-text="formatPercent(evaluation?.normals?.rate)"></span>. Jika dikosongkan, dipakai rate normal.</p>
                         </div>
+
+                        {{-- Biaya administrasi (SE 018) dan Deviasi Biaya Administrasi --}}
+                        <div class="rounded-2xl border border-slate-200 p-4 sm:col-span-2">
+                            <p class="text-sm font-semibold text-slate-800">Biaya administrasi</p>
+                            <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <span class="form-label">Biaya administrasi normal (Rp)</span>
+                                    <p class="form-input bg-slate-50 font-semibold" x-text="evaluation?.normals?.admin_fee != null ? formatRupiah(evaluation.normals.admin_fee) : '-'"></p>
+                                    <p class="form-hint">Otomatis dari Master Biaya Administrasi sesuai produk dan uang pinjaman.</p>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="admin_fee_requested">Biaya administrasi yang diajukan (Rp)</label>
+                                    <x-rupiah-input name="admin_fee_requested" :value="old('admin_fee_requested', $submission->admin_fee_requested)" placeholder="Kosongkan = biaya normal" />
+                                    <div class="mt-2 flex flex-wrap gap-2" x-show="evaluation?.normals?.admin_fee">
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="$dispatch('rupiah-set', { name: 'admin_fee_requested', value: String(Math.round(evaluation.normals.admin_fee / 2)) }); queueEvaluate()">50%</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="$dispatch('rupiah-set', { name: 'admin_fee_requested', value: '0' }); queueEvaluate()">Bebas biaya</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="$dispatch('rupiah-set', { name: 'admin_fee_requested', value: '' }); queueEvaluate()">Normal</button>
+                                    </div>
+                                    <p class="form-hint">Isi bila meminta keringanan (mis. 50%). Di bawah biaya normal menjadi Deviasi Biaya Administrasi, disetujui sampai GM Sales &amp; Distribution.</p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </section>
 

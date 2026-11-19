@@ -1,6 +1,6 @@
 # SMART
 
-**System for Management, Approval, Records & Tracking** — aplikasi web untuk pengajuan deviasi transaksi gadai (Deviasi LTV, Limit Transaksi, dan Rate), dibangun dari *Dokumentasi Analisis Sistem SMART*.
+**System for Management, Approval, Records & Tracking** — aplikasi web untuk pengajuan deviasi transaksi gadai (Deviasi LTV, Limit Transaksi, Rate, dan Biaya Administrasi), dibangun dari *Dokumentasi Analisis Sistem SMART*.
 
 ## Fitur
 
@@ -12,6 +12,7 @@
 - **Master (Admin)**: perusahaan (dengan unggah logo PNG/JPG untuk kop PDF), Master Area, Master Cabang, pengguna (buka kunci akun), Master Peranan, Master Pinjaman, Master Sewa, Master LTV, Master STLE, delegasi, dan log audit perubahan master.
 - **Produk Gadai** dan **Kategori Barang Jaminan**: master tersendiri (tambah, ubah, nonaktifkan, hapus bila belum dipakai pengajuan). Produk/kategori baru langsung muncul di Master Pinjaman, Master Sewa, Master LTV, dan formulir pengajuan.
 - **Barang jaminan lebih dari satu** per pengajuan: setiap barang punya kategori, nama/uraian, jumlah, satuan, karatase, karat maksimal (bawaan 24), berat kotor, dan berat bersih. Deviasi LTV dibandingkan per kategori, lalu diambil level tertinggi.
+- **Master Biaya Administrasi** (SE 018/PT. GHA-DIR/IV/2026): tiering biaya administrasi per golongan uang pinjaman, tampil otomatis di formulir (mis. pinjaman Rp 10.000.000 = Rp 50.000). Biaya yang diajukan di bawahnya (mis. 50%) menjadi **Deviasi Biaya Administrasi**, disetujui sampai GM Sales & Distribution.
 - **Taksiran dihitung sistem**: taksiran barang = (karat / karat maksimal) × STLE × berat bersih, dengan STLE dari Master STLE perusahaan. Total taksiran = jumlah taksiran semua barang.
 - **Nilai bawaan**: LTV dan rate sewa yang dikosongkan (atau 0) memakai nilai normal dari master deviasi.
 - **Kepada** pada memo ditulis berurutan sesuai rute, mis. Direktur PT dengan nama perusahaannya dan Direktur Utama dengan nama Holding (`SMART_HOLDING_NAME`, bawaan PT. Gemilang Hartadinata Abadi).

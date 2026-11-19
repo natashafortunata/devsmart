@@ -26,8 +26,10 @@ class SubmissionPdf
                 $submission->disbursement !== null ? (float) $submission->disbursement : null,
                 $submission->ltv_requested !== null ? (float) $submission->ltv_requested : null,
                 $submission->rate_requested !== null ? (float) $submission->rate_requested : null,
+                $submission->admin_fee_requested !== null ? (float) $submission->admin_fee_requested : null,
             );
             $submission = (clone $submission)->forceFill([
+                'admin_fee_normal' => $evaluation['normals']['admin_fee'],
                 'loan_limit_normal' => $evaluation['normals']['loan_limit'],
                 'ltv_normal' => $evaluation['normals']['ltv'],
                 'rate_normal' => $evaluation['normals']['rate'],

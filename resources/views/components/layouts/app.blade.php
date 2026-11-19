@@ -21,7 +21,8 @@
         ['label' => 'Master Pinjaman','route' => 'master.deviation.index', 'params' => ['type' => 'pinjaman'], 'active' => 'master/deviasi/pinjaman*', 'can' => $user->can('menu', 'pinjaman')],
         ['label' => 'Master Sewa', 'route' => 'master.deviation.index', 'params' => ['type' => 'sewa'], 'active' => 'master/deviasi/sewa*', 'can' => $user->can('menu', 'sewa')],
         ['label' => 'Master LTV', 'route' => 'master.deviation.index', 'params' => ['type' => 'ltv'], 'active' => 'master/deviasi/ltv*', 'can' => $user->can('menu', 'ltv')],
-        ['label' => 'Master STLE', 'route' => 'master.stle.index', 'params' => [], 'active' => 'master.stle.*', 'can' => $user->can('menu', 'stle')],
+        ['label' => 'Master Biaya Admin', 'route' => 'master.admin-fees.index', 'params' => [], 'active' => 'master.admin-fees.*', 'can' => $user->can('menu', 'biaya_admin')],
+        ['label' => 'Master STLE','route' => 'master.stle.index', 'params' => [], 'active' => 'master.stle.*', 'can' => $user->can('menu', 'stle')],
         ['label' => 'Delegasi', 'route' => 'master.delegations.index', 'params' => [], 'active' => 'master.delegations.*', 'can' => $user->can('menu', 'delegasi')],
         ['label' => 'Log Audit', 'route' => 'master.audit.index', 'params' => [], 'active' => 'master.audit.*', 'can' => $user->can('menu', 'log_audit')],
     ];

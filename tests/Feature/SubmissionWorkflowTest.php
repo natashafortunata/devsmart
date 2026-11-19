@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\AttachmentType;
 use App\Enums\SubmissionStatus;
+use App\Models\AdminFee;
 use App\Models\ApprovalPosition;
 use App\Models\ApprovalStep;
 use App\Models\CollateralCategory;
@@ -254,6 +255,49 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame($codes, $submission->signatures()->pluck('verification_code')->sort()->values()->all());
         $this->assertTrue($submission->logs()->where('action', 'pdf_dibuat_ulang')->exists());
         $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.show', $submission))->assertSee('PDF final dibuat ulang');
+    }
+
+    public function test_admin_fee_follows_se_018_and_lower_fee_is_deviation_up_to_gm(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+        $regular = Product::where('code', 'REG')->value('id');
+
+        // Tiering SE 018: contoh Rp 10.000.000 -> Rp 50.000.
+        foreach ([500_000 => 0, 1_000_000 => 10_000, 10_000_000 => 50_000, 10_000_001 => 85_000, 100_000_000 => 225_000, 150_000_000 => 250_000] as $amount => $fee) {
+            $this->assertSame((float) $fee, AdminFee::normalFor($kacab->company_id, $regular, $amount), "Uang pinjaman {$amount}");
+        }
+
+        $store = fn (?int $adminFee) => $this->actingAs($kacab)->post(route('submissions.store'), [
+            'transaction_type' => 'gadai_baru', 'product_id' => $regular,
+            'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => 'Emasku', 'quantity' => 1, 'unit' => 'pcs', 'karat' => 24, 'gross_weight' => 10, 'net_weight' => 10]],
+            'customer_name' => 'Nasabah Prioritas', 'disbursement' => 10_000_000, 'admin_fee_requested' => $adminFee,
+            'reasons' => ['Nasabah prioritas (prime customer).'],
+        ]);
+
+        // Biaya diajukan 50% (Rp 25.000) -> Deviasi Biaya Administrasi, rute sampai GM Sales & Distribution.
+        $store(25_000)->assertSessionHasNoErrors();
+        $submission = Submission::latest('id')->first();
+        $evaluation = app(SubmissionWorkflow::class)->evaluate($submission);
+        $this->assertSame(50_000.0, $evaluation['normals']['admin_fee']);
+        $this->assertSame(['admin'], array_keys($evaluation['deviations']));
+        $this->assertSame('GM Sales & Distribution', $evaluation['deviations']['admin']['level_label']);
+
+        foreach (AttachmentType::required() as $type) {
+            $this->actingAs($kacab)->post(route('attachments.store', $submission), ['type' => $type->value, 'files' => [UploadedFile::fake()->image($type->value.'.jpg', 40, 40)]]);
+        }
+        $this->submit($submission, 'kacab.jnp');
+        $submission->refresh();
+        $this->assertSame(['area_manager', 'gm_sd'], $submission->steps->pluck('role.value')->all());
+        $this->assertSame('50000.00', $submission->admin_fee_normal);
+        $this->assertStringContainsString('Deviasi Biaya Administrasi', $submission->perihal());
+        $this->actingAs($kacab)->get(route('submissions.show', $submission))->assertSee('Biaya administrasi')->assertSee('50% dari normal');
+        $this->actingAs($kacab)->get(route('submissions.pdf', $submission))->assertOk();
+
+        // Lebih besar dari biaya normal tidak dapat diajukan; kosong = biaya normal tanpa deviasi.
+        $store(60_000)->assertSessionHasNoErrors();
+        $this->assertContains('Biaya administrasi yang diajukan tidak boleh melebihi biaya administrasi normal.', app(SubmissionWorkflow::class)->evaluate(Submission::latest('id')->first())['errors']);
+        $store(null)->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('admin', app(SubmissionWorkflow::class)->evaluate(Submission::latest('id')->first())['deviations']);
     }
 
     public function test_wrong_password_three_times_locks_account(): void

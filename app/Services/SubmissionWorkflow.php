@@ -74,6 +74,7 @@ class SubmissionWorkflow
             $submission->disbursement !== null ? (float) $submission->disbursement : null,
             $submission->ltv_requested !== null ? (float) $submission->ltv_requested : null,
             $submission->rate_requested !== null ? (float) $submission->rate_requested : null,
+            $submission->admin_fee_requested !== null ? (float) $submission->admin_fee_requested : null,
         );
     }
 
@@ -104,6 +105,7 @@ class SubmissionWorkflow
                 'loan_limit_normal' => $evaluation['normals']['loan_limit'],
                 'ltv_normal' => $evaluation['normals']['ltv'],
                 'rate_normal' => $evaluation['normals']['rate'],
+                'admin_fee_normal' => $evaluation['normals']['admin_fee'],
                 'stle' => $submission->stle ?? $evaluation['normals']['stle'],
                 'route_level' => $level->code,
                 'requires_wet_signature' => $evaluation['reaches_direktur_utama'] && ! $submission->company->director_has_access,
