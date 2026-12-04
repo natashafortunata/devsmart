@@ -2,42 +2,27 @@
 
 namespace App\Models\Concerns;
 
-use App\Models\AuditLog;
+use App\Enums\AuditAction;
+use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Mencatat setiap perubahan master (siapa, kapan, nilai lama dan baru).
+ * Mencatat setiap tambah, ubah, dan hapus data ke log audit (siapa, kapan, nilai lama dan baru).
  */
 trait RecordsAudit
 {
     public static function bootRecordsAudit(): void
     {
-        static::created(fn (Model $model) => self::writeAudit($model, 'dibuat', null, $model->getAttributes()));
+        static::created(fn (Model $model) => app(ActivityLogger::class)->recordModelChange($model, AuditAction::Create, null, $model->getAttributes()));
 
         static::updated(function (Model $model): void {
-            $changes = collect($model->getChanges())->except('updated_at');
+            $changes = collect($model->getChanges())->except(['updated_at', 'remember_token']);
 
             if ($changes->isNotEmpty()) {
-                self::writeAudit($model, 'diubah', collect($model->getOriginal())->only($changes->keys())->all(), $changes->all());
+                app(ActivityLogger::class)->recordModelChange($model, AuditAction::Update, collect($model->getOriginal())->only($changes->keys())->all(), $changes->all());
             }
         });
 
-        static::deleted(fn (Model $model) => self::writeAudit($model, 'dihapus', $model->getOriginal(), null));
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $old
-     * @param  array<string, mixed>|null  $new
-     */
-    protected static function writeAudit(Model $model, string $action, ?array $old, ?array $new): void
-    {
-        AuditLog::create([
-            'user_id' => auth()->id(),
-            'subject_type' => class_basename($model),
-            'subject_id' => $model->getKey(),
-            'action' => $action,
-            'old_values' => $old,
-            'new_values' => $new,
-        ]);
+        static::deleted(fn (Model $model) => app(ActivityLogger::class)->recordModelChange($model, AuditAction::Delete, $model->getOriginal(), null));
     }
 }

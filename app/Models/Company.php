@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use App\Models\Concerns\RecordsAudit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable(['code', 'erp_code', 'name', 'address', 'logo_path', 'logo_color', 'director_has_access', 'is_active'])]
 class Company extends Model
 {
-    use HasFactory;
+    use HasFactory, RecordsAudit;
 
     /**
      * @return array<string, string>

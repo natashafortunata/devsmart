@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AuditAction;
 use App\Models\AdminFee;
 use App\Models\ApprovalPosition;
 use App\Models\Area;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CollateralCategory;
 use App\Models\Company;
@@ -286,6 +288,94 @@ class MasterDataTest extends TestCase
         $this->actingAs($audit)->get(route('submissions.create'))->assertForbidden();
         $this->actingAs($audit)->get(route('master.roles.index'))->assertForbidden();
         $this->actingAs($audit)->get(route('approvals.index'))->assertForbidden();
+    }
+
+    public function test_audit_log_records_menu_views_crud_and_login_without_passwords(): void
+    {
+        $company = Company::where('code', 'GCDA')->first();
+
+        $this->from(route('login'))->post(route('login.store'), ['username' => 'admin', 'password' => 'salah'])->assertSessionHasErrors('password');
+        $this->post(route('login.store'), ['username' => 'admin', 'password' => 'password'], ['REMOTE_ADDR' => '10.1.2.3'])->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard'), ['REMOTE_ADDR' => '10.1.2.3'])->assertOk();
+        $this->get(route('master.areas.index'))->assertOk();
+        $this->post(route('master.areas.store'), ['company_id' => $company->id, 'name' => 'Area Uji Audit'])->assertSessionHasNoErrors();
+        $area = Area::where('name', 'Area Uji Audit')->firstOrFail();
+        $this->put(route('master.areas.update', $area), ['company_id' => $company->id, 'name' => 'Area Uji Audit 2'])->assertSessionHasNoErrors();
+        $this->delete(route('master.areas.destroy', $area))->assertSessionHasNoErrors();
+        $this->post(route('master.areas.store'), ['company_id' => $company->id, 'name' => ''])->assertSessionHasErrors('name');
+        $this->postJson(route('submissions.evaluate'), [])->assertUnprocessable();
+        $this->post(route('logout'))->assertRedirect(route('login'));
+
+        $logs = AuditLog::orderBy('id')->get();
+        $find = fn (AuditAction $action, string $description) => $logs->first(fn (AuditLog $log) => $log->action === $action && $log->description === $description);
+
+        $failed = $logs->first(fn (AuditLog $log) => $log->action === AuditAction::Login && str_starts_with($log->description, 'Gagal masuk'));
+        $this->assertSame('admin', $failed->username);
+        $this->assertSame(AuditAction::Login, $find(AuditAction::Login, 'Masuk ke aplikasi')->action);
+        $this->assertSame('10.1.2.3', $find(AuditAction::Login, 'Masuk ke aplikasi')->ip_address);
+
+        $dashboard = $find(AuditAction::Read, 'Membuka Dashboard');
+        $this->assertSame('admin', $dashboard->username);
+        $this->assertSame('10.1.2.3', $dashboard->ip_address);
+        $this->assertSame('/', $dashboard->url);
+        $this->assertNotNull($find(AuditAction::Read, 'Membuka menu Master Area'));
+
+        $created = $find(AuditAction::Create, 'Menambah data Master Area');
+        $this->assertSame(['Area', $area->id], [$created->subject_type, $created->subject_id]);
+        $this->assertSame('Area Uji Audit', $created->new_values['name']);
+        $this->assertNull($created->old_values);
+
+        $updated = $find(AuditAction::Update, 'Mengubah data Master Area: Area Uji Audit');
+        $this->assertSame(['name' => 'Area Uji Audit'], $updated->old_values);
+        $this->assertSame(['name' => 'Area Uji Audit 2'], $updated->new_values);
+
+        $deleted = $find(AuditAction::Delete, 'Menghapus data Master Area: Area Uji Audit 2');
+        $this->assertSame('Area Uji Audit 2', $deleted->old_values['name']);
+        $this->assertNull($deleted->new_values);
+
+        $this->assertSame('admin', $find(AuditAction::Logout, 'Keluar dari aplikasi')->username);
+        // Simpan yang gagal validasi dan endpoint hitung deviasi tidak dicatat; kata sandi tidak pernah tersimpan.
+        $this->assertSame(1, $logs->where('action', AuditAction::Create)->where('username', 'admin')->count());
+        $this->assertFalse($logs->contains(fn (AuditLog $log) => str_contains((string) $log->url, 'evaluasi')));
+        $this->assertFalse($logs->contains(fn (AuditLog $log) => str_contains(json_encode([$log->old_values, $log->new_values]), 'password')));
+        $this->assertFalse($logs->contains(fn (AuditLog $log) => $log->subject_type === 'User' && $log->action === AuditAction::Update));
+    }
+
+    public function test_audit_log_page_filters_by_date_and_username_and_exports_excel(): void
+    {
+        $admin = $this->user('admin');
+        AuditLog::forceCreate(['username' => 'teller.jnp', 'description' => 'Membuka menu Arsip', 'action' => AuditAction::Read, 'ip_address' => '10.0.0.7', 'created_at' => now()->subDay()]);
+        AuditLog::create(['username' => 'kacab.jnp', 'description' => 'Mengubah data Master Cabang', 'action' => AuditAction::Update, 'subject_type' => 'Branch', 'subject_id' => 9, 'old_values' => ['name' => 'Lama'], 'new_values' => ['name' => 'Baru'], 'ip_address' => '10.0.0.8']);
+
+        $this->actingAs($admin)->get(route('master.audit.index'))->assertOk()
+            ->assertSee('Mengubah data Master Cabang')->assertSee('name: Lama')->assertSee('name: Baru')->assertSee('10.0.0.8')
+            ->assertDontSee('Membuka menu Arsip')
+            ->assertSee('Unduh Excel');
+
+        $this->actingAs($admin)->get(route('master.audit.index', ['date' => now()->subDay()->toDateString()]))->assertOk()
+            ->assertSee('Membuka menu Arsip')->assertDontSee('Mengubah data Master Cabang');
+
+        $this->actingAs($admin)->get(route('master.audit.index', ['date' => '', 'username' => 'TELLER']))->assertOk()
+            ->assertSee('Membuka menu Arsip')->assertDontSee('Mengubah data Master Cabang');
+
+        $response = $this->actingAs($admin)->get(route('master.audit.export', ['date' => '', 'username' => 'kacab']));
+        $response->assertOk()->assertDownload('log-audit-semua.xlsx');
+        $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $response->headers->get('Content-Type'));
+
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($response->getFile()->getPathname()));
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $this->assertNotFalse($zip->getFromName('xl/workbook.xml'));
+        $zip->close();
+        $this->assertStringContainsString('Tanggal dan Waktu', $sheet);
+        $this->assertStringContainsString('Mengubah data Master Cabang', $sheet);
+        $this->assertStringContainsString('UPDATE', $sheet);
+        $this->assertStringContainsString('Cabang #9', $sheet);
+        $this->assertStringNotContainsString('Membuka menu Arsip', $sheet);
+
+        $this->actingAs($this->user('audit'))->get(route('master.audit.export'))->assertOk();
+        $this->actingAs($this->user('teller.jnp'))->get(route('master.audit.index'))->assertForbidden();
+        $this->actingAs($this->user('teller.jnp'))->get(route('master.audit.export'))->assertForbidden();
     }
 
     private function user(string $username): User

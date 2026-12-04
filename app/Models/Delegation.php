@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsAudit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['from_user_id', 'to_user_id', 'starts_on', 'ends_on', 'reason', 'created_by'])]
 class Delegation extends Model
 {
+    use RecordsAudit;
+
     /**
      * @return array<string, string>
      */

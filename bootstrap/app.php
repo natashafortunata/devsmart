@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureMenuAccess;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\RecordUserActivity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
             'menu' => EnsureMenuAccess::class,
         ]);
+        // Setiap aktivitas user (termasuk hanya membuka menu) dicatat ke Log Audit.
+        $middleware->web(append: [RecordUserActivity::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })

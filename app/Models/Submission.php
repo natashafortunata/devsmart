@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DeviationType;
 use App\Enums\Role;
 use App\Enums\SubmissionStatus;
+use App\Models\Concerns\RecordsAudit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,7 +25,7 @@ use Illuminate\Support\Collection;
 ])]
 class Submission extends Model
 {
-    use HasFactory;
+    use HasFactory, RecordsAudit;
 
     public const TRANSACTION_TYPES = [
         'gadai_baru' => 'Gadai baru',

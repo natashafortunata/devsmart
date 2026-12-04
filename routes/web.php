@@ -104,7 +104,8 @@ Route::middleware('auth')->group(function () {
         Route::get('delegasi', [DelegationController::class, 'index'])->middleware('menu:delegasi,view')->name('delegations.index');
         Route::post('delegasi', [DelegationController::class, 'store'])->middleware('menu:delegasi,edit')->name('delegations.store');
         Route::delete('delegasi/{delegation}', [DelegationController::class, 'destroy'])->middleware('menu:delegasi,edit')->name('delegations.destroy');
-        Route::get('log-audit', AuditLogController::class)->middleware('menu:log_audit,view')->name('audit.index');
+        Route::get('log-audit', [AuditLogController::class, 'index'])->middleware('menu:log_audit,view')->name('audit.index');
+        Route::get('log-audit/excel', [AuditLogController::class, 'export'])->middleware('menu:log_audit,view')->name('audit.export');
 
         // Master Peranan hanya untuk Admin agar Admin tidak dapat mengunci dirinya sendiri.
         Route::middleware('role:admin')->group(function () {

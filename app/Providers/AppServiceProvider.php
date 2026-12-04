@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\MenuPermission;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use App\Support\MenuCatalog;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -15,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Satu pencatat log audit per request, dipakai middleware dan trait RecordsAudit.
+        $this->app->scoped(ActivityLogger::class);
     }
 
     /**
