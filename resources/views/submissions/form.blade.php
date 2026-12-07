@@ -1,6 +1,10 @@
 @php
+    use App\Enums\DeviationType;
     use App\Models\Submission;
     $isEdit = $submission->exists;
+    $selectedDeviations = array_values(old('deviation_types', $submission->deviation_types ?? []));
+    $deviationLabels = collect(DeviationType::checklist())->mapWithKeys(fn (DeviationType $type) => [$type->value => $type->shortLabel()])->all();
+    $deviationErrors = collect($errors->get('deviation_types*'))->flatten()->unique();
     $reasons = old('reasons', $submission->reasons ?: ['']);
     $collaterals = array_values(old('collaterals', $submission->exists
         ? $submission->collaterals->map(fn ($item) => [
@@ -30,6 +34,8 @@
     <form method="POST" action="{{ $isEdit ? route('submissions.update', $submission) : route('submissions.store') }}"
           x-data="submissionForm({
               transactionType: @js(old('transaction_type', $submission->transaction_type)),
+              selectedDeviations: @js($selectedDeviations),
+              deviationLabels: @js($deviationLabels),
               reasons: @js(array_values($reasons)),
               collaterals: @js($collaterals),
               activeLoans: @js($activeLoans),
@@ -167,6 +173,44 @@
                 <section class="card p-5 sm:p-6">
                     <h2 class="text-base font-semibold text-slate-900">3. Data transaksi dan deviasi</h2>
                     <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                        {{-- Checklist jenis deviasi (boleh lebih dari satu); isian tiap deviasi tampil sesuai centangan --}}
+                        <div class="sm:col-span-2" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+                            <span class="form-label" id="deviation_types_label">Jenis deviasi yang diajukan <span class="text-rose-500">*</span></span>
+                            <div class="relative">
+                                <button type="button" @click="open = !open" :aria-expanded="open" aria-labelledby="deviation_types_label"
+                                        class="form-input flex min-h-11 w-full items-center justify-between gap-2 text-left">
+                                    <span class="flex flex-wrap gap-1.5">
+                                        <template x-if="selectedDeviations.length === 0">
+                                            <span class="text-slate-400">Pilih jenis deviasi (boleh lebih dari satu)</span>
+                                        </template>
+                                        <template x-for="type in selectedDeviations" :key="type">
+                                            <span class="badge bg-brand-50 text-brand-700 ring-brand-200" x-text="deviationLabels[type]"></span>
+                                        </template>
+                                    </span>
+                                    <svg class="h-4 w-4 shrink-0 text-slate-400 transition" :class="open && 'rotate-180'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <div x-show="open" x-cloak x-transition.opacity class="card absolute z-20 mt-2 w-full p-2 shadow-lg">
+                                    @foreach (DeviationType::checklist() as $type)
+                                        <label class="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2 hover:bg-slate-50">
+                                            <input type="checkbox" name="deviation_types[]" value="{{ $type->value }}" x-model="selectedDeviations" class="mt-0.5 rounded border-slate-300 text-brand-600">
+                                            <span>
+                                                <span class="block text-sm font-medium text-slate-800">{{ $type->shortLabel() }}</span>
+                                                <span class="block text-xs text-slate-500">{{ $type->hint() }}</span>
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                    <label class="flex cursor-not-allowed items-start gap-3 rounded-lg px-3 py-2 opacity-60" title="Deviasi STLE ditunda sampai ada keputusan manajemen">
+                                        <input type="checkbox" disabled class="mt-0.5 rounded border-slate-300">
+                                        <span>
+                                            <span class="block text-sm font-medium text-slate-800">STLE <span class="badge ml-1 bg-slate-100 text-slate-600 ring-slate-300">Ditunda</span></span>
+                                            <span class="block text-xs text-slate-500">Menunggu keputusan manajemen</span>
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+                            <p class="form-hint">Centang semua deviasi yang diajukan. Isian untuk setiap deviasi muncul sesuai centangan dan dicek ke master deviasi.</p>
+                            @foreach ($deviationErrors as $message)<p class="form-error">{{ $message }}</p>@endforeach
+                        </div>
                         <div class="sm:col-span-2">
                             <span class="form-label">Jenis transaksi</span>
                             <div class="grid grid-cols-2 gap-3">
@@ -202,18 +246,31 @@
                             <p class="form-hint">Jumlah taksiran semua barang jaminan (bagian 2).</p>
                         </div>
                         <div>
-                            <label class="form-label" for="ltv_requested">LTV yang diminta (%)</label>
-                            <input id="ltv_requested" type="number" step="0.01" min="0" name="ltv_requested" value="{{ old('ltv_requested', $submission->ltv_requested) }}" class="form-input" :placeholder="evaluation?.normals?.ltv ? 'Kosongkan = normal ' + formatPercent(evaluation.normals.ltv) : 'Kosongkan = LTV normal'">
-                            <p class="form-hint">LTV normal: <span class="font-semibold" x-text="formatPercent(evaluation?.normals?.ltv)"></span>. Jika dikosongkan, dipakai LTV normal.</p>
+                            <span class="form-label">Default LTV (%)</span>
+                            <p class="form-input bg-slate-50 font-semibold" x-text="formatPercent(evaluation?.normals?.ltv)"></p>
+                            <p class="form-hint">Dari Master LTV sesuai kategori barang jaminan (yang paling ketat bila lebih dari satu).</p>
                         </div>
+                        <fieldset class="min-w-0" x-show="isSelected('ltv')" :disabled="!isSelected('ltv')">
+                            <label class="form-label" for="ltv_requested">LTV yang diminta (%) <span class="text-rose-500">*</span></label>
+                            <input id="ltv_requested" type="number" step="0.01" min="0" name="ltv_requested" value="{{ old('ltv_requested', $submission->ltv_requested) }}" class="form-input" :required="isSelected('ltv')" placeholder="Di atas default LTV">
+                            <p class="form-hint">Deviasi LTV: isi LTV di atas default LTV.</p>
+                            @error('ltv_requested')<p class="form-error">{{ $message }}</p>@enderror
+                        </fieldset>
                         <div>
-                            <label class="form-label" for="rate_requested">Rate sewa yang diminta (%)</label>
-                            <input id="rate_requested" type="number" step="0.01" min="0" name="rate_requested" value="{{ old('rate_requested', $submission->rate_requested) }}" class="form-input" :placeholder="evaluation?.normals?.rate ? 'Kosongkan = normal ' + formatPercent(evaluation.normals.rate) : 'Kosongkan = rate normal'">
-                            <p class="form-hint">Rate normal: <span class="font-semibold" x-text="formatPercent(evaluation?.normals?.rate)"></span>. Jika dikosongkan, dipakai rate normal.</p>
+                            <span class="form-label">Default rate (%)</span>
+                            <p class="form-input bg-slate-50 font-semibold" x-text="formatPercent(evaluation?.normals?.rate)"></p>
+                            <p class="form-hint">Dari Master Sewa sesuai produk gadai.</p>
                         </div>
+                        <fieldset class="min-w-0" x-show="isSelected('rate')" :disabled="!isSelected('rate')">
+                            <label class="form-label" for="rate_requested">Rate sewa yang diminta (%) <span class="text-rose-500">*</span></label>
+                            <input id="rate_requested" type="number" step="0.01" min="0" name="rate_requested" value="{{ old('rate_requested', $submission->rate_requested) }}" class="form-input" :required="isSelected('rate')" placeholder="Di bawah default rate">
+                            <p class="form-hint">Deviasi Sewa (Rate): isi rate di bawah default rate.</p>
+                            @error('rate_requested')<p class="form-error">{{ $message }}</p>@enderror
+                        </fieldset>
+                        <p class="text-xs text-slate-500 sm:col-span-2" x-show="!isSelected('ltv') || !isSelected('rate')">LTV dan rate yang tidak dicentang sebagai deviasi memakai nilai default.</p>
 
                         {{-- Biaya administrasi (SE 018) dan Deviasi Biaya Administrasi --}}
-                        <div class="rounded-2xl border border-slate-200 p-4 sm:col-span-2">
+                        <fieldset class="min-w-0 rounded-2xl border border-slate-200 p-4 sm:col-span-2" x-show="isSelected('admin')" :disabled="!isSelected('admin')">
                             <p class="text-sm font-semibold text-slate-800">Biaya administrasi</p>
                             <div class="mt-3 grid gap-4 sm:grid-cols-2">
                                 <div>
@@ -223,21 +280,22 @@
                                 </div>
                                 <div>
                                     <label class="form-label" for="admin_fee_requested">Biaya administrasi yang diajukan (Rp)</label>
-                                    <x-rupiah-input name="admin_fee_requested" :value="old('admin_fee_requested', $submission->admin_fee_requested)" placeholder="Kosongkan = biaya normal" />
+                                    <x-rupiah-input name="admin_fee_requested" :value="old('admin_fee_requested', $submission->admin_fee_requested)" placeholder="Di bawah biaya normal" />
                                     <div class="mt-2 flex flex-wrap gap-2" x-show="evaluation?.normals?.admin_fee">
                                         <button type="button" class="btn btn-secondary btn-sm" @click="$dispatch('rupiah-set', { name: 'admin_fee_requested', value: String(Math.round(evaluation.normals.admin_fee / 2)) }); queueEvaluate()">50%</button>
                                         <button type="button" class="btn btn-secondary btn-sm" @click="$dispatch('rupiah-set', { name: 'admin_fee_requested', value: '0' }); queueEvaluate()">Bebas biaya</button>
-                                        <button type="button" class="btn btn-secondary btn-sm" @click="$dispatch('rupiah-set', { name: 'admin_fee_requested', value: '' }); queueEvaluate()">Normal</button>
                                     </div>
-                                    <p class="form-hint">Isi bila meminta keringanan (mis. 50%). Di bawah biaya normal menjadi Deviasi Biaya Administrasi, disetujui sampai GM Sales &amp; Distribution.</p>
+                                    <p class="form-hint">Isi keringanan yang diminta (mis. 50%). Di bawah biaya normal menjadi Deviasi Biaya Administrasi, disetujui sampai GM Sales &amp; Distribution.</p>
+                                    @error('admin_fee_requested')<p class="form-error">{{ $message }}</p>@enderror
                                 </div>
                             </div>
-                        </div>
+                        </fieldset>
                     </div>
                 </section>
 
-                {{-- Pinjaman aktif nasabah (Deviasi One Obligor) --}}
-                <section class="card p-5 sm:p-6">
+                {{-- Pinjaman aktif nasabah (Deviasi One Obligor), tampil bila One Obligor dicentang --}}
+                <section class="card p-5 sm:p-6" x-show="isSelected('one_obligor')">
+                    <fieldset class="min-w-0" :disabled="!isSelected('one_obligor')">
                     <div class="flex items-center justify-between gap-3">
                         <div>
                             <h2 class="text-base font-semibold text-slate-900">4. Pinjaman aktif nasabah (One Obligor)</h2>
@@ -288,12 +346,13 @@
                         <span>Total pinjaman aktif <span class="font-semibold" x-text="formatRupiah(totalActiveLoans)"></span></span>
                         <p x-show="isOneObligor" class="w-full text-xs font-semibold">Melebihi batas: pengajuan ini masuk Deviasi One Obligor.</p>
                     </div>
+                    </fieldset>
                 </section>
 
                 {{-- Alasan --}}
                 <section class="card p-5 sm:p-6">
                     <div class="flex items-center justify-between">
-                        <h2 class="text-base font-semibold text-slate-900">5. Alasan pengajuan</h2>
+                        <h2 class="text-base font-semibold text-slate-900"><span x-text="isSelected('one_obligor') ? 5 : 4">5</span>. Alasan pengajuan</h2>
                         <button type="button" @click="addReason()" class="btn btn-secondary btn-sm">+ Tambah butir</button>
                     </div>
                     <p class="mt-1 text-xs text-slate-500">Minimal satu butir. Sub-butir (a, b, c) dapat ditulis di dalam butir yang sama.</p>
@@ -325,12 +384,16 @@
                                 <dl class="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-xs">
                                     <div><dt class="text-slate-500">Limit Kepala Cabang</dt><dd class="font-semibold" x-text="formatRupiah(evaluation.normals.loan_limit)"></dd></div>
                                     <div><dt class="text-slate-500">STLE normal</dt><dd class="font-semibold" x-text="formatRupiah(evaluation.normals.stle)"></dd></div>
-                                    <div><dt class="text-slate-500">LTV normal</dt><dd class="font-semibold" x-text="formatPercent(evaluation.normals.ltv)"></dd></div>
-                                    <div><dt class="text-slate-500">Rate normal</dt><dd class="font-semibold" x-text="formatPercent(evaluation.normals.rate)"></dd></div>
+                                    <div><dt class="text-slate-500">Default LTV</dt><dd class="font-semibold" x-text="formatPercent(evaluation.normals.ltv)"></dd></div>
+                                    <div><dt class="text-slate-500">Default rate</dt><dd class="font-semibold" x-text="formatPercent(evaluation.normals.rate)"></dd></div>
                                 </dl>
 
                                 <template x-for="error in evaluation.errors">
                                     <p class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700" x-text="error"></p>
+                                </template>
+
+                                <template x-for="problem in selectionProblems">
+                                    <p class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800" x-text="problem"></p>
                                 </template>
 
                                 <div>

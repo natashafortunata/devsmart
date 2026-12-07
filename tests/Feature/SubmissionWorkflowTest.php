@@ -276,7 +276,7 @@ class SubmissionWorkflowTest extends TestCase
         $store = fn (?int $adminFee) => $this->actingAs($kacab)->post(route('submissions.store'), [
             'transaction_type' => 'gadai_baru', 'product_id' => $regular,
             'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => 'Emasku', 'quantity' => 1, 'unit' => 'pcs', 'karat' => 24, 'gross_weight' => 10, 'net_weight' => 10]],
-            'customer_name' => 'Nasabah Prioritas', 'disbursement' => 10_000_000, 'admin_fee_requested' => $adminFee,
+            'deviation_types' => ['admin'], 'customer_name' => 'Nasabah Prioritas', 'disbursement' => 10_000_000, 'admin_fee_requested' => $adminFee,
             'reasons' => ['Nasabah prioritas (prime customer).'],
         ]);
 
@@ -299,11 +299,12 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($kacab)->get(route('submissions.show', $submission))->assertSee('Biaya administrasi')->assertSee('50% dari normal');
         $this->actingAs($kacab)->get(route('submissions.pdf', $submission))->assertOk();
 
-        // Lebih besar dari biaya normal tidak dapat diajukan; kosong = biaya normal tanpa deviasi.
+        // Lebih besar dari biaya normal tidak dapat diajukan; bila Deviasi Biaya Administrasi dicentang, biaya wajib diisi.
         $store(60_000)->assertSessionHasNoErrors();
         $this->assertContains('Biaya administrasi yang diajukan tidak boleh melebihi biaya administrasi normal.', app(SubmissionWorkflow::class)->evaluate(Submission::latest('id')->first())['errors']);
-        $store(null)->assertSessionHasNoErrors();
-        $this->assertArrayNotHasKey('admin', app(SubmissionWorkflow::class)->evaluate(Submission::latest('id')->first())['deviations']);
+        $store(null)->assertSessionHasErrors(['admin_fee_requested' => 'Biaya administrasi yang diajukan wajib diisi karena Deviasi Biaya Administrasi dicentang.']);
+        // Biaya sama dengan normal: dicentang tetapi bukan deviasi.
+        $store(50_000)->assertSessionHasErrors('deviation_types');
     }
 
     public function test_active_loans_above_limit_are_one_obligor_deviation_up_to_dirut_and_dirkeu(): void
@@ -313,16 +314,16 @@ class SubmissionWorkflowTest extends TestCase
         $payload = fn (array $activeLoans) => [
             'transaction_type' => 'gadai_baru', 'product_id' => $regular,
             'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => 'Emasku', 'quantity' => 1, 'unit' => 'pcs', 'karat' => 24, 'gross_weight' => 10, 'net_weight' => 10]],
-            'customer_name' => 'Nasabah Besar', 'disbursement' => 10_000_000,
+            'customer_name' => 'Nasabah Besar', 'disbursement' => 10_000_000, 'deviation_types' => ['one_obligor'],
             'active_loans' => $activeLoans,
             'reasons' => ['Nasabah loyal dengan riwayat pelunasan baik.'],
         ];
 
-        // Total pinjaman aktif tepat Rp 250.000.000 belum termasuk One Obligor.
+        // Total pinjaman aktif tepat Rp 250.000.000 belum termasuk One Obligor, sehingga centang One Obligor ditolak.
         $this->actingAs($kacab)->post(route('submissions.store'), $payload([
             ['disbursed_on' => '2026-05-02', 'sbg_number' => 'SBG-A-001', 'amount' => 250_000_000],
-        ]))->assertSessionHasNoErrors();
-        $this->assertArrayNotHasKey('one_obligor', app(SubmissionWorkflow::class)->evaluate(Submission::latest('id')->first())['deviations']);
+        ]))->assertSessionHasErrors(['deviation_types' => 'Deviasi One Obligor dicentang, tetapi nilai yang diajukan masih dalam batas normal. Ubah nilainya atau hapus centang One Obligor.']);
+        $this->actingAs($kacab)->post(route('submissions.store'), $payload([]))->assertSessionHasErrors('active_loans');
 
         // Rincian wajib lengkap dan nomor SBG tidak boleh ganda.
         $this->actingAs($kacab)->post(route('submissions.store'), $payload([
@@ -462,6 +463,7 @@ class SubmissionWorkflowTest extends TestCase
             'customer_name' => 'HJ NINI DG BULAENG',
             'customer_address' => 'PATTALASSANG',
             'disbursement' => 13_900_000,
+            'deviation_types' => ['ltv'],
             'ltv_requested' => $ltv,
             'reasons' => ['Menarik minat masyarakat untuk menitipkan barang gadai emas.'],
         ])->assertSessionHasNoErrors();
@@ -500,6 +502,7 @@ class SubmissionWorkflowTest extends TestCase
             ],
             'customer_name' => 'Nasabah Dua Barang',
             'disbursement' => 12_000_000,
+            'deviation_types' => ['ltv'],
             'ltv_requested' => 93,
             'reasons' => ['Dua barang jaminan dalam satu SBG.'],
         ])->assertSessionHasNoErrors();
@@ -524,6 +527,8 @@ class SubmissionWorkflowTest extends TestCase
             'collaterals' => [$item + ['collateral_category_id' => $categories[0]->id, 'description' => 'LM Emasku', 'quantity' => 1, 'unit' => 'pcs', 'gross_weight' => 6]],
             'customer_name' => 'Nasabah Dua Barang',
             'disbursement' => 12_000_000,
+            'deviation_types' => ['ltv'],
+            'ltv_requested' => 93,
             'reasons' => ['Ubah barang.'],
         ]);
         $update(['net_weight' => 5])->assertSessionHasErrors('collaterals.0.karat');
@@ -537,23 +542,32 @@ class SubmissionWorkflowTest extends TestCase
     public function test_empty_ltv_and_rate_use_normal_values_and_memo_lists_recipients(): void
     {
         $user = $this->user('kacab.jnp');
-
-        $this->actingAs($user)->post(route('submissions.store'), [
+        $base = [
             'transaction_type' => 'gadai_baru',
             'product_id' => Product::where('code', 'REG')->value('id'),
             'collaterals' => [['collateral_category_id' => CollateralCategory::where('sort_order', 1)->value('id'), 'description' => 'Emasku', 'quantity' => 12, 'unit' => 'pcs', 'karat' => 24, 'gross_weight' => 30, 'net_weight' => 30]],
             'customer_name' => 'Nasabah LTV Kosong',
             'disbursement' => 62_916_000,
-            'ltv_requested' => 0,
-            'rate_requested' => '',
             'reasons' => ['Nasabah aktif.'],
-        ])->assertSessionHasNoErrors();
+        ];
+
+        // Pencairan di atas limit Kepala Cabang wajib dicentang sebagai Deviasi Limit Transaksi; jenis deviasi wajib dipilih.
+        $this->actingAs($user)->post(route('submissions.store'), $base + ['deviation_types' => ['ltv'], 'ltv_requested' => 93])
+            ->assertSessionHasErrors(['deviation_types' => 'Nilai yang diajukan melewati batas normal Limit Transaksi. Centang Deviasi Limit Transaksi pada jenis deviasi.']);
+        $this->actingAs($user)->post(route('submissions.store'), $base)->assertSessionHasErrors(['deviation_types' => 'Pilih minimal satu jenis deviasi yang diajukan.']);
+        $this->actingAs($user)->post(route('submissions.store'), $base + ['deviation_types' => ['ltv']])->assertSessionHasErrors('ltv_requested');
+        $this->assertSame(0, Submission::count());
+
+        // LTV dan rate yang tidak dicentang sebagai deviasi tidak disimpan dan memakai nilai default.
+        $this->actingAs($user)->post(route('submissions.store'), $base + ['deviation_types' => ['limit'], 'ltv_requested' => 93, 'rate_requested' => 1.5])->assertSessionHasNoErrors();
 
         $submission = Submission::latest('id')->first();
         $this->assertNull($submission->ltv_requested);
         $this->assertNull($submission->rate_requested);
+        $this->assertSame(['limit'], $submission->deviation_types);
+        $this->assertSame('Deviasi Limit Transaksi - Gadai baru', $submission->perihal());
         $this->assertArrayNotHasKey('ltv', app(SubmissionWorkflow::class)->evaluate($submission)['deviations']);
-        $this->actingAs($user)->get(route('submissions.show', $submission))->assertOk()->assertSee('98,00%')->assertSee('(normal)');
+        $this->actingAs($user)->get(route('submissions.show', $submission))->assertOk()->assertSee('98,00%')->assertSee('(default)');
 
         foreach (AttachmentType::required() as $type) {
             $this->actingAs($user)->post(route('attachments.store', $submission), ['type' => $type->value, 'files' => [UploadedFile::fake()->image($type->value.'.jpg', 40, 40)]]);
@@ -592,7 +606,8 @@ class SubmissionWorkflowTest extends TestCase
 
         // Data fasilitas eksisting tidak lagi diisi (Surat Pernyataan hanya untuk Deviasi STLE yang ditunda).
         $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.create'))->assertOk()
-            ->assertDontSee('Data fasilitas eksisting')->assertDontSee('existing_facility')->assertSee('4. Pinjaman aktif nasabah (One Obligor)')->assertSee('5. Alasan pengajuan');
+            ->assertDontSee('Data fasilitas eksisting')->assertDontSee('existing_facility')->assertSee('4. Pinjaman aktif nasabah (One Obligor)')->assertSee('Alasan pengajuan')
+            ->assertSee('Jenis deviasi yang diajukan')->assertSee('Sewa (Rate)')->assertSee('Default LTV (%)')->assertSee('Default rate (%)')->assertSee('Ditunda');
 
         $this->delegateKepalaCabang('kacab.jnp', 'am.sulsel')->assertSessionHasNoErrors();
         $this->actingAs($areaManager)->get(route('submissions.create'))->assertOk()->assertSee('Cabang Jeneponto');

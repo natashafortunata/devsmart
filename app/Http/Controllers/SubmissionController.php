@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AttachmentType;
+use App\Enums\DeviationType;
 use App\Enums\Role;
 use App\Enums\SubmissionStatus;
 use App\Models\Branch;
@@ -84,7 +85,6 @@ class SubmissionController extends Controller
                 'company_id' => $branch->company_id,
                 'created_by' => $user->id,
                 'status' => SubmissionStatus::Draf,
-                'deviation_types' => [],
             ]);
             $this->syncCollaterals($submission, $collaterals, $stle);
             $this->syncActiveLoans($submission, $activeLoans);
@@ -234,7 +234,12 @@ class SubmissionController extends Controller
         $activeOrCurrent = fn (string $table, array $currentIds) => Rule::exists($table, 'id')
             ->where(fn (QueryBuilder $query) => $query->where(fn (QueryBuilder $inner) => $inner->where('is_active', true)->orWhereIn('id', $currentIds)));
 
+        $selected = fn (DeviationType $type) => in_array($type->value, (array) $request->input('deviation_types', []), true);
+
         $data = $request->validate([
+            // Jenis deviasi yang diajukan (checklist); isian deviasi hanya wajib untuk jenis yang dicentang.
+            'deviation_types' => ['required', 'array', 'min:1'],
+            'deviation_types.*' => ['distinct', Rule::in(array_map(fn (DeviationType $type) => $type->value, DeviationType::checklist()))],
             'branch_id' => [$branchIds->count() > 1 && $request->isMethod('post') ? 'required' : 'nullable', Rule::in($branchIds->all())],
             'transaction_type' => ['required', Rule::in(array_keys(Submission::TRANSACTION_TYPES))],
             'product_id' => ['required', $activeOrCurrent('products', array_filter([$submission?->product_id]))],
@@ -251,12 +256,12 @@ class SubmissionController extends Controller
             'customer_address' => ['nullable', 'string', 'max:500'],
             'disbursement' => ['required', 'numeric', 'min:0'],
             'total_outstanding' => ['nullable', 'numeric', 'min:0'],
-            'ltv_requested' => ['nullable', 'numeric', 'min:0', 'max:999'],
-            'rate_requested' => ['nullable', 'numeric', 'min:0', 'max:99'],
+            'ltv_requested' => [Rule::requiredIf($selected(DeviationType::Ltv)), 'nullable', 'numeric', 'min:0', 'max:999'],
+            'rate_requested' => [Rule::requiredIf($selected(DeviationType::Rate)), 'nullable', 'numeric', 'min:0', 'max:99'],
             // Kosong = biaya administrasi normal; 0 berarti dibebaskan seluruhnya (tetap Deviasi Biaya Administrasi).
-            'admin_fee_requested' => ['nullable', 'numeric', 'min:0'],
+            'admin_fee_requested' => [Rule::requiredIf($selected(DeviationType::BiayaAdministrasi)), 'nullable', 'numeric', 'min:0'],
             // Rincian pinjaman aktif nasabah (Deviasi One Obligor); kosong bila nasabah tidak memiliki pinjaman aktif.
-            'active_loans' => ['nullable', 'array', 'max:50'],
+            'active_loans' => [Rule::requiredIf($selected(DeviationType::OneObligor)), 'nullable', 'array', 'max:50'],
             'active_loans.*.disbursed_on' => ['required', 'date', 'before_or_equal:today'],
             'active_loans.*.sbg_number' => ['required', 'string', 'max:50', 'distinct'],
             'active_loans.*.amount' => ['required', 'numeric', 'min:1'],
@@ -264,8 +269,14 @@ class SubmissionController extends Controller
             'reasons.*' => ['nullable', 'string', 'max:2000'],
         ], [
             'collaterals.required' => 'Isi minimal satu barang jaminan.',
+            'deviation_types.required' => 'Pilih minimal satu jenis deviasi yang diajukan.',
+            'ltv_requested.required' => 'LTV yang diminta wajib diisi karena Deviasi LTV dicentang.',
+            'rate_requested.required' => 'Rate sewa yang diminta wajib diisi karena Deviasi Sewa (Rate) dicentang.',
+            'admin_fee_requested.required' => 'Biaya administrasi yang diajukan wajib diisi karena Deviasi Biaya Administrasi dicentang.',
+            'active_loans.required' => 'Rinci minimal satu pinjaman aktif nasabah karena Deviasi One Obligor dicentang.',
         ], [
             'customer_name' => 'nama nasabah',
+            'deviation_types' => 'jenis deviasi',
             'disbursement' => 'pencairan / UP',
             'admin_fee_requested' => 'biaya administrasi yang diajukan',
             'product_id' => 'produk gadai',
@@ -298,12 +309,57 @@ class SubmissionController extends Controller
             }
         }
 
+        // Isian deviasi yang tidak dicentang tidak disimpan (memakai nilai default/normal).
+        $data['deviation_types'] = array_values(array_filter(array_map(fn (DeviationType $type) => $selected($type) ? $type->value : null, DeviationType::checklist())));
+        foreach ([DeviationType::Ltv->value => 'ltv_requested', DeviationType::Rate->value => 'rate_requested', DeviationType::BiayaAdministrasi->value => 'admin_fee_requested'] as $type => $field) {
+            if (! in_array($type, $data['deviation_types'], true)) {
+                $data[$field] = null;
+            }
+        }
+        if (! in_array(DeviationType::OneObligor->value, $data['deviation_types'], true)) {
+            $data['active_loans'] = [];
+        }
+
         $data['collaterals'] = array_values($data['collaterals']);
         $data['active_loans'] = array_values($data['active_loans'] ?? []);
         $data['reasons'] = array_values(array_filter($data['reasons'], fn (?string $reason) => filled($reason)));
         $data['branch_id'] = $data['branch_id'] ?? $branchIds->first();
 
+        $this->ensureSelectionMatchesMaster($data, $submission?->company ?? Branch::with('company')->findOrFail($data['branch_id'])->company);
+
         return $data;
+    }
+
+    /**
+     * Jenis deviasi yang dicentang harus sesuai hasil evaluasi master: yang dicentang benar-benar melewati batas normal,
+     * dan setiap nilai yang melewati batas normal ikut dicentang.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function ensureSelectionMatchesMaster(array $data, Company $company): void
+    {
+        $evaluator = app(DeviationEvaluator::class);
+        $number = fn (string $key) => isset($data[$key]) ? (float) $data[$key] : null;
+        $activeLoansTotal = collect($data['active_loans'])->sum(fn (array $loan) => (float) $loan['amount']);
+
+        $evaluation = $evaluator->evaluate(
+            $company,
+            (int) $data['product_id'],
+            array_column($data['collaterals'], 'collateral_category_id'),
+            $number('disbursement'),
+            $number('ltv_requested'),
+            $number('rate_requested'),
+            $number('admin_fee_requested'),
+            $activeLoansTotal > 0 ? $activeLoansTotal : null,
+        );
+
+        $problems = $evaluator->selectionProblems($data['deviation_types'], $evaluation);
+
+        if ($problems !== []) {
+            throw ValidationException::withMessages(['deviation_types' => $problems]);
+        }
     }
 
     /**

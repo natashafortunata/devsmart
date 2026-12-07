@@ -55,6 +55,11 @@ class SubmissionWorkflow
             $missing[] = $error;
         }
 
+        // Jenis deviasi yang dicentang pengaju harus sama dengan deviasi hasil evaluasi master.
+        foreach ($this->evaluator->selectionProblems($submission->deviation_types ?? [], $evaluation) as $problem) {
+            $missing[] = $problem;
+        }
+
         if (empty($evaluation['deviations']) && empty($evaluation['errors'])) {
             $missing[] = 'Tidak ada nilai yang melewati batas normal, sehingga pengajuan deviasi tidak diperlukan.';
         }

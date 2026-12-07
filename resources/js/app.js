@@ -65,6 +65,8 @@ Alpine.data('signatureForm', () => ({
  */
 Alpine.data('submissionForm', (config) => ({
     transactionType: config.transactionType,
+    selectedDeviations: (config.selectedDeviations ?? []).map(String),
+    deviationLabels: config.deviationLabels ?? {},
     reasons: config.reasons.length ? config.reasons : [''],
     collaterals: [],
     activeLoans: [],
@@ -113,6 +115,31 @@ Alpine.data('submissionForm', (config) => ({
 
     get totalActiveLoans() {
         return this.activeLoans.reduce((sum, loan) => sum + (Number(loan.amount) || 0), 0);
+    },
+
+    /** Jenis deviasi yang dicentang pada checklist; isian deviasi hanya tampil untuk jenis yang dicentang. */
+    isSelected(type) {
+        return this.selectedDeviations.includes(type);
+    },
+
+    /** Perbedaan antara centangan pengaju dan hasil evaluasi master (sama dengan pemeriksaan saat simpan). */
+    get selectionProblems() {
+        if (this.selectedDeviations.length === 0) {
+            return ['Pilih minimal satu jenis deviasi yang diajukan.'];
+        }
+        if (!this.evaluation || this.evaluation.errors.length > 0) {
+            return [];
+        }
+        const detected = Object.keys(this.evaluation.deviations);
+        const problems = [];
+        Object.entries(this.deviationLabels).forEach(([type, label]) => {
+            if (this.isSelected(type) && !detected.includes(type)) {
+                problems.push(`Deviasi ${label} dicentang, tetapi nilai yang diajukan masih dalam batas normal.`);
+            } else if (detected.includes(type) && !this.isSelected(type)) {
+                problems.push(`Nilai yang diajukan melewati batas normal ${label}. Centang ${label} pada jenis deviasi.`);
+            }
+        });
+        return problems;
     },
 
     get isOneObligor() {
@@ -204,7 +231,7 @@ Alpine.data('submissionForm', (config) => ({
                 payload.append('collateral_category_ids[]', item.collateral_category_id);
             }
         });
-        if (this.totalActiveLoans > 0) {
+        if (this.isSelected('one_obligor') && this.totalActiveLoans > 0) {
             payload.append('active_loans_total', String(this.totalActiveLoans));
         }
 

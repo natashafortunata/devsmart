@@ -157,6 +157,41 @@ class DeviationEvaluator
     }
 
     /**
+     * Membandingkan jenis deviasi yang dicentang pengaju dengan deviasi hasil evaluasi master.
+     * Bila evaluasi masih memiliki kesalahan (mis. nilai di luar master), perbedaan belum dinilai.
+     *
+     * @param  array<int, string>  $selected
+     * @param  array{deviations: array<string, mixed>, errors: array<int, string>}  $evaluation
+     * @return array<int, string>
+     */
+    public function selectionProblems(array $selected, array $evaluation): array
+    {
+        if ($selected === []) {
+            return ['Pilih minimal satu jenis deviasi yang diajukan.'];
+        }
+
+        if ($evaluation['errors'] !== []) {
+            return [];
+        }
+
+        $detected = array_keys($evaluation['deviations']);
+        $problems = [];
+
+        foreach (DeviationType::checklist() as $type) {
+            $isSelected = in_array($type->value, $selected, true);
+            $isDetected = in_array($type->value, $detected, true);
+
+            if ($isSelected && ! $isDetected) {
+                $problems[] = $type->label().' dicentang, tetapi nilai yang diajukan masih dalam batas normal. Ubah nilainya atau hapus centang '.$type->shortLabel().'.';
+            } elseif ($isDetected && ! $isSelected) {
+                $problems[] = 'Nilai yang diajukan melewati batas normal '.$type->shortLabel().'. Centang '.$type->label().' pada jenis deviasi.';
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
      * Jabatan penyetuju Deviasi Biaya Administrasi: jabatan aktif terendah yang hanya berisi GM Sales & Distribution
      * (Master Peranan), atau jabatan aktif terendah yang memuatnya.
      *
