@@ -108,6 +108,13 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->post(route('master.categories.store'), ['name' => 'Perhiasan emas putih', 'sort_order' => 7])->assertSessionHasNoErrors();
         $category = CollateralCategory::where('name', 'Perhiasan emas putih')->firstOrFail();
         $this->assertSame(7, $category->sort_order);
+        $this->assertFalse($category->is_precious_metal);
+
+        // Kategori LM ditandai logam mulia (karatase tetap 24 karat).
+        $this->actingAs($admin)->post(route('master.categories.store'), ['name' => 'LM Galeri 24', 'sort_order' => 8, 'is_precious_metal' => '1'])->assertSessionHasNoErrors();
+        $this->assertTrue(CollateralCategory::where('name', 'LM Galeri 24')->value('is_precious_metal'));
+        $this->assertSame(3, CollateralCategory::where('name', 'like', 'LM %')->where('sort_order', '<=', 3)->where('is_precious_metal', true)->count());
+        $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()->assertSee('LM · 24 karat');
 
         $this->actingAs($admin)->get(route('master.products.index'))->assertOk()->assertSeeInOrder(['ELK', 'GSY', 'OPB', 'OPH', 'REG']);
         $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()->assertSee('Perhiasan emas putih');

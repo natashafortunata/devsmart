@@ -293,6 +293,15 @@ class SubmissionController extends Controller
             'active_loans.*.amount' => 'nominal pinjaman aktif',
         ]);
 
+        // Kategori logam mulia (LM): karatase dan karat maksimal selalu 24, apa pun yang dikirim formulir.
+        $preciousMetalIds = CollateralCategory::where('is_precious_metal', true)->pluck('id')->all();
+        foreach ($data['collaterals'] as $index => $item) {
+            if (in_array((int) $item['collateral_category_id'], $preciousMetalIds, true)) {
+                $data['collaterals'][$index]['karat'] = CollateralCategory::PRECIOUS_METAL_KARAT;
+                $data['collaterals'][$index]['max_karat'] = CollateralCategory::PRECIOUS_METAL_KARAT;
+            }
+        }
+
         $karatAboveMax = collect($data['collaterals'])
             ->filter(fn (array $item) => (int) $item['karat'] > (int) ($item['max_karat'] ?? config('smart.max_karat')))
             ->keys()

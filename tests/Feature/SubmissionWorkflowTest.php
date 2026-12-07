@@ -480,6 +480,34 @@ class SubmissionWorkflowTest extends TestCase
         return $submission;
     }
 
+    public function test_precious_metal_category_always_uses_24_karat(): void
+    {
+        $user = $this->user('kacab.jnp');
+        $lm = CollateralCategory::where('is_precious_metal', true)->orderBy('sort_order')->firstOrFail();
+        $jewellery = CollateralCategory::where('is_precious_metal', false)->orderBy('sort_order')->firstOrFail();
+
+        $this->actingAs($user)->get(route('submissions.create'))->assertOk()->assertSee('Kategori logam mulia (LM): karatase tetap 24 karat');
+
+        // Karatase yang dikirim untuk kategori LM diabaikan; perhiasan tetap memakai karatase yang diisi.
+        $this->actingAs($user)->post(route('submissions.store'), [
+            'transaction_type' => 'gadai_baru',
+            'product_id' => Product::where('code', 'REG')->value('id'),
+            'collaterals' => [
+                ['collateral_category_id' => $lm->id, 'description' => 'EMASKU', 'quantity' => 1, 'unit' => 'keping', 'karat' => 18, 'max_karat' => 20, 'gross_weight' => 20, 'net_weight' => 20],
+                ['collateral_category_id' => $jewellery->id, 'description' => 'Cincin 18K', 'quantity' => 1, 'unit' => 'pcs', 'karat' => 18, 'gross_weight' => 3.3, 'net_weight' => 3.1],
+            ],
+            'customer_name' => 'Nasabah LM',
+            'disbursement' => 12_000_000,
+            'deviation_types' => ['ltv'],
+            'ltv_requested' => 93,
+            'reasons' => ['Barang jaminan logam mulia.'],
+        ])->assertSessionHasNoErrors();
+
+        $collaterals = Submission::latest('id')->firstOrFail()->collaterals()->orderBy('id')->get();
+        $this->assertSame([24, 24], [$collaterals[0]->karat, $collaterals[0]->max_karat]);
+        $this->assertSame(18, $collaterals[1]->karat);
+    }
+
     public function test_max_financing_uses_requested_ltv_or_default_ltv(): void
     {
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
@@ -543,10 +571,11 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($user)->get(route('submissions.pdf', $submission))->assertOk();
 
         // Karat dan berat bersih wajib untuk setiap barang (dipakai rumus taksiran); karat tidak boleh melebihi karat maksimal.
+        // Dipakai kategori perhiasan karena karatase kategori LM selalu 24 karat.
         $update = fn (array $item) => $this->actingAs($user)->put(route('submissions.update', $submission), [
             'transaction_type' => 'gadai_baru',
             'product_id' => $submission->product_id,
-            'collaterals' => [$item + ['collateral_category_id' => $categories[0]->id, 'description' => 'LM Emasku', 'quantity' => 1, 'unit' => 'pcs', 'gross_weight' => 6]],
+            'collaterals' => [$item + ['collateral_category_id' => $categories[4]->id, 'description' => 'Cincin 21K', 'quantity' => 1, 'unit' => 'pcs', 'gross_weight' => 6]],
             'customer_name' => 'Nasabah Dua Barang',
             'disbursement' => 12_000_000,
             'deviation_types' => ['ltv'],

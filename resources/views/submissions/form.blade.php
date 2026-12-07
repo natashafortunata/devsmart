@@ -43,6 +43,8 @@
               maxKarat: @js((int) config('smart.max_karat')),
               branchId: @js((string) $branchId),
               ltvRequested: @js((string) old('ltv_requested', $submission->ltv_requested)),
+              preciousMetalCategoryIds: @js($categories->where('is_precious_metal', true)->pluck('id')->map(fn ($id) => (string) $id)->values()),
+              preciousMetalKarat: @js(\App\Models\CollateralCategory::PRECIOUS_METAL_KARAT),
               stleByBranch: @js($stleByBranch),
               evaluateUrl: @js(route('submissions.evaluate')),
               csrf: @js(csrf_token()),
@@ -112,7 +114,7 @@
                                 <div class="grid gap-3 sm:grid-cols-12 sm:items-end">
                                     <div class="sm:col-span-5">
                                         <label class="form-label" :for="`collateral_category_${index}`">Kategori <span class="text-rose-500">*</span></label>
-                                        <select data-collateral-category :id="`collateral_category_${index}`" :name="`collaterals[${index}][collateral_category_id]`" x-model="item.collateral_category_id" class="form-input" required>
+                                        <select data-collateral-category :id="`collateral_category_${index}`" :name="`collaterals[${index}][collateral_category_id]`" x-model="item.collateral_category_id" @change="applyCategoryKarat(item)" class="form-input" required>
                                             <option value="">Pilih kategori</option>
                                             @foreach ($categories as $category)
                                                 <option value="{{ $category->id }}">{{ $category->name }}</option>
@@ -133,11 +135,10 @@
                                     </div>
                                     <div class="sm:col-span-2">
                                         <label class="form-label" :for="`collateral_karat_${index}`">Karatase <span class="text-rose-500">*</span></label>
-                                        <input type="number" min="1" :max="item.max_karat || maxKarat" step="1" :id="`collateral_karat_${index}`" :name="`collaterals[${index}][karat]`" x-model="item.karat" placeholder="mis. 21" class="form-input" required>
-                                    </div>
+                                        <input type="number" min="1" :max="item.max_karat || maxKarat" step="1" :id="`collateral_karat_${index}`" :name="`collaterals[${index}][karat]`" x-model="item.karat" placeholder="mis. 21" class="form-input" :class="isPreciousMetal(item) && 'bg-slate-50 text-slate-500'" :readonly="isPreciousMetal(item)" required>                                    </div>
                                     <div class="sm:col-span-2">
                                         <label class="form-label" :for="`collateral_max_karat_${index}`">Karat maks.</label>
-                                        <input type="number" min="1" max="99" step="1" :id="`collateral_max_karat_${index}`" :name="`collaterals[${index}][max_karat]`" x-model="item.max_karat" class="form-input">
+                                        <input type="number" min="1" max="99" step="1" :id="`collateral_max_karat_${index}`" :name="`collaterals[${index}][max_karat]`" x-model="item.max_karat" class="form-input" :class="isPreciousMetal(item) && 'bg-slate-50 text-slate-500'" :readonly="isPreciousMetal(item)">
                                     </div>
                                     <div class="sm:col-span-2">
                                         <label class="form-label" :for="`collateral_gross_${index}`">Berat kotor (gr) <span class="text-rose-500">*</span></label>
@@ -147,6 +148,7 @@
                                         <label class="form-label" :for="`collateral_weight_${index}`">Berat bersih (gr) <span class="text-rose-500">*</span></label>
                                         <input type="number" min="0.01" step="0.01" :max="item.gross_weight || null" :id="`collateral_weight_${index}`" :name="`collaterals[${index}][net_weight]`" x-model="item.net_weight" placeholder="mis. 8,21" class="form-input" required>
                                     </div>
+                                    <p x-show="isPreciousMetal(item)" x-cloak class="text-xs text-slate-500 sm:col-span-12">Kategori logam mulia (LM): karatase tetap {{ \App\Models\CollateralCategory::PRECIOUS_METAL_KARAT }} karat dan tidak perlu diisi.</p>
                                     <p x-show="Number(item.net_weight) > Number(item.gross_weight) && item.gross_weight !== ''" x-cloak class="form-error sm:col-span-12">Berat bersih tidak boleh lebih besar dari berat kotor.</p>
                                     <div class="sm:col-span-12">
                                         <span class="form-label">Taksiran (dihitung sistem)</span>

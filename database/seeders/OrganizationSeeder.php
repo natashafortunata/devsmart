@@ -26,9 +26,9 @@ class OrganizationSeeder extends Seeder
         }
 
         foreach ([
-            ['name' => 'LM Emasku, LM Emasku Anabul, LM BSI Gold', 'requires_karat' => false],
-            ['name' => 'LM Antam, LM Emaskita, Perhiasan Kencana Hartadinata', 'requires_karat' => false],
-            ['name' => 'LM non produk Hartadinata/Antam', 'requires_karat' => false],
+            ['name' => 'LM Emasku, LM Emasku Anabul, LM BSI Gold', 'requires_karat' => false, 'is_precious_metal' => true],
+            ['name' => 'LM Antam, LM Emaskita, Perhiasan Kencana Hartadinata', 'requires_karat' => false, 'is_precious_metal' => true],
+            ['name' => 'LM non produk Hartadinata/Antam', 'requires_karat' => false, 'is_precious_metal' => true],
             ['name' => 'Perhiasan produk Hartadinata', 'requires_karat' => false],
             ['name' => 'Perhiasan non produk Hartadinata 16-23 karat', 'requires_karat' => true],
             ['name' => 'Perhiasan non produk Hartadinata < 16 karat', 'requires_karat' => true],

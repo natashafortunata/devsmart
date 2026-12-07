@@ -23,7 +23,7 @@
                 @forelse ($categories as $category)
                     <tr x-data="{ open: false }">
                         <td class="font-mono text-xs">{{ $category->sort_order }}</td>
-                        <td class="font-medium">{{ $category->name }}</td>
+                        <td class="font-medium">{{ $category->name }}@if ($category->is_precious_metal)<span class="badge ml-2 bg-amber-50 text-amber-700 ring-amber-300">LM · {{ \App\Models\CollateralCategory::PRECIOUS_METAL_KARAT }} karat</span>@endif</td>
                                                 <td><a href="{{ route('master.deviation.index', 'ltv').'#grup-'.$category->id }}" class="{{ $category->ltv_limits_count ? 'text-brand-600' : 'text-amber-600' }} hover:underline">{{ $category->ltv_limits_count ? $category->ltv_limits_count.' baris' : 'Belum diatur' }}</a></td>
                         <td>{{ $category->submission_collaterals_count }}</td>
                         <td>@if ($category->is_active)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-300">Aktif</span>@else<span class="badge bg-slate-100 text-slate-500 ring-slate-300">Nonaktif</span>@endif</td>

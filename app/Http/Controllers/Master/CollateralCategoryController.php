@@ -46,15 +46,15 @@ class CollateralCategoryController extends Controller
     }
 
     /**
-     * Karat kini diisi untuk setiap barang (dipakai rumus taksiran), sehingga kategori tidak lagi menandai wajib karat.
+     * Karat diisi untuk setiap barang (dipakai rumus taksiran), kecuali kategori logam mulia yang karatasenya tetap 24 karat.
      *
-     * @return array{name: string, sort_order: int}
+     * @return array{name: string, sort_order: int, is_precious_metal: bool}
      */
     private function validated(Request $request): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sort_order' => ['required', 'integer', 'min:1', 'max:999'],
-        ], [], ['name' => 'nama kategori', 'sort_order' => 'nomor urut']);
+        ], [], ['name' => 'nama kategori', 'sort_order' => 'nomor urut']) + ['is_precious_metal' => $request->boolean('is_precious_metal')];
     }
 }

@@ -175,7 +175,20 @@ Alpine.data('submissionForm', (config) => ({
     withKey(item) {
         item.key = this.nextKey++;
         item.collateral_category_id = item.collateral_category_id === null ? '' : String(item.collateral_category_id);
+        this.applyCategoryKarat(item);
         return item;
+    },
+
+    /** Kategori logam mulia (LM) karatasenya tetap 24 karat. */
+    isPreciousMetal(item) {
+        return (config.preciousMetalCategoryIds ?? []).includes(String(item.collateral_category_id));
+    },
+
+    applyCategoryKarat(item) {
+        if (this.isPreciousMetal(item)) {
+            item.karat = config.preciousMetalKarat;
+            item.max_karat = config.preciousMetalKarat;
+        }
     },
 
     /** Barang jaminan bisa lebih dari satu dalam satu SBG. */
