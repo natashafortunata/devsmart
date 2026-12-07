@@ -42,6 +42,7 @@
               oneObligorLimit: @js($oneObligorLimit),
               maxKarat: @js((int) config('smart.max_karat')),
               branchId: @js((string) $branchId),
+              ltvRequested: @js((string) old('ltv_requested', $submission->ltv_requested)),
               stleByBranch: @js($stleByBranch),
               evaluateUrl: @js(route('submissions.evaluate')),
               csrf: @js(csrf_token()),
@@ -232,7 +233,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="form-label" for="disbursement">Pencairan baru / UP (Rp) <span class="text-rose-500">*</span></label>
+                            <label class="form-label" for="disbursement">Pembiayaan yang diajukan (Rp) <span class="text-rose-500">*</span></label>
                             <x-rupiah-input name="disbursement" :value="old('disbursement', $submission->disbursement)" placeholder="mis. 41.160.000" required />
                             <p class="form-hint">Limit dihitung per transaksi gadai.</p>
                         </div>
@@ -252,7 +253,7 @@
                         </div>
                         <fieldset class="min-w-0" x-show="isSelected('ltv')" :disabled="!isSelected('ltv')">
                             <label class="form-label" for="ltv_requested">LTV yang diminta (%) <span class="text-rose-500">*</span></label>
-                            <input id="ltv_requested" type="number" step="0.01" min="0" name="ltv_requested" value="{{ old('ltv_requested', $submission->ltv_requested) }}" class="form-input" :required="isSelected('ltv')" placeholder="Di atas default LTV">
+                            <input id="ltv_requested" type="number" step="0.01" min="0" name="ltv_requested" x-model="ltvRequested" class="form-input" :required="isSelected('ltv')" placeholder="Di atas default LTV">
                             <p class="form-hint">Deviasi LTV: isi LTV di atas default LTV.</p>
                             @error('ltv_requested')<p class="form-error">{{ $message }}</p>@enderror
                         </fieldset>
@@ -268,6 +269,11 @@
                             @error('rate_requested')<p class="form-error">{{ $message }}</p>@enderror
                         </fieldset>
                         <p class="text-xs text-slate-500 sm:col-span-2" x-show="!isSelected('ltv') || !isSelected('rate')">LTV dan rate yang tidak dicentang sebagai deviasi memakai nilai default.</p>
+                        <div class="sm:col-span-2">
+                            <span class="form-label">Maksimal Pembiayaan (Rp)</span>
+                            <p class="form-input bg-slate-50 font-semibold" x-text="maxFinancing === null ? '-' : formatRupiah(maxFinancing)"></p>
+                            <p class="form-hint" x-text="financingLtv ? `Total taksiran × ${formatPercent(financingLtv)} (${financingLtvIsDefault ? 'default LTV' : 'LTV yang diajukan'})` : 'Total taksiran × LTV; muncul setelah barang jaminan dan default LTV tersedia.'"></p>
+                        </div>
 
                         {{-- Biaya administrasi (SE 018) dan Deviasi Biaya Administrasi --}}
                         <fieldset class="min-w-0 rounded-2xl border border-slate-200 p-4 sm:col-span-2" x-show="isSelected('admin')" :disabled="!isSelected('admin')">

@@ -139,6 +139,34 @@ class Submission extends Model
     }
 
     /**
+     * LTV dasar Maksimal Pembiayaan: LTV yang diajukan (Deviasi LTV), selain itu default LTV.
+     *
+     * @param  float|null  $defaultLtv  Default LTV dari master bila pengajuan belum menyimpan ltv_normal (draf).
+     */
+    public function financingLtv(?float $defaultLtv = null): ?float
+    {
+        if ($this->ltv_requested !== null) {
+            return (float) $this->ltv_requested;
+        }
+
+        return $this->ltv_normal !== null ? (float) $this->ltv_normal : $defaultLtv;
+    }
+
+    /**
+     * Maksimal Pembiayaan = total taksiran × LTV (LTV yang diajukan, atau default LTV bila tidak mengajukan Deviasi LTV).
+     */
+    public function maxFinancing(?float $defaultLtv = null): ?float
+    {
+        $ltv = $this->financingLtv($defaultLtv);
+
+        if ($this->appraisal === null || $ltv === null) {
+            return null;
+        }
+
+        return round((float) $this->appraisal * $ltv / 100, 2);
+    }
+
+    /**
      * Baris "Kepada" memo sesuai urutan rute, mis. "Direktur PT. Gadai Cahaya Dana Abadi" untuk Direktur PT
      * dan "Direktur Utama PT. Gemilang Hartadinata Abadi" untuk pejabat Holding.
      *

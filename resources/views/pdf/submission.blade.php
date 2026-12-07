@@ -95,8 +95,10 @@
 </table>
 <table class="grid" style="margin-top:6px">
     <tr><th style="width:30%">Komponen</th><th>Default</th><th>Diajukan</th><th>Keterangan</th></tr>
-    <tr><td>Pencairan / UP</td><td>maks. {{ rupiah($submission->loan_limit_normal, false) }}</td><td>{{ rupiah($submission->disbursement, false) }}</td><td>{{ in_array('limit', $submission->deviation_types ?? []) ? 'Deviasi Limit Transaksi' : 'Dalam limit Kepala Cabang' }}</td></tr>
+    <tr><td>Pembiayaan yang diajukan</td><td>maks. {{ rupiah($submission->loan_limit_normal, false) }}</td><td>{{ rupiah($submission->disbursement, false) }}</td><td>{{ in_array('limit', $submission->deviation_types ?? []) ? 'Deviasi Limit Transaksi' : 'Dalam limit Kepala Cabang' }}</td></tr>
     <tr><td>Total taksiran (STLE {{ rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Dihitung dari barang jaminan</td></tr>
+    @php $defaultMaxFinancing = $submission->appraisal !== null && $submission->ltv_normal !== null ? round((float) $submission->appraisal * (float) $submission->ltv_normal / 100, 2) : null; @endphp
+    <tr><td>Maksimal Pembiayaan</td><td>{{ rupiah($defaultMaxFinancing, false) }}</td><td>{{ rupiah($submission->maxFinancing(), false) }}</td><td>Total taksiran × {{ persen($submission->financingLtv()) }} ({{ $submission->ltv_requested === null ? 'default LTV' : 'LTV yang diajukan' }})</td></tr>
     <tr><td>LTV</td><td>{{ persen($submission->ltv_normal) }}</td><td>{{ persen($submission->ltv_requested ?? $submission->ltv_normal) }}</td><td>{{ in_array('ltv', $submission->deviation_types ?? []) ? 'Deviasi LTV' : 'Normal' }}</td></tr>
     <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal) }}</td><td>{{ persen($submission->rate_requested ?? $submission->rate_normal) }}</td><td>{{ in_array('rate', $submission->deviation_types ?? []) ? 'Deviasi Rate' : 'Normal' }}</td></tr>
     <tr><td>Biaya administrasi</td><td>{{ rupiah($submission->admin_fee_normal, false) }}</td><td>{{ rupiah($submission->admin_fee_requested ?? $submission->admin_fee_normal, false) }}</td><td>{{ in_array('admin', $submission->deviation_types ?? []) ? 'Deviasi Biaya Administrasi' : 'Normal' }}</td></tr>
@@ -188,7 +190,7 @@
         <tr><td>Perusahaan / cabang</td><td>{{ $company->name }} / {{ $submission->branch->name }}</td></tr>
         <tr><td>Nasabah</td><td>{{ $submission->customer_name }}</td></tr>
         <tr><td>Perihal</td><td>{{ $submission->perihal() }}</td></tr>
-        <tr><td>Deviasi</td><td>Default LTV {{ persen($submission->ltv_normal) }}, diajukan {{ persen($submission->ltv_requested) }}; default rate {{ persen($submission->rate_normal) }}, diajukan {{ persen($submission->rate_requested ?? $submission->rate_normal) }}; pencairan {{ rupiah($submission->disbursement, false) }}@if ($submission->activeLoans->isNotEmpty()); total pinjaman aktif {{ rupiah($submission->activeLoansTotal(), false) }} ({{ $submission->activeLoans->count() }} SBG)@endif</td></tr>
+        <tr><td>Deviasi</td><td>Default LTV {{ persen($submission->ltv_normal) }}, diajukan {{ persen($submission->ltv_requested) }}; default rate {{ persen($submission->rate_normal) }}, diajukan {{ persen($submission->rate_requested ?? $submission->rate_normal) }}; pembiayaan yang diajukan {{ rupiah($submission->disbursement, false) }}@if ($submission->activeLoans->isNotEmpty()); total pinjaman aktif {{ rupiah($submission->activeLoansTotal(), false) }} ({{ $submission->activeLoans->count() }} SBG)@endif</td></tr>
         <tr><td>Persetujuan sebelumnya</td><td>{{ $sheetOneSteps->map(fn ($step) => $step->roleLabel().': '.($step->is_wet_signature ? 'tanda tangan basah di lembar 1' : ($stepStatus[$step->status] ?? $step->status)))->implode('; ') }}</td></tr>
     </table>
     <h2>Persetujuan lanjutan</h2>
@@ -223,7 +225,7 @@
     <p class="muted" style="text-align:center; margin-top:-6px">{{ in_array('one_obligor', $submission->deviation_types ?? []) ? 'Dasar Deviasi One Obligor' : 'Pinjaman aktif nasabah' }} · memo {{ $number }}</p>
     <table class="grid" style="margin-bottom:6px">
         <tr><td style="width:30%">Nama nasabah</td><td>{{ $submission->customer_name }}</td></tr>
-        <tr><td>Pinjaman baru yang diajukan</td><td>{{ rupiah($submission->disbursement, false) }} ({{ $submission->product->name }})</td></tr>
+        <tr><td>Pembiayaan yang diajukan</td><td>{{ rupiah($submission->disbursement, false) }} ({{ $submission->product->name }})</td></tr>
     </table>
     <table class="grid">
         <tr><th style="width:6%">No</th><th style="width:26%">Tanggal pencairan</th><th>Nomor SBG</th><th style="width:28%; text-align:right">Nominal pinjaman</th></tr>

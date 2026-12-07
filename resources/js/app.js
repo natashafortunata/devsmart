@@ -74,6 +74,7 @@ Alpine.data('submissionForm', (config) => ({
     maxKarat: config.maxKarat,
     oneObligorLimit: Number(config.oneObligorLimit) || 0,
     branchId: config.branchId,
+    ltvRequested: config.ltvRequested ?? '',
     evaluation: null,
     loading: false,
     timer: null,
@@ -195,6 +196,27 @@ Alpine.data('submissionForm', (config) => ({
 
     get totalAppraisal() {
         return Math.round(this.collaterals.reduce((sum, item) => sum + (this.appraisal(item) || 0), 0) * 100) / 100;
+    },
+
+    /** LTV dasar Maksimal Pembiayaan: LTV yang diajukan bila Deviasi LTV dicentang dan diisi, selain itu default LTV. */
+    get financingLtv() {
+        const requested = Number(this.ltvRequested);
+        if (this.isSelected('ltv') && requested > 0) {
+            return requested;
+        }
+        return Number(this.evaluation?.normals?.ltv) || null;
+    },
+
+    get financingLtvIsDefault() {
+        return !(this.isSelected('ltv') && Number(this.ltvRequested) > 0);
+    },
+
+    /** Maksimal Pembiayaan = total taksiran x LTV. */
+    get maxFinancing() {
+        if (!this.totalAppraisal || !this.financingLtv) {
+            return null;
+        }
+        return Math.round((this.totalAppraisal * this.financingLtv) / 100);
     },
 
     addReason() {

@@ -18,6 +18,7 @@
 - **Taksiran dihitung sistem**: taksiran barang = (karat / karat maksimal) × STLE × berat bersih, dengan STLE dari Master STLE perusahaan. Total taksiran = jumlah taksiran semua barang.
 - **Checklist jenis deviasi**: di formulir pengajuan, jenis deviasi dipilih lewat dropdown checklist (boleh lebih dari satu): Biaya Administrasi, Sewa (Rate), Limit Transaksi, LTV, dan One Obligor. Isian setiap deviasi hanya muncul bila dicentang. Sistem tetap membandingkan nilai dengan master; simpan/ajukan ditolak bila centang tidak sesuai hasil perhitungan (dicentang tetapi masih normal, atau melewati batas tetapi tidak dicentang). **STLE** tampil sebagai *Ditunda* sampai ada keputusan manajemen.
 - **Default LTV dan default rate**: nilai normal dari Master LTV dan Master Sewa ditampilkan sebagai kolom Default LTV (%) dan Default rate (%) di formulir, halaman detail, dan memo PDF. LTV dan rate yang tidak dicentang memakai nilai default tersebut.
+- **Pembiayaan yang diajukan dan Maksimal Pembiayaan**: kolom pencairan baru / UP bernama *Pembiayaan yang diajukan*. *Maksimal Pembiayaan* dihitung sistem = total taksiran × LTV yang diajukan (Deviasi LTV), atau × default LTV bila tidak mengajukan Deviasi LTV; tampil di formulir, halaman detail, dan memo PDF.
 - **Kepada** pada memo ditulis berurutan sesuai rute, mis. Direktur PT dengan nama perusahaannya dan Direktur Utama dengan nama Holding (`SMART_HOLDING_NAME`, bawaan PT. Gemilang Hartadinata Abadi).
 - **Master Peranan** (khusus Admin) punya tiga tab:
   - Jabatan wewenang.

@@ -277,7 +277,7 @@ class SubmissionController extends Controller
         ], [
             'customer_name' => 'nama nasabah',
             'deviation_types' => 'jenis deviasi',
-            'disbursement' => 'pencairan / UP',
+            'disbursement' => 'pembiayaan yang diajukan',
             'admin_fee_requested' => 'biaya administrasi yang diajukan',
             'product_id' => 'produk gadai',
             'collaterals.*.collateral_category_id' => 'kategori barang jaminan',

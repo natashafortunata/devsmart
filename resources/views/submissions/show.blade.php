@@ -184,8 +184,13 @@
                         <table class="table-base">
                             <thead><tr><th>Komponen</th><th>Default</th><th>Diajukan</th><th>Keterangan</th></tr></thead>
                             <tbody class="divide-y divide-slate-100">
-                                <tr><td>Pencairan / UP</td><td>maks. {{ rupiah($evaluation['normals']['loan_limit']) }}</td><td class="font-semibold">{{ rupiah($submission->disbursement) }}</td><td>{{ isset($evaluation['deviations']['limit']) ? 'Deviasi Limit Transaksi · '.$evaluation['deviations']['limit']['level_label'] : 'Dalam limit Kepala Cabang' }}</td></tr>
+                                <tr><td>Pembiayaan yang diajukan</td><td>maks. {{ rupiah($evaluation['normals']['loan_limit']) }}</td><td class="font-semibold">{{ rupiah($submission->disbursement) }}</td><td>{{ isset($evaluation['deviations']['limit']) ? 'Deviasi Limit Transaksi · '.$evaluation['deviations']['limit']['level_label'] : 'Dalam limit Kepala Cabang' }}</td></tr>
                                 <tr><td>Total taksiran</td><td>-</td><td class="font-semibold">{{ rupiah($submission->appraisal) }}</td><td>Dihitung dari barang jaminan</td></tr>
+                                @php
+                                    $defaultLtv = $submission->ltv_normal !== null ? (float) $submission->ltv_normal : $evaluation['normals']['ltv'];
+                                    $defaultMaxFinancing = $submission->appraisal !== null && $defaultLtv !== null ? round((float) $submission->appraisal * $defaultLtv / 100, 2) : null;
+                                @endphp
+                                <tr><td>Maksimal Pembiayaan</td><td>{{ rupiah($defaultMaxFinancing) }}</td><td class="font-semibold">{{ rupiah($submission->maxFinancing($defaultLtv)) }}</td><td>Total taksiran × {{ persen($submission->financingLtv($defaultLtv)) }} ({{ $submission->ltv_requested === null ? 'default LTV' : 'LTV yang diajukan' }})</td></tr>
                                 <tr><td>STLE</td><td>{{ rupiah($evaluation['normals']['stle']) }}</td><td class="font-semibold">{{ rupiah($submission->stle) }}</td><td>Deviasi STLE ditunda</td></tr>
                                 <tr><td>LTV</td><td>{{ persen($submission->ltv_normal ?? $evaluation['normals']['ltv']) }}</td><td class="font-semibold">{{ persen($submission->ltv_requested ?? $submission->ltv_normal ?? $evaluation['normals']['ltv']) }}@if ($submission->ltv_requested === null)<span class="ml-1 text-xs font-normal text-slate-500">(default)</span>@endif</td><td>{{ isset($evaluation['deviations']['ltv']) ? 'Deviasi LTV · '.$evaluation['deviations']['ltv']['level_label'] : 'Normal' }}</td></tr>
                                 <tr><td>Rate sewa</td><td>{{ persen($submission->rate_normal ?? $evaluation['normals']['rate']) }}</td><td class="font-semibold">{{ persen($submission->rate_requested ?? $submission->rate_normal ?? $evaluation['normals']['rate']) }}@if ($submission->rate_requested === null)<span class="ml-1 text-xs font-normal text-slate-500">(default)</span>@endif</td><td>{{ isset($evaluation['deviations']['rate']) ? 'Deviasi Rate · '.$evaluation['deviations']['rate']['level_label'] : 'Normal' }}</td></tr>
@@ -332,7 +337,7 @@
             <div class="card p-5">
                 <h3 class="font-semibold text-slate-900">Ringkasan</h3>
                 <dl class="mt-3 space-y-2 text-sm">
-                    <div class="flex justify-between gap-3"><dt class="text-slate-500">Pencairan</dt><dd class="font-semibold">{{ rupiah($submission->disbursement) }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-slate-500">Pembiayaan diajukan</dt><dd class="font-semibold">{{ rupiah($submission->disbursement) }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Level tertinggi</dt><dd class="text-right font-semibold">{{ $submission->routePosition?->name ?? $evaluation['level_label'] }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Cabang</dt><dd class="text-right">{{ $submission->branch->name }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-slate-500">Area</dt><dd class="text-right">{{ $submission->branch->area->name }}</dd></div>

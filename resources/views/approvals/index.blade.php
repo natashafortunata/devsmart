@@ -16,7 +16,7 @@
                 </div>
                 <dl class="mt-4 grid grid-cols-2 gap-2 text-xs">
                     <div><dt class="text-slate-500">Cabang</dt><dd class="font-medium">{{ $submission->branch->name }} ({{ $submission->company->code }})</dd></div>
-                    <div><dt class="text-slate-500">Pencairan</dt><dd class="font-medium">{{ rupiah($submission->disbursement) }}</dd></div>
+                    <div><dt class="text-slate-500">Pembiayaan diajukan</dt><dd class="font-medium">{{ rupiah($submission->disbursement) }}</dd></div>
                     <div><dt class="text-slate-500">LTV diminta</dt><dd class="font-medium">{{ persen($submission->ltv_requested) }}</dd></div>
                     <div><dt class="text-slate-500">Pengaju</dt><dd class="font-medium">{{ $submission->submitter?->name }}</dd></div>
                 </dl>

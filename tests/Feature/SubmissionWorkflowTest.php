@@ -480,6 +480,28 @@ class SubmissionWorkflowTest extends TestCase
         return $submission;
     }
 
+    public function test_max_financing_uses_requested_ltv_or_default_ltv(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
+        $appraisal = (float) $submission->appraisal;
+        $this->assertGreaterThan(0, $appraisal);
+
+        // Deviasi LTV diajukan: Maksimal Pembiayaan = total taksiran × LTV yang diajukan.
+        $this->assertSame(round($appraisal * 93 / 100, 2), $submission->maxFinancing());
+        $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.show', $submission))->assertOk()
+            ->assertSee('Pembiayaan yang diajukan')->assertSee('Maksimal Pembiayaan')
+            ->assertSee(rupiah(round($appraisal * 93 / 100, 2)))->assertSee('LTV yang diajukan');
+
+        // Tanpa Deviasi LTV (draf belum menyimpan default LTV): dihitung dengan default LTV dari master.
+        $submission->update(['ltv_requested' => null, 'ltv_normal' => null]);
+        $this->assertNull($submission->maxFinancing());
+        $this->assertSame(round($appraisal * 80 / 100, 2), $submission->maxFinancing(80));
+
+        $defaultLtv = app(SubmissionWorkflow::class)->evaluate($submission)['normals']['ltv'];
+        $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.show', $submission))->assertOk()
+            ->assertSee(rupiah(round($appraisal * $defaultLtv / 100, 2)))->assertSee('(default LTV)', false);
+    }
+
     public function test_submission_accepts_multiple_collaterals_and_uses_highest_ltv_level(): void
     {
         $user = $this->user('kacab.jnp');
@@ -607,7 +629,8 @@ class SubmissionWorkflowTest extends TestCase
         // Data fasilitas eksisting tidak lagi diisi (Surat Pernyataan hanya untuk Deviasi STLE yang ditunda).
         $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.create'))->assertOk()
             ->assertDontSee('Data fasilitas eksisting')->assertDontSee('existing_facility')->assertSee('4. Pinjaman aktif nasabah (One Obligor)')->assertSee('Alasan pengajuan')
-            ->assertSee('Jenis deviasi yang diajukan')->assertSee('Sewa (Rate)')->assertSee('Default LTV (%)')->assertSee('Default rate (%)')->assertSee('Ditunda');
+            ->assertSee('Jenis deviasi yang diajukan')->assertSee('Sewa (Rate)')->assertSee('Default LTV (%)')->assertSee('Default rate (%)')->assertSee('Ditunda')
+            ->assertSee('Pembiayaan yang diajukan (Rp)')->assertSee('Maksimal Pembiayaan (Rp)')->assertDontSee('Pencairan baru / UP');
 
         $this->delegateKepalaCabang('kacab.jnp', 'am.sulsel')->assertSessionHasNoErrors();
         $this->actingAs($areaManager)->get(route('submissions.create'))->assertOk()->assertSee('Cabang Jeneponto');
