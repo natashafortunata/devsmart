@@ -67,6 +67,23 @@
    php artisan schedule:work
    ```
 
+## Salinan database (dump)
+
+`database/dump/dev_smart.sql` adalah salinan database PostgreSQL `dev_smart` (format SQL biasa, `pg_dump --no-owner --no-privileges`). Isinya struktur tabel dan data: pengguna (dengan hash kata sandi), master, pengajuan, tanda tangan, dan log audit. Tabel sementara (`sessions`, `cache`, `jobs`, token reset kata sandi) hanya disalin strukturnya, tanpa isi. File unggahan (tanda tangan, lampiran, logo) ada di `storage/app` dan tidak termasuk dalam dump.
+
+Untuk memakai dump ini, buat database kosong lalu muat file-nya (sebagai pengganti `php artisan migrate --seed`):
+
+```bash
+createdb -U postgres dev_smart
+psql -U postgres -d dev_smart -f database/dump/dev_smart.sql
+```
+
+Memperbarui dump dari database lokal:
+
+```bash
+pg_dump -U postgres -d dev_smart --no-owner --no-privileges --encoding=UTF8 --exclude-table-data=sessions --exclude-table-data=cache --exclude-table-data=cache_locks --exclude-table-data=jobs --exclude-table-data=job_batches --exclude-table-data=failed_jobs --exclude-table-data=password_reset_tokens -f database/dump/dev_smart.sql
+```
+
 ## Master cabang (Gadai ERP)
 
 Perusahaan, area, dan cabang diambil dari `database/data/master_cabang_erp.csv` (ekspor *Master Cabang (Gadai ERP)*). Kode cabang ERP (mis. `C01011`) dipakai pada nomor memo `DEV/YYMM/[KODE CABANG]/XXX`. Setelah file CSV diperbarui, sinkronkan tanpa menghapus data lain:
