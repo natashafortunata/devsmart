@@ -13,6 +13,28 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AttachmentController extends Controller
 {
+    /**
+     * Batas ukuran per berkas lampiran pengajuan (KB) = 10 MB.
+     */
+    public const MAX_FILE_KB = 10240;
+
+    /**
+     * Batas total satu kali unggah, mengikuti post_max_size PHP (dikurangi ruang untuk isian formulir lain).
+     */
+    public static function maxRequestBytes(): int
+    {
+        $value = trim((string) ini_get('post_max_size'));
+        $bytes = (int) $value;
+        $bytes *= match (strtoupper(substr($value, -1))) {
+            'G' => 1024 ** 3,
+            'M' => 1024 ** 2,
+            'K' => 1024,
+            default => 1,
+        };
+
+        return $bytes > 0 ? $bytes - 64 * 1024 : PHP_INT_MAX;
+    }
+
     public function store(Request $request, Submission $submission): RedirectResponse
     {
         $this->ensureCanManage($request, $submission);
@@ -20,8 +42,8 @@ class AttachmentController extends Controller
         $data = $request->validate([
             'type' => ['required', Rule::enum(AttachmentType::class)],
             'files' => ['required', 'array', 'min:1'],
-            'files.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
-        ], ['files.required' => 'Pilih minimal satu berkas.'], ['files.*' => 'berkas']);
+            'files.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:'.self::MAX_FILE_KB],
+        ], ['files.required' => 'Pilih minimal satu berkas.', 'files.*.max' => 'Ukuran setiap berkas maksimal 10 MB.'], ['files.*' => 'berkas']);
 
         foreach ($request->file('files') as $file) {
             $submission->attachments()->create([

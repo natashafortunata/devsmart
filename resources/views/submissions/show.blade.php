@@ -261,6 +261,9 @@
                                 <p class="text-sm font-semibold">{{ $type->label() }}</p>
                                 <span class="text-[11px] font-semibold {{ $type->isRequired() ? 'text-rose-600' : 'text-slate-400' }}">{{ $type->isRequired() ? 'Wajib' : 'Opsional' }}</span>
                             </div>
+                            @if ($type === \App\Enums\AttachmentType::FotoJaminan)
+                                <p class="mt-0.5 text-[11px] text-slate-500">Boleh lebih dari satu foto{{ $files->count() > 1 ? ' ('.$files->count().' foto)' : '' }}; semua dicetak dalam satu lembar lampiran.</p>
+                            @endif
                             <ul class="mt-2 space-y-1.5">
                                 @forelse ($files as $file)
                                     <li class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs">
@@ -278,9 +281,11 @@
                 </div>
 
                 @if ($canEdit)
-                    <form method="POST" action="{{ route('attachments.store', $submission) }}" enctype="multipart/form-data" class="mt-6 rounded-2xl bg-slate-50 p-4" x-data="dropzone()">
+                    <form method="POST" action="{{ route('attachments.store', $submission) }}" enctype="multipart/form-data" class="mt-6 rounded-2xl bg-slate-50 p-4"
+                          x-data="dropzone({{ \App\Http\Controllers\AttachmentController::MAX_FILE_KB * 1024 }}, {{ \App\Http\Controllers\AttachmentController::maxRequestBytes() }})" @submit="submit($event)">
                         @csrf
                         <p class="text-sm font-semibold">Unggah lampiran</p>
+                        <p class="form-hint mt-0.5">Boleh memilih beberapa berkas sekaligus. Foto barang jaminan lebih dari satu dicetak bersama dalam satu lembar lampiran PDF.</p>
                         <div class="mt-3 grid gap-3 sm:grid-cols-3">
                             <select name="type" class="form-input">
                                 @foreach ($attachmentTypes as $type)<option value="{{ $type->value }}">{{ $type->label() }}</option>@endforeach
@@ -289,11 +294,12 @@
                                    :class="dragging ? 'border-brand-500 bg-brand-50' : 'border-slate-300 bg-white'"
                                    class="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-3 py-3 text-center text-xs text-slate-500 sm:col-span-2">
                                 <input type="file" name="files[]" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" class="hidden" x-ref="input" @change="pick($event)">
-                                <span x-show="files.length === 0">Tarik berkas ke sini atau <span class="font-semibold text-brand-600">pilih berkas</span> (JPG, PNG, PDF, maks. 10 MB)</span>
+                                <span x-show="files.length === 0">Tarik berkas ke sini atau <span class="font-semibold text-brand-600">pilih berkas</span> (JPG, PNG, PDF, maks. 10 MB per berkas)</span>
                                 <span x-show="files.length > 0" class="font-medium text-slate-700" x-text="files.join(', ')"></span>
                             </label>
                         </div>
-                        <div class="mt-3 text-right"><button class="btn btn-primary btn-sm">Unggah</button></div>
+                        <p x-show="error" x-cloak x-text="error" class="mt-2 text-xs font-medium text-rose-600"></p>
+                        <div class="mt-3 text-right"><button class="btn btn-primary btn-sm" :disabled="error !== ''">Unggah</button></div>
                     </form>
                 @endif
             </div>
@@ -376,6 +382,7 @@
                         <form method="POST" action="{{ route('archive.wet-signature', $submission) }}" enctype="multipart/form-data" class="mt-3 space-y-2">
                             @csrf
                             <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700">
+                            <p class="form-hint">PDF, JPG, atau PNG, maks. 10 MB.</p>
                             <button class="btn btn-primary w-full">{{ $submission->wet_signature_path ? 'Ganti hasil pindai' : 'Unggah hasil pindai' }}</button>
                         </form>
                     @endif

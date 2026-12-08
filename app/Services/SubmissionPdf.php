@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AttachmentType;
 use App\Models\Submission;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
@@ -47,14 +48,6 @@ class SubmissionPdf
             $qrCodes[$signature->id] = $this->signatures->qrDataUri($this->signatures->verificationUrl($signature));
         }
 
-        $imageAttachments = $submission->attachments
-            ->filter(fn ($attachment) => $attachment->isImage() && Storage::exists($attachment->path))
-            ->map(fn ($attachment) => [
-                'label' => $attachment->type->label(),
-                'name' => $attachment->original_name,
-                'data' => 'data:'.$attachment->mime.';base64,'.base64_encode(Storage::get($attachment->path)),
-            ])->values();
-
         $otherAttachments = $submission->attachments->reject(fn ($attachment) => $attachment->isImage())->values();
 
         return Pdf::loadView('pdf.submission', [
@@ -64,8 +57,63 @@ class SubmissionPdf
             'submitterSignature' => $submitterSignature,
             'signatureImages' => $signatureImages,
             'qrCodes' => $qrCodes,
-            'imageAttachments' => $imageAttachments,
+            'attachmentPages' => $this->attachmentPages($submission),
             'otherAttachments' => $otherAttachments,
         ])->setPaper('a4')->output();
+    }
+
+    /**
+     * Lembar lampiran gambar. Setiap gambar mendapat satu lembar, kecuali foto barang jaminan:
+     * semua fotonya digabung dalam satu lembar (grid) di posisi foto pertama.
+     *
+     * @return list<array{label: string, columns: int, max_height: int, images: list<array{name: string, data: string}>}>
+     */
+    public function attachmentPages(Submission $submission): array
+    {
+        $pages = [];
+        $collateralPage = null;
+
+        foreach ($submission->attachments as $attachment) {
+            if (! $attachment->isImage() || ! Storage::exists($attachment->path)) {
+                continue;
+            }
+
+            $image = [
+                'name' => $attachment->original_name,
+                'data' => 'data:'.$attachment->mime.';base64,'.base64_encode(Storage::get($attachment->path)),
+            ];
+
+            if ($attachment->type === AttachmentType::FotoJaminan) {
+                if ($collateralPage === null) {
+                    $collateralPage = count($pages);
+                    $pages[] = ['label' => $attachment->type->label(), 'images' => []];
+                }
+                $pages[$collateralPage]['images'][] = $image;
+
+                continue;
+            }
+
+            $pages[] = ['label' => $attachment->type->label(), 'images' => [$image]];
+        }
+
+        return array_map(fn (array $page) => $page + self::gridFor(count($page['images'])), $pages);
+    }
+
+    /**
+     * Ukuran grid agar semua gambar muat di satu halaman A4: 1 gambar penuh, 2–4 gambar dua kolom,
+     * lebih dari itu tiga kolom; tinggi gambar dibagi rata per baris.
+     *
+     * @return array{columns: int, max_height: int}
+     */
+    public static function gridFor(int $count): array
+    {
+        $columns = match (true) {
+            $count <= 1 => 1,
+            $count <= 4 => 2,
+            default => 3,
+        };
+        $rows = (int) ceil(max($count, 1) / $columns);
+
+        return ['columns' => $columns, 'max_height' => $rows === 1 && $columns === 1 ? 640 : intdiv(900, $rows) - 24];
     }
 }

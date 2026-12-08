@@ -399,18 +399,44 @@ Alpine.data('themeToggle', () => ({
 /**
  * Area unggah lampiran dengan drag & drop.
  */
-Alpine.data('dropzone', () => ({
+/**
+ * Unggah lampiran: setiap berkas maks. maxFileBytes (10 MB) dan total satu kali unggah maks. maxTotalBytes
+ * (batas server). Dicek di browser agar pengguna tidak menunggu unggahan yang pasti ditolak.
+ */
+Alpine.data('dropzone', (maxFileBytes = 10 * 1024 * 1024, maxTotalBytes = Infinity) => ({
     dragging: false,
     files: [],
+    error: '',
 
     pick(event) {
-        this.files = Array.from(event.target.files).map((file) => file.name);
+        this.check(event.target.files);
     },
 
     drop(event) {
         this.dragging = false;
         this.$refs.input.files = event.dataTransfer.files;
-        this.files = Array.from(event.dataTransfer.files).map((file) => file.name);
+        this.check(event.dataTransfer.files);
+    },
+
+    check(fileList) {
+        const files = Array.from(fileList);
+        const megabytes = (bytes) => Math.floor(bytes / 1024 / 1024);
+        const tooBig = files.filter((file) => file.size > maxFileBytes).map((file) => file.name);
+        const total = files.reduce((sum, file) => sum + file.size, 0);
+
+        this.files = files.map((file) => file.name);
+        this.error = '';
+        if (tooBig.length > 0) {
+            this.error = `Melebihi ${megabytes(maxFileBytes)} MB: ${tooBig.join(', ')}. Perkecil atau pilih berkas lain.`;
+        } else if (total > maxTotalBytes) {
+            this.error = `Total ${megabytes(total)} MB melebihi batas satu kali unggah (${megabytes(maxTotalBytes)} MB). Unggah berkas secara bertahap.`;
+        }
+    },
+
+    submit(event) {
+        if (this.error !== '') {
+            event.preventDefault();
+        }
     },
 }));
 

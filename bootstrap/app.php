@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\AttachmentController;
 use App\Http\Middleware\EnsureMenuAccess;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\RecordUserActivity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -28,4 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // Unggahan melebihi post_max_size PHP: kembali ke halaman sebelumnya dengan pesan, bukan halaman error 413.
+        $exceptions->render(fn (PostTooLargeException $exception, Request $request) => $request->expectsJson() ? null : back()->withErrors([
+            'files' => 'Total ukuran berkas terlalu besar untuk satu kali unggah (maks. '.intdiv(AttachmentController::maxRequestBytes(), 1024 * 1024).' MB). Unggah berkas secara bertahap.',
+        ]));
     })->create();

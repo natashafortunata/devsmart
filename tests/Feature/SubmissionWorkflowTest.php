@@ -14,6 +14,7 @@ use App\Models\Submission;
 use App\Models\User;
 use App\Services\ApprovalRouter;
 use App\Services\DeviationEvaluator;
+use App\Services\SubmissionPdf;
 use App\Services\SubmissionWorkflow;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
@@ -82,6 +83,45 @@ class SubmissionWorkflowTest extends TestCase
             ->assertSessionHasNoErrors();
         Storage::assertMissing($storedPath);
         Storage::assertExists($signature->image_path);
+    }
+
+    public function test_multiple_collateral_photos_share_one_attachment_page_and_uploads_are_limited_to_10_mb(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+
+        // Beberapa foto barang jaminan sekaligus; 10 MB per berkas diterima.
+        $this->actingAs($kacab)->post(route('attachments.store', $submission), ['type' => 'foto_jaminan', 'files' => [
+            UploadedFile::fake()->image('jaminan-2.jpg', 60, 40),
+            UploadedFile::fake()->image('jaminan-3.jpg', 60, 40)->size(10240),
+        ]])->assertSessionHasNoErrors();
+        $this->assertCount(3, $submission->attachments()->where('type', 'foto_jaminan')->get());
+
+        // Di atas 10 MB ditolak.
+        $this->actingAs($kacab)->post(route('attachments.store', $submission), ['type' => 'foto_jaminan', 'files' => [
+            UploadedFile::fake()->image('besar.jpg', 60, 40)->size(10241),
+        ]])->assertSessionHasErrors(['files.0' => 'Ukuran setiap berkas maksimal 10 MB.']);
+
+        // Melebihi batas total unggah server: kembali dengan pesan, bukan halaman error.
+        $this->actingAs($kacab)->from(route('submissions.show', $submission))
+            ->call('POST', route('attachments.store', $submission), [], [], [], ['CONTENT_LENGTH' => 1024 ** 3])
+            ->assertRedirect(route('submissions.show', $submission))
+            ->assertSessionHasErrors('files');
+
+        // PDF: semua foto barang jaminan dalam satu lembar; lampiran gambar lain tetap satu lembar per gambar.
+        $pages = collect(app(SubmissionPdf::class)->attachmentPages($submission->fresh('attachments')));
+        $collateralPages = $pages->where('label', 'Foto barang jaminan');
+        $this->assertCount(1, $collateralPages);
+        $this->assertCount(3, $collateralPages->first()['images']);
+        $this->assertSame(2, $collateralPages->first()['columns']);
+        $this->assertCount(count(AttachmentType::required()), $pages);
+        $this->assertTrue($pages->where('label', '!=', 'Foto barang jaminan')->every(fn (array $page) => count($page['images']) === 1));
+
+        $this->assertSame(['columns' => 1, 'max_height' => 640], SubmissionPdf::gridFor(1));
+        $this->assertSame(3, SubmissionPdf::gridFor(9)['columns']);
+
+        $this->actingAs($kacab)->get(route('submissions.show', $submission))->assertSee('(3 foto); semua dicetak dalam satu lembar lampiran.', false);
+        $this->actingAs($kacab)->get(route('submissions.pdf', $submission))->assertOk();
     }
 
     public function test_submitter_can_use_stored_signature_or_draw(): void
@@ -153,7 +193,7 @@ class SubmissionWorkflowTest extends TestCase
             'sheetOneSteps' => $submission->steps->where('sheet', 1)->values(),
             'sheetTwoSteps' => $submission->steps->where('sheet', 2)->values(),
             'submitterSignature' => null, 'signatureImages' => [], 'qrCodes' => [],
-            'imageAttachments' => collect(), 'otherAttachments' => collect(),
+            'attachmentPages' => [], 'otherAttachments' => collect(),
         ])->render();
         $this->assertStringContainsString('MEMO DINAS DEVIASI', $memo);
         $this->assertStringContainsString(': Pengajuan Deviasi LTV', $memo);
@@ -455,7 +495,7 @@ class SubmissionWorkflowTest extends TestCase
             'sheetOneSteps' => $submission->steps->where('sheet', 1)->values(),
             'sheetTwoSteps' => $submission->steps->where('sheet', 2)->values(),
             'submitterSignature' => null, 'signatureImages' => [], 'qrCodes' => [],
-            'imageAttachments' => collect(), 'otherAttachments' => collect(),
+            'attachmentPages' => [], 'otherAttachments' => collect(),
         ])->render();
         $this->assertStringContainsString('LAMPIRAN · RINCIAN PINJAMAN AKTIF NASABAH', $memo);
         $this->assertStringContainsString('Dasar Deviasi One Obligor', $memo);

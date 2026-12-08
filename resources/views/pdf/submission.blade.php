@@ -37,6 +37,9 @@
         .page-break { page-break-before: always; }
         .status { font-weight: bold; font-size: 10.5px; margin-top: 8px; }
         .attachment img { max-width: 100%; max-height: 640px; }
+        .photo-grid { table-layout: fixed; }
+        .photo-grid td { padding: 4px; text-align: center; vertical-align: top; font-size: 8px; }
+        .photo-grid img { max-width: 100%; }
         .draft { position: fixed; top: 300px; left: 60px; font-size: 90px; color: rgba(0,0,0,0.06); transform: rotate(-35deg); }
     </style>
 </head>
@@ -236,11 +239,29 @@
     </table>
 @endif
 @if ($submission->attachments->isNotEmpty())
-    @foreach ($imageAttachments as $attachment)
+    @foreach ($attachmentPages as $page)
         <div class="page-break"></div>
-        <h1>LAMPIRAN {{ $loop->iteration }} · {{ strtoupper($attachment['label']) }}</h1>
-        <p class="muted" style="text-align:center">{{ $attachment['name'] }}</p>
-        <div class="attachment" style="text-align:center"><img src="{{ $attachment['data'] }}"></div>
+        <h1>LAMPIRAN {{ $loop->iteration }} · {{ strtoupper($page['label']) }}</h1>
+        @if (count($page['images']) === 1)
+            <p class="muted" style="text-align:center">{{ $page['images'][0]['name'] }}</p>
+            <div class="attachment" style="text-align:center"><img src="{{ $page['images'][0]['data'] }}"></div>
+        @else
+            {{-- Beberapa foto barang jaminan dalam satu lembar. --}}
+            <p class="muted" style="text-align:center">{{ count($page['images']) }} foto</p>
+            <table class="photo-grid">
+                @foreach (array_chunk($page['images'], $page['columns']) as $row)
+                    <tr>
+                        @foreach ($row as $image)
+                            <td style="width:{{ floor(100 / $page['columns']) }}%">
+                                <img src="{{ $image['data'] }}" style="max-height:{{ $page['max_height'] }}px">
+                                <div class="muted">{{ $image['name'] }}</div>
+                            </td>
+                        @endforeach
+                        @for ($i = count($row); $i < $page['columns']; $i++)<td style="width:{{ floor(100 / $page['columns']) }}%"></td>@endfor
+                    </tr>
+                @endforeach
+            </table>
+        @endif
     @endforeach
     @if ($otherAttachments->isNotEmpty())
         <div class="page-break"></div>
