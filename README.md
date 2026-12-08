@@ -5,7 +5,8 @@
 ## Fitur
 
 - **Pengajuan**: draf oleh Teller/Kepala Cabang, evaluasi deviasi langsung dari master, lampiran wajib, alasan bertingkat.
-- **Approval berjenjang**: Area Manager → Direktur PT (jika sampai level Direktur Utama) → GM Sales & Distribution → Direktur Utama (+ Direktur Keuangan bersamaan pada level tertinggi). Setujui memakai tanda tangan (digambar atau diunggah) + kata sandi; Revisi dan Tolak tanpa kata sandi. Akun dikunci setelah 3 kali salah kata sandi.
+- **Approval berjenjang**: Area Manager → Direktur PT (jika sampai level Direktur Utama) → GM Sales & Distribution → Direktur Utama (+ Direktur Keuangan bersamaan pada level tertinggi). Setujui memakai tanda tangan tersimpan di profil + kata sandi; Revisi dan Tolak tanpa kata sandi. Akun dikunci setelah 3 kali salah kata sandi.
+- **Tanda tangan tersimpan**: setiap pengguna menyimpan satu gambar tanda tangan (JPG/PNG) di menu **Profil**, atau Admin mengunggahnya di Master Pengguna (daftar pengguna menandai yang belum punya: *Belum ada TTD*). Approver selalu menandatangani dengan tanda tangan tersimpan; tanpa tanda tangan tersimpan, tombol Setujui tidak dapat dipakai. Pengaju (Kepala Cabang atau penerima delegasinya) memilih tanda tangan tersimpan atau **menggambar** langsung saat Ajukan. Setiap penandatanganan menyalin gambarnya, sehingga mengganti tanda tangan di profil tidak mengubah dokumen yang sudah ditandatangani.
 - **Direktur PT tanpa akses** (GHTS): dilewati di sistem, tanda tangan basah di lembar 1, hasil pindai diunggah Admin ke arsip.
 - **PDF final tiga lembar**: memo, persetujuan lanjutan (Holding), lampiran; setiap tanda tangan memiliki QR yang dapat diverifikasi publik di `/verifikasi/{kode}`.
 - **Arsip**: pencarian (nomor memo, nomor SBG, cabang, jenis deviasi, status, tanggal), log unduhan, nomor SBG setelah disetujui, pengingat harian SBG, pengingat unduh dokumen final setiap 5 jam sampai diunduh (`SMART_ARCHIVE_REMINDER_HOURS`), penghapusan arsip 1 tahun.

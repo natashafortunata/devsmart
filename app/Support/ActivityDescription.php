@@ -68,6 +68,7 @@ class ActivityDescription
         'notifications.read-all' => 'Menandai semua notifikasi sudah dibaca',
         'profile.edit' => 'Membuka menu Profil',
         'profile.password' => 'Mengganti kata sandi',
+        'profile.signature' => 'Mengunggah tanda tangan tersimpan',
         'master.users.unlock' => 'Membuka kunci akun Master Pengguna',
         'master.roles.permissions' => 'Mengubah hak akses menu Master Peranan',
         'master.roles.positions.store' => 'Menambah jabatan wewenang Master Peranan',

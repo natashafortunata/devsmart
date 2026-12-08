@@ -52,8 +52,8 @@
                 @endif
                 @if ($canSubmit)
                     @if ($missing === [])
-                        <x-signature-modal :action="route('submissions.submit', $submission)" title="Ajukan dan tanda tangani" button="Ajukan pengajuan"
-                                           description="Tanda tangan dan kata sandi Anda menjadi persetujuan sebagai pengaju (Diajukan oleh)." />
+                        <x-signature-modal :action="route('submissions.submit', $submission)" title="Ajukan dan tanda tangani" button="Ajukan pengajuan" :allowDraw="true"
+                                           description="Tanda tangan dan kata sandi Anda menjadi persetujuan sebagai pengaju (Diajukan oleh). Pakai tanda tangan tersimpan atau gambar langsung." />
                     @else
                         <button class="btn btn-primary" disabled title="Lengkapi kekurangan terlebih dahulu">Ajukan pengajuan</button>
                     @endif
@@ -86,7 +86,7 @@
             <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div>
                     <p class="text-sm font-semibold text-amber-800">Menunggu keputusan Anda sebagai {{ $actionableStep->roleLabel() }}</p>
-                    <p class="mt-1 text-sm text-slate-600">Setujui dengan tanda tangan dan kata sandi. Kembalikan untuk revisi dan Tolak tidak memerlukan kata sandi.</p>
+                    <p class="mt-1 text-sm text-slate-600">Setujui dengan tanda tangan tersimpan dan kata sandi. Kembalikan untuk revisi dan Tolak tidak memerlukan kata sandi.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <x-note-modal :action="route('approvals.return', $actionableStep)" title="Kembalikan untuk revisi" button="Kembalikan" buttonClass="btn btn-warning" label="Catatan revisi untuk cabang"
@@ -94,7 +94,7 @@
                     <x-note-modal :action="route('approvals.reject', $actionableStep)" title="Tolak pengajuan" button="Tolak" buttonClass="btn btn-danger" label="Alasan penolakan"
                                   description="Penolakan menghentikan pengajuan dan langsung diarsipkan." />
                     <x-signature-modal :action="route('approvals.approve', $actionableStep)" title="Setujui pengajuan" button="Setujui" buttonClass="btn btn-success"
-                                       description="Tanda tangan, barcode/QR, dan timestamp Anda dicetak pada kolom persetujuan.">
+                                       description="Tanda tangan tersimpan di profil Anda, barcode/QR, dan timestamp dicetak pada kolom persetujuan.">
                         <div>
                             <label class="form-label">Catatan persetujuan (opsional)</label>
                             <textarea name="note" rows="2" class="form-input"></textarea>

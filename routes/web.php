@@ -36,6 +36,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::post('/profil/tanda-tangan', [ProfileController::class, 'updateSignature'])->name('profile.signature');
 
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifikasi/baca-semua', [NotificationController::class, 'readAll'])->name('notifications.read-all');

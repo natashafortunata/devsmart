@@ -35,6 +35,87 @@ class SubmissionWorkflowTest extends TestCase
 
         Storage::fake();
         $this->seed([DatabaseSeeder::class, DemoUserSeeder::class]);
+
+        // Setiap pengguna demo punya tanda tangan tersimpan (dipakai approver).
+        foreach (User::all() as $user) {
+            $path = 'user-signatures/'.$user->username.'.png';
+            Storage::put($path, base64_decode(substr(self::SIGNATURE, strlen('data:image/png;base64,'))));
+            $user->forceFill(['signature_path' => $path])->save();
+        }
+    }
+
+    public function test_approver_signs_with_stored_signature_only(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+        $this->submit($submission, 'kacab.jnp');
+        $areaManager = $this->user('am.sulsel');
+        $submission->refresh();
+        $step = $submission->steps->where('sequence', $submission->current_sequence)->firstWhere('status', ApprovalStep::STATUS_WAITING);
+
+        // Tanpa tanda tangan tersimpan: tidak dapat menyetujui, percobaan kata sandi tidak terpakai.
+        $areaManager->forceFill(['signature_path' => null])->save();
+        $this->actingAs($areaManager)->get(route('submissions.show', $submission))
+            ->assertSee('Belum ada tanda tangan tersimpan')
+            ->assertDontSee('Gambar tanda tangan di sini');
+        $this->actingAs($areaManager)
+            ->post(route('approvals.approve', $step), ['password' => 'password', 'signature_source' => 'draw', 'signature_data' => self::SIGNATURE])
+            ->assertSessionHasErrors('signature');
+        $this->assertSame(ApprovalStep::STATUS_WAITING, $step->fresh()->status);
+        $this->assertSame(0, $areaManager->fresh()->failed_attempts);
+
+        // Unggah tanda tangan di Profil, lalu menyetujui memakai salinan tanda tangan tersebut.
+        $this->actingAs($areaManager)
+            ->post(route('profile.signature'), ['signature_file' => UploadedFile::fake()->image('ttd.png', 300, 120)])
+            ->assertSessionHasNoErrors();
+        $storedPath = $areaManager->fresh()->signature_path;
+        Storage::assertExists($storedPath);
+        $this->actingAs($areaManager)->get(route('submissions.show', $submission))->assertSee('Tanda tangan tersimpan di profil Anda');
+
+        $this->approveCurrentStep($submission, 'am.sulsel');
+        $signature = $submission->fresh()->signatures()->where('approval_step_id', $step->id)->firstOrFail();
+        $this->assertNotSame($storedPath, $signature->image_path);
+        Storage::assertExists($signature->image_path);
+
+        // Mengganti tanda tangan di Profil tidak mengubah dokumen yang sudah ditandatangani.
+        $this->actingAs($areaManager)
+            ->post(route('profile.signature'), ['signature_file' => UploadedFile::fake()->image('ttd-baru.jpg', 300, 120)])
+            ->assertSessionHasNoErrors();
+        Storage::assertMissing($storedPath);
+        Storage::assertExists($signature->image_path);
+    }
+
+    public function test_submitter_can_use_stored_signature_or_draw(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+
+        $this->actingAs($kacab)->get(route('submissions.show', $submission))
+            ->assertSee('Gambar tanda tangan di sini')
+            ->assertSee('Tanda tangan tersimpan di profil Anda');
+
+        $this->actingAs($kacab)
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_source' => 'stored'])
+            ->assertSessionHasNoErrors();
+
+        $signature = $submission->fresh()->signatures()->where('action', 'mengajukan')->firstOrFail();
+        $this->assertNotSame($kacab->signature_path, $signature->image_path);
+        $this->assertSame(Storage::get($kacab->signature_path), Storage::get($signature->image_path));
+    }
+
+    public function test_admin_uploads_stored_signature_in_user_master(): void
+    {
+        $user = $this->user('gm.sd');
+        $user->forceFill(['signature_path' => null])->save();
+
+        $this->actingAs($this->user('admin'))->get(route('master.users.index'))->assertSee('Belum ada TTD');
+        $this->actingAs($this->user('admin'))->put(route('master.users.update', $user), [
+            'name' => $user->name, 'username' => $user->username, 'role' => $user->role->value, 'position' => $user->position,
+            'is_active' => 1, 'signature_file' => UploadedFile::fake()->image('ttd.png', 300, 120),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue($user->fresh()->hasStoredSignature());
+        Storage::assertExists($user->fresh()->signature_path);
+        $this->actingAs($this->user('admin'))->get(route('master.users.edit', $user))->assertSee('alt="Tanda tangan tersimpan"', false);
     }
 
     public function test_ltv_deviation_for_ghts_goes_through_holding_and_needs_wet_signature(): void
@@ -42,7 +123,7 @@ class SubmissionWorkflowTest extends TestCase
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
 
         $this->actingAs($this->user('kacab.jnp'))
-            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_data' => self::SIGNATURE])
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_source' => 'draw', 'signature_data' => self::SIGNATURE])
             ->assertRedirect(route('submissions.show', $submission));
 
         $submission->refresh();
@@ -376,7 +457,7 @@ class SubmissionWorkflowTest extends TestCase
         foreach (['am.sulsel' => 'area_manager', 'gm.sd' => 'gm_sd', 'dirut' => 'direktur_utama', 'dirkeu' => 'direktur_keuangan'] as $username => $role) {
             $step = $submission->steps()->get()->first(fn (ApprovalStep $step) => $step->role->value === $role);
             $this->actingAs($this->user($username))
-                ->post(route('approvals.approve', $step), ['password' => 'password', 'signature_data' => self::SIGNATURE, 'note' => 'Setuju.'])
+                ->post(route('approvals.approve', $step), ['password' => 'password', 'note' => 'Setuju.'])
                 ->assertSessionHasNoErrors();
         }
 
@@ -391,10 +472,10 @@ class SubmissionWorkflowTest extends TestCase
         $kacab = $this->user('kacab.jnp');
 
         foreach (range(1, 2) as $attempt) {
-            $this->actingAs($kacab)->post(route('submissions.submit', $submission), ['password' => 'salah', 'signature_data' => self::SIGNATURE])
+            $this->actingAs($kacab)->post(route('submissions.submit', $submission), ['password' => 'salah', 'signature_source' => 'draw', 'signature_data' => self::SIGNATURE])
                 ->assertSessionHasErrors(['password' => "Salah kata sandi {$attempt}/3 kali, akun akan terkunci."]);
         }
-        $this->actingAs($kacab)->post(route('submissions.submit', $submission), ['password' => 'salah', 'signature_data' => self::SIGNATURE]);
+        $this->actingAs($kacab)->post(route('submissions.submit', $submission), ['password' => 'salah', 'signature_source' => 'draw', 'signature_data' => self::SIGNATURE]);
 
         $this->assertTrue($kacab->fresh()->isLocked());
         $this->assertSame(SubmissionStatus::Draf, $submission->fresh()->status);
@@ -405,7 +486,7 @@ class SubmissionWorkflowTest extends TestCase
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 105);
 
         $this->actingAs($this->user('kacab.jnp'))
-            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_data' => self::SIGNATURE])
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_source' => 'draw', 'signature_data' => self::SIGNATURE])
             ->assertSessionHasErrors('requirements');
     }
 
@@ -635,7 +716,7 @@ class SubmissionWorkflowTest extends TestCase
         $submission = $this->createReadySubmission('penaksir.jnp', ltv: 93);
 
         $this->actingAs($this->user('penaksir.jnp'))
-            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_data' => self::SIGNATURE])
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_source' => 'draw', 'signature_data' => self::SIGNATURE])
             ->assertForbidden();
 
         $this->delegateKepalaCabang('kacab.jnp', 'penaksir.jnp')->assertSessionHasNoErrors();
@@ -696,7 +777,7 @@ class SubmissionWorkflowTest extends TestCase
     private function submit(Submission $submission, string $username): void
     {
         $this->actingAs($this->user($username))
-            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_data' => self::SIGNATURE])
+            ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_source' => 'draw', 'signature_data' => self::SIGNATURE])
             ->assertSessionHasNoErrors();
     }
 
@@ -707,7 +788,7 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertNotNull($step, 'Tidak ada langkah yang menunggu untuk '.$username);
 
         $this->actingAs($this->user($username))
-            ->post(route('approvals.approve', $step), ['password' => 'password', 'signature_data' => self::SIGNATURE, 'note' => 'Setuju.'])
+            ->post(route('approvals.approve', $step), ['password' => 'password', 'note' => 'Setuju.'])
             ->assertSessionHasNoErrors();
     }
 

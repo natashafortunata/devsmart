@@ -46,20 +46,48 @@ class SignatureService
     }
 
     /**
-     * Menyimpan tanda tangan yang digambar (data URL PNG) atau diunggah, lalu membuat catatan tanda tangan.
+     * Menyimpan (atau mengganti) tanda tangan tersimpan milik pengguna. File lama dihapus.
+     */
+    public function storeUserSignature(User $user, UploadedFile $file): void
+    {
+        $oldPath = $user->signature_path;
+        $path = $file->storeAs('user-signatures', Str::uuid().'.'.$file->extension());
+
+        $user->forceFill(['signature_path' => $path])->save();
+
+        if (filled($oldPath) && $oldPath !== $path) {
+            Storage::delete($oldPath);
+        }
+    }
+
+    public function userSignatureDataUri(User $user): ?string
+    {
+        return $user->hasStoredSignature() ? $this->imageDataUri($user->signature_path) : null;
+    }
+
+    /**
+     * Membuat catatan tanda tangan. Tanpa gambar (null) dipakai tanda tangan tersimpan pengguna;
+     * gambar di layar (data URL PNG) hanya untuk pengaju. Gambar selalu disalin agar dokumen
+     * yang sudah ditandatangani tidak berubah bila tanda tangan di profil diganti.
      *
      * @throws ValidationException
      */
-    public function sign(Submission $submission, User $user, string $action, ?string $drawnSignature, ?UploadedFile $uploadedSignature, ?ApprovalStep $step = null): Signature
+    public function sign(Submission $submission, User $user, string $action, ?string $drawnSignature, ?ApprovalStep $step = null): Signature
     {
-        $path = 'signatures/'.Str::uuid().'.png';
+        if ($drawnSignature !== null) {
+            if (! preg_match('/^data:image\/png;base64,(.+)$/', $drawnSignature, $matches)) {
+                throw ValidationException::withMessages(['signature' => 'Tanda tangan yang digambar tidak valid. Gambar ulang tanda tangan.']);
+            }
 
-        if ($uploadedSignature !== null) {
-            $path = $uploadedSignature->storeAs('signatures', Str::uuid().'.'.$uploadedSignature->extension());
-        } elseif ($drawnSignature !== null && preg_match('/^data:image\/png;base64,(.+)$/', $drawnSignature, $matches)) {
+            $path = 'signatures/'.Str::uuid().'.png';
             Storage::put($path, base64_decode($matches[1]));
         } else {
-            throw ValidationException::withMessages(['signature' => 'Tanda tangan wajib digambar atau diunggah.']);
+            if (! $user->hasStoredSignature() || ! Storage::exists($user->signature_path)) {
+                throw ValidationException::withMessages(['signature' => self::missingStoredSignatureMessage()]);
+            }
+
+            $path = 'signatures/'.Str::uuid().'.'.pathinfo($user->signature_path, PATHINFO_EXTENSION);
+            Storage::copy($user->signature_path, $path);
         }
 
         return Signature::create([
@@ -73,6 +101,11 @@ class SignatureService
             'verification_code' => Str::upper(Str::random(24)),
             'signed_at' => now(),
         ]);
+    }
+
+    public static function missingStoredSignatureMessage(): string
+    {
+        return 'Belum ada tanda tangan tersimpan. Unggah tanda tangan di menu Profil atau minta Admin mengunggahnya di Master Pengguna.';
     }
 
     public function verificationUrl(Signature $signature): string

@@ -179,11 +179,14 @@ class SubmissionController extends Controller
 
         $request->validate([
             'password' => ['required', 'string'],
-            'signature_data' => ['nullable', 'string', 'required_without:signature_file'],
-            'signature_file' => ['nullable', 'image', 'max:2048', 'required_without:signature_data'],
-        ], ['signature_data.required_without' => 'Gambar atau unggah tanda tangan terlebih dahulu.', 'signature_file.required_without' => 'Gambar atau unggah tanda tangan terlebih dahulu.']);
+            'signature_source' => ['nullable', 'in:stored,draw'],
+            'signature_data' => ['nullable', 'string', 'required_if:signature_source,draw'],
+        ], ['signature_data.required_if' => 'Gambar tanda tangan terlebih dahulu.']);
 
-        $this->workflow->submit($submission->load(['company', 'branch', 'attachments']), $user, (string) $request->input('password'), $request->input('signature_data'), $request->file('signature_file'));
+        // Pengaju boleh menggambar tanda tangan atau memakai tanda tangan tersimpan di profil.
+        $drawnSignature = $request->input('signature_source') === 'draw' ? $request->input('signature_data') : null;
+
+        $this->workflow->submit($submission->load(['company', 'branch', 'attachments']), $user, (string) $request->input('password'), $drawnSignature);
 
         if (! auth()->check()) {
             return redirect()->route('login')->withErrors(['username' => 'Akun dikunci karena 3 kali salah kata sandi. Hubungi Admin.']);

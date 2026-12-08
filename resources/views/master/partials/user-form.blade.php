@@ -1,5 +1,5 @@
 {{-- Formulir tambah/ubah pengguna; dimuat ke modal saat tombol ditekan (lihat lazyModal di app.js). --}}
-<form method="POST" action="{{ $user ? route('master.users.update', $user) : route('master.users.store') }}">
+<form method="POST" action="{{ $user ? route('master.users.update', $user) : route('master.users.store') }}" enctype="multipart/form-data">
     @csrf
     @if ($user) @method('PUT') @endif
     @include('master.partials.user-fields')

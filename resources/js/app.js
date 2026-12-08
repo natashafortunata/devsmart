@@ -6,18 +6,20 @@ const rupiah = new Intl.NumberFormat('id-ID');
 window.formatRupiah = (value) => (value === null || value === undefined || value === '' ? '-' : 'Rp ' + rupiah.format(value));
 
 /**
- * Modal tanda tangan: gambar di layar atau unggah gambar, lalu konfirmasi kata sandi.
+ * Modal tanda tangan: tanda tangan tersimpan di profil ('stored') atau digambar di layar ('draw', khusus pengaju),
+ * lalu konfirmasi kata sandi.
  */
-Alpine.data('signatureForm', () => ({
+Alpine.data('signatureForm', (initialMode = 'stored') => ({
     open: false,
-    mode: 'draw',
+    mode: initialMode,
     pad: null,
     empty: true,
-    preview: null,
 
     show() {
         this.open = true;
-        this.$nextTick(() => this.initPad());
+        if (this.mode === 'draw') {
+            this.$nextTick(() => this.initPad());
+        }
     },
 
     initPad() {
@@ -39,11 +41,6 @@ Alpine.data('signatureForm', () => ({
     clear() {
         this.pad?.clear();
         this.empty = true;
-    },
-
-    pickFile(event) {
-        const file = event.target.files[0];
-        this.preview = file ? URL.createObjectURL(file) : null;
     },
 
     submit(event) {

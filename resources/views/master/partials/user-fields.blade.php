@@ -72,4 +72,21 @@
             </div>
         </div>
     </div>
+
+    {{-- Tanda tangan tersimpan: dipakai saat menyetujui; pengguna juga dapat mengunggahnya sendiri di menu Profil. --}}
+    <div class="rounded-2xl border border-dashed border-slate-300 p-4 sm:col-span-2" x-data="{ preview: null }">
+        <p class="text-sm font-semibold text-slate-800">Tanda tangan tersimpan</p>
+        <p class="form-hint mt-0.5">Dipakai saat pengguna menyetujui pengajuan (bersama kata sandi). Pengguna juga dapat mengunggah atau menggantinya sendiri di menu Profil. Kosongkan bila tidak diubah.</p>
+        <div class="mt-3 grid items-center gap-3 sm:grid-cols-2">
+            <div class="keep-white flex h-24 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
+                <img x-show="preview" x-cloak :src="preview" class="max-h-full max-w-full" alt="Pratinjau tanda tangan baru">
+                @if ($signatureImage ?? null)
+                    <img x-show="! preview" src="{{ $signatureImage }}" class="max-h-full max-w-full" alt="Tanda tangan tersimpan">
+                @else
+                    <p x-show="! preview" class="text-xs text-amber-700">Belum ada tanda tangan tersimpan.</p>
+                @endif
+            </div>
+            <input type="file" name="signature_file" accept="image/png,image/jpeg" @change="preview = $event.target.files[0] ? URL.createObjectURL($event.target.files[0]) : null" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700">
+        </div>
+    </div>
 </div>

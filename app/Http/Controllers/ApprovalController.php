@@ -26,11 +26,10 @@ class ApprovalController extends Controller
         $request->validate([
             'password' => ['required', 'string'],
             'note' => ['nullable', 'string', 'max:2000'],
-            'signature_data' => ['nullable', 'string', 'required_without:signature_file'],
-            'signature_file' => ['nullable', 'image', 'max:2048', 'required_without:signature_data'],
-        ], ['signature_data.required_without' => 'Gambar atau unggah tanda tangan terlebih dahulu.', 'signature_file.required_without' => 'Gambar atau unggah tanda tangan terlebih dahulu.']);
+        ]);
 
-        $this->workflow->approve($step->load('submission.company', 'submission.branch'), $request->user(), (string) $request->input('password'), $request->input('signature_data'), $request->file('signature_file'), $request->input('note'));
+        // Approver memakai tanda tangan tersimpan di profil; gambar/unggah dari formulir diabaikan.
+        $this->workflow->approve($step->load('submission.company', 'submission.branch'), $request->user(), (string) $request->input('password'), $request->input('note'));
 
         if (! auth()->check()) {
             return redirect()->route('login')->withErrors(['username' => 'Akun dikunci karena 3 kali salah kata sandi. Hubungi Admin.']);

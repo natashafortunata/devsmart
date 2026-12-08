@@ -77,6 +77,11 @@ class User extends Authenticatable
         return 'Salah kata sandi '.self::MAX_FAILED_ATTEMPTS.'/'.self::MAX_FAILED_ATTEMPTS.' kali. Akun dikunci; hubungi Admin untuk mengaktifkan kembali.';
     }
 
+    public function hasStoredSignature(): bool
+    {
+        return filled($this->signature_path);
+    }
+
     public function isLocked(): bool
     {
         return $this->locked_at !== null;

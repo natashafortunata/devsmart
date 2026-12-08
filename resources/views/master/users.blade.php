@@ -37,6 +37,7 @@
                                 @else
                                     <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-300">Aktif</span>
                                 @endif
+                                <p class="mt-1 text-xs {{ $user->hasStoredSignature() ? 'text-slate-500' : 'text-amber-700' }}">{{ $user->hasStoredSignature() ? 'TTD tersimpan' : 'Belum ada TTD' }}</p>
                             </td>
                             <td class="text-right whitespace-nowrap">
                                 @can('menu', ['pengguna', 'edit'])

@@ -10,7 +10,6 @@ use App\Models\ApprovalStep;
 use App\Models\Submission;
 use App\Models\User;
 use App\Notifications\SubmissionNotification;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -87,7 +86,7 @@ class SubmissionWorkflow
     /**
      * @throws ValidationException
      */
-    public function submit(Submission $submission, User $user, string $password, ?string $drawnSignature, ?UploadedFile $uploadedSignature): void
+    public function submit(Submission $submission, User $user, string $password, ?string $drawnSignature): void
     {
         if (! $submission->status->isEditable()) {
             throw ValidationException::withMessages(['status' => 'Pengajuan ini tidak dapat diajukan pada status '.$submission->status->label().'.']);
@@ -98,9 +97,10 @@ class SubmissionWorkflow
             throw ValidationException::withMessages(['requirements' => $missing]);
         }
 
+        $this->ensureSignatureAvailable($user, $drawnSignature);
         $this->signatures->verifyPassword($user, $password);
 
-        DB::transaction(function () use ($submission, $user, $drawnSignature, $uploadedSignature): void {
+        DB::transaction(function () use ($submission, $user, $drawnSignature): void {
             $evaluation = $this->evaluate($submission);
             $level = ApprovalPosition::where('code', $evaluation['level'])->firstOrFail();
             $isResubmission = $submission->status === SubmissionStatus::PerluRevisi;
@@ -130,7 +130,7 @@ class SubmissionWorkflow
                 ]);
             }
 
-            $this->signatures->sign($submission, $user, 'mengajukan', $drawnSignature, $uploadedSignature);
+            $this->signatures->sign($submission, $user, 'mengajukan', $drawnSignature);
             $this->log($submission, $user, $isResubmission ? 'diajukan_ulang' : 'diajukan', 'Rute: '.$this->routeSummary($submission->fresh('steps')));
             $this->advance($submission->fresh());
         });
@@ -139,14 +139,16 @@ class SubmissionWorkflow
     /**
      * @throws ValidationException
      */
-    public function approve(ApprovalStep $step, User $user, string $password, ?string $drawnSignature, ?UploadedFile $uploadedSignature, ?string $note): void
+    public function approve(ApprovalStep $step, User $user, string $password, ?string $note): void
     {
         $this->ensureCanAct($step, $user);
+        $this->ensureSignatureAvailable($user, null);
         $this->signatures->verifyPassword($user, $password);
 
-        DB::transaction(function () use ($step, $user, $drawnSignature, $uploadedSignature, $note): void {
+        DB::transaction(function () use ($step, $user, $note): void {
             $step->update(['status' => ApprovalStep::STATUS_APPROVED, 'decided_by' => $user->id, 'decided_at' => now(), 'note' => $note]);
-            $this->signatures->sign($step->submission, $user, 'menyetujui', $drawnSignature, $uploadedSignature, $step);
+            // Approver selalu memakai tanda tangan tersimpan; menggambar hanya untuk pengaju.
+            $this->signatures->sign($step->submission, $user, 'menyetujui', null, $step);
             $this->log($step->submission, $user, 'disetujui', $step->roleLabel().($note ? ': '.$note : ''));
             $this->advance($step->submission->fresh());
         });
@@ -265,6 +267,18 @@ class SubmissionWorkflow
             ->unique('id');
 
         Notification::send($users, new SubmissionNotification($submission, $title, $message, $kind));
+    }
+
+    /**
+     * Dicek sebelum kata sandi agar pengguna tanpa tanda tangan tersimpan tidak menghabiskan percobaan kata sandi.
+     *
+     * @throws ValidationException
+     */
+    private function ensureSignatureAvailable(User $user, ?string $drawnSignature): void
+    {
+        if ($drawnSignature === null && ! $user->hasStoredSignature()) {
+            throw ValidationException::withMessages(['signature' => SignatureService::missingStoredSignatureMessage()]);
+        }
     }
 
     /**

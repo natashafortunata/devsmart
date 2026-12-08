@@ -8,6 +8,7 @@ use App\Models\Area;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\User;
+use App\Services\SignatureService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,6 +51,7 @@ class UserController extends Controller
     {
         return [
             'user' => $user,
+            'signatureImage' => $user ? app(SignatureService::class)->userSignatureDataUri($user) : null,
             'roles' => Role::options(),
             'secondaryRoles' => self::secondaryRoleOptions(),
             'companies' => Company::ordered()->get(),
@@ -60,7 +62,8 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        User::create($this->validated($request) + ['is_active' => true]);
+        $user = User::create($this->validated($request) + ['is_active' => true]);
+        $this->storeSignature($request, $user);
 
         return back()->with('success', 'Pengguna ditambahkan.');
     }
@@ -74,6 +77,7 @@ class UserController extends Controller
         }
 
         $user->update($data + ['is_active' => $request->boolean('is_active')]);
+        $this->storeSignature($request, $user);
 
         return back()->with('success', 'Pengguna diperbarui.');
     }
@@ -84,6 +88,16 @@ class UserController extends Controller
         $user->update(['is_active' => false]);
 
         return back()->with('success', 'Pengguna dinonaktifkan.');
+    }
+
+    /**
+     * Admin dapat mengunggah tanda tangan tersimpan atas nama pengguna.
+     */
+    private function storeSignature(Request $request, User $user): void
+    {
+        if ($request->hasFile('signature_file')) {
+            app(SignatureService::class)->storeUserSignature($user, $request->file('signature_file'));
+        }
     }
 
     public function unlock(User $user): RedirectResponse
@@ -109,10 +123,13 @@ class UserController extends Controller
             'area_id' => ['nullable', 'exists:areas,id'],
             'branch_id' => ['nullable', 'exists:branches,id'],
             'password' => [$user ? 'nullable' : 'required', Password::min(8)],
+            'signature_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
         ], [
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.',
             'secondary_role.different' => 'Jabatan tambahan harus berbeda dari peran utama.',
-        ], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'secondary_role' => 'jabatan tambahan', 'secondary_position' => 'nama jabatan tambahan', 'password' => 'kata sandi']);
+        ], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'secondary_role' => 'jabatan tambahan', 'secondary_position' => 'nama jabatan tambahan', 'password' => 'kata sandi', 'signature_file' => 'gambar tanda tangan']);
+
+        unset($data['signature_file']);
 
         if (blank($data['secondary_role'] ?? null)) {
             $data['secondary_role'] = null;
