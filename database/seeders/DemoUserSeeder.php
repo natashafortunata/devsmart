@@ -37,8 +37,9 @@ class DemoUserSeeder extends Seeder
             ['teller.bjs', 'Teller Banjarsari', Role::Teller, null, ['company_id' => $gcda->id, 'area_id' => $areaGcda->id, 'branch_id' => $banjarsari->id]],
             ['kacab.bjs', 'Yoni Gustian', Role::KepalaCabang, 'Kepala Cabang Banjarsari', ['company_id' => $gcda->id, 'area_id' => $areaGcda->id, 'branch_id' => $banjarsari->id]],
             ['am.gcda', 'Niko Eduard Rubenov G', Role::AreaManager, 'Area Manager Jasela', ['company_id' => $gcda->id, 'area_id' => $areaGcda->id]],
-            ['dir.gcda', 'Suyat', Role::DirekturPt, 'Direktur GCDA', ['company_id' => $gcda->id]],
-            ['dir.gcda2', 'Direktur GCDA 2', Role::DirekturPt, 'Direktur GCDA 2', ['company_id' => $gcda->id, 'is_alternate' => true]],
+            // Direksi GCDA: keduanya menandatangani pengajuan GCDA yang sampai level Direktur Utama.
+            ['dir.gcda', 'Suyat', Role::DirekturPt, 'Direktur Utama', ['company_id' => $gcda->id, 'signing_order' => 1]],
+            ['dir.gcda2', 'Litan', Role::DirekturPt, 'Direktur', ['company_id' => $gcda->id, 'signing_order' => 2]],
 
             ['gm.sd', 'Teguh Sutejo', Role::GmSalesDistribution, 'GM Sales & Distribution', []],
             ['gm.ops', 'GM Operasional', Role::GmSalesDistribution, 'GM Operasional', ['is_alternate' => true]],

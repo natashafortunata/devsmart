@@ -33,7 +33,7 @@ class RoleController extends Controller
             'positions' => $positions,
             'usage' => $usage,
             'approverRoles' => ApprovalPosition::approverRoleOptions(),
-            'directorCompanies' => Company::where('is_active', true)->withCount('directors')->ordered()->get(['id', 'code', 'director_has_access'])->partition(fn (Company $company) => $company->director_has_access),
+            'directorCompanies' => Company::where('is_active', true)->withCount('signingDirectors as directors_count')->ordered()->get(['id', 'code', 'director_has_access'])->partition(fn (Company $company) => $company->director_has_access),
             'menus' => MenuCatalog::MENUS,
             'roles' => MenuCatalog::configurableRoles(),
             'access' => collect(MenuCatalog::configurableRoles())->mapWithKeys(fn (Role $role) => [

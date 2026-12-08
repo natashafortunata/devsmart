@@ -14,7 +14,17 @@
                     <p class="mt-3 text-sm {{ $company->director_has_access ? 'text-emerald-700' : 'text-gold-600' }}">
                         {{ $company->director_has_access ? 'Direktur PT memakai akun SMART' : 'Direktur PT tanpa akses SMART (tanda tangan basah)' }}
                     </p>
-                    @if ($company->director_has_access && $company->directors_count === 0)
+                    @if ($company->signingDirectors->isNotEmpty())
+                        <div class="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                            <p class="font-semibold text-slate-700">Direksi penandatangan</p>
+                            <ol class="mt-1 list-decimal space-y-0.5 pl-4 text-slate-600">
+                                @foreach ($company->signingDirectors as $director)
+                                    <li>{{ $director->name }} · {{ $director->position ?: 'Direktur PT' }}</li>
+                                @endforeach
+                            </ol>
+                            <p class="mt-1 text-slate-400">Diatur di menu Pengguna (peran Direktur PT, jabatan, dan urutan tanda tangan).</p>
+                        </div>
+                    @elseif ($company->director_has_access)
                         <p class="mt-1 text-xs font-medium text-rose-600">Belum ada akun Direktur PT; buat di menu Pengguna agar pengajuan yang sampai Direktur Utama tidak tertahan.</p>
                     @endif
                     @unless ($company->logo_path)

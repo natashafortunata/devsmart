@@ -16,7 +16,7 @@ class SubmissionPdf
 
     public function render(Submission $submission): string
     {
-        $submission->loadMissing(['company', 'branch', 'product', 'collaterals.category', 'activeLoans', 'attachments', 'steps.decider', 'steps.signature', 'signatures']);
+        $submission->loadMissing(['company', 'branch', 'product', 'collaterals.category', 'activeLoans', 'attachments', 'steps.decider', 'steps.assignee', 'steps.signature', 'signatures']);
 
         // Pratinjau draf: nilai normal belum tersimpan (baru disimpan saat diajukan), jadi diambil dari master deviasi tanpa menyimpannya.
         if ($submission->status->isEditable() && $submission->ltv_normal === null) {

@@ -111,7 +111,7 @@ class SubmissionController extends Controller
     {
         $this->ensureCanView($request->user(), $submission);
 
-        $submission->load(['company', 'branch.area', 'product', 'collaterals.category', 'activeLoans', 'creator', 'submitter', 'attachments', 'steps.decider', 'steps.signature', 'signatures', 'logs.user', 'sbgUpdater']);
+        $submission->load(['company', 'branch.area', 'product', 'collaterals.category', 'activeLoans', 'creator', 'submitter', 'attachments', 'steps.decider', 'steps.assignee', 'steps.signature', 'signatures', 'logs.user', 'sbgUpdater']);
 
         $user = $request->user();
         $submission->steps->each->setRelation('submission', $submission);

@@ -14,7 +14,7 @@ class CompanyController extends Controller
 {
     public function index(): View
     {
-        return view('master.companies', ['companies' => Company::withCount(['branches', 'areas', 'directors'])->ordered()->get()]);
+        return view('master.companies', ['companies' => Company::withCount(['branches', 'areas'])->with('signingDirectors')->ordered()->get()]);
     }
 
     public function store(Request $request): RedirectResponse

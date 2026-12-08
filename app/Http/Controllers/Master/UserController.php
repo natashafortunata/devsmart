@@ -133,14 +133,20 @@ class UserController extends Controller
             'company_id' => ['nullable', 'exists:companies,id'],
             'area_id' => ['nullable', 'exists:areas,id'],
             'branch_id' => ['nullable', 'exists:branches,id'],
+            'signing_order' => ['nullable', 'integer', 'min:1', 'max:99'],
             'password' => [$user ? 'nullable' : 'required', Password::min(8)],
             'signature_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:'.SignatureService::MAX_UPLOAD_KB],
         ], [
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.',
             'secondary_role.different' => 'Jabatan tambahan harus berbeda dari peran utama.',
-        ], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'secondary_role' => 'jabatan tambahan', 'secondary_position' => 'nama jabatan tambahan', 'password' => 'kata sandi', 'signature_file' => 'gambar tanda tangan']);
+        ], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'secondary_role' => 'jabatan tambahan', 'secondary_position' => 'nama jabatan tambahan', 'password' => 'kata sandi', 'signature_file' => 'gambar tanda tangan', 'signing_order' => 'urutan tanda tangan Direksi']);
 
         unset($data['signature_file']);
+
+        // Urutan tanda tangan hanya berlaku untuk Direksi PT.
+        if ($data['role'] !== Role::DirekturPt->value) {
+            $data['signing_order'] = null;
+        }
 
         if (blank($data['secondary_role'] ?? null)) {
             $data['secondary_role'] = null;

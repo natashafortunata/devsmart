@@ -148,7 +148,7 @@
         @php $signature = $step->signature; @endphp
         <tr class="{{ $step->is_wet_signature ? 'wet' : '' }}">
             <td>{{ $index + 1 }}</td>
-            <td>{{ $step->roleLabel() }}<br>{{ $step->decider?->name }}</td>
+            <td>{{ $step->roleLabel() }}<br>{{ $step->officialName() }}</td>
             @if ($step->is_wet_signature)
                 <td>Manual (tanpa akses SMART).<br>Ditandatangani setelah persetujuan Holding.</td>
                 <td style="height:70px; vertical-align:top"><strong>Tanda tangan basah</strong><br><br><br>Nama: ..............................<br>Tanggal: ..........................</td>
@@ -203,7 +203,7 @@
             @php $signature = $step->signature; @endphp
             <tr>
                 <td>{{ $sheetOneSteps->count() + $index + 1 }}</td>
-                <td>{{ $step->roleLabel() }}<br>{{ $step->decider?->name }}</td>
+                <td>{{ $step->roleLabel() }}<br>{{ $step->officialName() }}</td>
                 <td>{{ $stepStatus[$step->status] ?? $step->status }}<br>{{ $step->note }}</td>
                 <td>
                     @if ($signature)

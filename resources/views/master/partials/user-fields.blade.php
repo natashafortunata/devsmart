@@ -56,7 +56,12 @@
         </select>
         <p class="form-hint">Untuk Teller, Penaksir, dan Kepala Cabang. Daftar cabang mengikuti area yang dipilih.</p>
     </div>
-    <label class="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="is_alternate" value="1" @checked($user?->is_alternate) class="rounded border-slate-300"> Pejabat alternatif (mis. GM Operasional, Direktur GCDA 2; Area Operation Manager otomatis alternatif)</label>
+    <div>
+        <label class="form-label">Urutan tanda tangan Direksi PT</label>
+        <input type="number" name="signing_order" min="1" max="99" value="{{ $user?->signing_order }}" placeholder="mis. 1" class="form-input">
+        <p class="form-hint">Khusus Direktur PT. Setiap Direktur PT (bukan alternatif) perusahaan ikut menandatangani pengajuan yang sampai Direktur Utama; urutan ini menentukan urutan kolomnya di lembar 1 (1 = paling atas, mis. Direktur Utama).</p>
+    </div>
+    <label class="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="is_alternate" value="1" @checked($user?->is_alternate) class="rounded border-slate-300"> Pejabat alternatif (mis. GM Operasional; Area Operation Manager otomatis alternatif). Direktur PT alternatif tidak ikut menandatangani, kecuali lewat delegasi.</label>
 
     {{-- Jabatan tambahan: satu orang merangkap dua jabatan, mis. Direktur PT GCDA sekaligus GM Operasional. --}}
     <div class="rounded-2xl border border-dashed border-slate-300 p-4 sm:col-span-2">

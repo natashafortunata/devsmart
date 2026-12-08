@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AttachmentType;
+use App\Enums\Role;
 use App\Enums\SubmissionStatus;
 use App\Models\AdminFee;
 use App\Models\ApprovalPosition;
@@ -224,19 +225,88 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame('SBG-JNP-0001', $submission->fresh()->sbg_number);
     }
 
-    public function test_gcda_director_signs_digitally_on_sheet_one(): void
+    public function test_both_gcda_directors_sign_digitally_on_sheet_one(): void
     {
         $submission = $this->createReadySubmission('kacab.bjs', ltv: 95);
         $this->submit($submission, 'kacab.bjs');
+        $submission->refresh();
 
-        $this->assertSame(['area_manager', 'direktur_pt', 'gm_sd', 'direktur_utama'], $submission->fresh()->steps->pluck('role.value')->all());
-        $this->assertFalse($submission->fresh()->requires_wet_signature);
+        // GCDA memiliki dua Direksi: Direktur Utama (Suyat) dan Direktur (Litan), menandatangani bersamaan setelah Area Manager.
+        $this->assertSame(['area_manager', 'direktur_pt', 'direktur_pt', 'gm_sd', 'direktur_utama'], $submission->steps->pluck('role.value')->all());
+        $this->assertFalse($submission->requires_wet_signature);
+        $directorSteps = $submission->steps->where('role', Role::DirekturPt)->values();
+        $this->assertSame([2, 2], $directorSteps->pluck('sequence')->all());
+        $this->assertSame(['Direktur Utama PT GCDA', 'Direktur PT GCDA'], $directorSteps->map->roleLabel()->all());
+        $this->assertSame(['Suyat', 'Litan'], $directorSteps->map->officialName()->all());
+        $this->assertSame([
+            'Area Manager',
+            'Direktur Utama '.$submission->company->name,
+            'Direktur '.$submission->company->name,
+        ], $submission->recipientLines(sheet: 1));
 
-        foreach (['am.gcda', 'dir.gcda', 'gm.sd', 'dirut'] as $approver) {
+        $this->approveCurrentStep($submission, 'am.gcda');
+
+        // Setiap Direksi hanya dapat menandatangani langkahnya sendiri dan keduanya diberi notifikasi.
+        $router = app(ApprovalRouter::class);
+        [$dirutStep, $direkturStep] = [$directorSteps[0]->fresh(), $directorSteps[1]->fresh()];
+        $this->assertTrue($router->canAct($this->user('dir.gcda'), $dirutStep));
+        $this->assertFalse($router->canAct($this->user('dir.gcda'), $direkturStep));
+        $this->assertTrue($router->canAct($this->user('dir.gcda2'), $direkturStep));
+        $this->assertTrue($this->user('dir.gcda2')->notifications->contains(fn ($notification) => str_contains($notification->data['message'], 'Direktur PT GCDA')));
+
+        $this->actingAs($this->user('dir.gcda2'))
+            ->post(route('approvals.approve', $direkturStep), ['password' => 'password', 'note' => 'Setuju.'])
+            ->assertSessionHasNoErrors();
+        // Masih menunggu Direktur Utama: GM S&D belum dapat menyetujui.
+        $this->assertSame(2, $submission->fresh()->current_sequence);
+        $this->assertFalse($router->canAct($this->user('gm.sd'), $submission->fresh()->steps->firstWhere('role', Role::GmSalesDistribution)));
+
+        $this->actingAs($this->user('dir.gcda'))
+            ->post(route('approvals.approve', $dirutStep), ['password' => 'password', 'note' => 'Setuju.'])
+            ->assertSessionHasNoErrors();
+
+        foreach (['gm.sd', 'dirut'] as $approver) {
             $this->approveCurrentStep($submission, $approver);
         }
 
-        $this->assertSame(SubmissionStatus::Disetujui, $submission->fresh()->status);
+        $submission->refresh();
+        $this->assertSame(SubmissionStatus::Disetujui, $submission->status);
+        $this->assertSame(['Direktur Utama', 'Direktur'], $submission->signatures->whereIn('approval_step_id', $directorSteps->pluck('id'))->sortBy('approval_step_id')->pluck('signer_position')->values()->all());
+    }
+
+    public function test_company_directors_follow_master_users_without_code_changes(): void
+    {
+        $admin = $this->user('admin');
+        $litan = $this->user('dir.gcda2');
+        $gcda = $litan->company;
+
+        // Perubahan jabatan dan urutan cukup di Master Pengguna; tambah Direksi baru cukup membuat akun Direktur PT.
+        $this->actingAs($admin)->put(route('master.users.update', $litan), [
+            'name' => $litan->name, 'username' => $litan->username, 'role' => 'direktur_pt', 'position' => 'Direktur Operasional',
+            'company_id' => $gcda->id, 'signing_order' => 3, 'is_active' => 1,
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('master.users.store'), [
+            'name' => 'Direksi Baru', 'username' => 'dir.gcda3', 'role' => 'direktur_pt', 'position' => 'Direktur Keuangan PT. Gadai Cahaya Dana Abadi',
+            'company_id' => $gcda->id, 'signing_order' => 2, 'password' => 'sementara123',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(['Suyat', 'Direksi Baru', 'Litan'], $gcda->signingDirectors()->pluck('name')->all());
+        $this->actingAs($admin)->get(route('master.companies.index'))->assertSeeInOrder(['Direksi penandatangan', 'Suyat', 'Direksi Baru', 'Litan']);
+
+        $submission = $this->createReadySubmission('kacab.bjs', ltv: 95);
+        $this->submit($submission, 'kacab.bjs');
+        $directorSteps = $submission->fresh()->steps->where('role', Role::DirekturPt)->values();
+
+        $this->assertSame(['Direktur Utama PT GCDA', 'Direktur Keuangan PT. Gadai Cahaya Dana Abadi', 'Direktur Operasional PT GCDA'], $directorSteps->map->roleLabel()->all());
+
+        // Direksi yang dinonaktifkan atau dijadikan alternatif tidak lagi ikut menandatangani pengajuan berikutnya.
+        $litan->update(['is_alternate' => true]);
+        $this->assertSame(['Suyat', 'Direksi Baru'], $gcda->signingDirectors()->pluck('name')->all());
+        // Urutan tanda tangan hanya disimpan untuk Direktur PT.
+        $this->actingAs($admin)->put(route('master.users.update', $litan), [
+            'name' => $litan->name, 'username' => $litan->username, 'role' => 'gm_sd', 'position' => 'GM', 'signing_order' => 5, 'is_active' => 1,
+        ])->assertSessionHasNoErrors();
+        $this->assertNull($litan->fresh()->signing_order);
     }
 
     public function test_area_manager_level_stops_at_area_manager(): void

@@ -41,23 +41,54 @@ class ApprovalRouter
     }
 
     /**
-     * @return array<int, array{sequence: int, role: Role, sheet: int, is_wet_signature: bool}>
+     * @return array<int, array{sequence: int, role: Role, assigned_user_id: int|null, assigned_title: string|null, sheet: int, is_wet_signature: bool}>
      */
     public function plan(Submission $submission, ApprovalPosition $highest): array
     {
         $roles = $this->rolesFor($highest);
 
-        // Direktur PT ikut setelah Area Manager jika pengajuan naik sampai level Direktur Utama.
+        // Direksi PT ikut setelah Area Manager jika pengajuan naik sampai level Direktur Utama.
         if ($roles->contains(Role::DirekturUtama)) {
             $roles = $roles->push(Role::DirekturPt)->sortBy(fn (Role $role) => $role->approvalSequence())->values();
         }
 
-        return $roles->map(fn (Role $role) => [
+        return $roles->flatMap(fn (Role $role) => $role === Role::DirekturPt
+            ? $this->directorSteps($submission)
+            : [$this->step($role)])->all();
+    }
+
+    /**
+     * Satu langkah per Direksi PT penandatangan (mis. GCDA: Direktur Utama dan Direktur), disetujui bersamaan
+     * pada level yang sama. Tanpa akun Direksi terdaftar, tetap satu langkah Direktur PT.
+     *
+     * @return list<array{sequence: int, role: Role, assigned_user_id: int|null, assigned_title: string|null, sheet: int, is_wet_signature: bool}>
+     */
+    private function directorSteps(Submission $submission): array
+    {
+        $company = $submission->company;
+        $isWet = ! $company->director_has_access;
+        $directors = $company->signingDirectors()->get();
+
+        if ($directors->isEmpty()) {
+            return [$this->step(Role::DirekturPt, isWet: $isWet)];
+        }
+
+        return $directors->map(fn (User $director) => $this->step(Role::DirekturPt, $director, $isWet))->all();
+    }
+
+    /**
+     * @return array{sequence: int, role: Role, assigned_user_id: int|null, assigned_title: string|null, sheet: int, is_wet_signature: bool}
+     */
+    private function step(Role $role, ?User $assignee = null, bool $isWet = false): array
+    {
+        return [
             'sequence' => $role->approvalSequence(),
             'role' => $role,
+            'assigned_user_id' => $assignee?->id,
+            'assigned_title' => $assignee ? ($assignee->position ?: $role->label()) : null,
             'sheet' => $role->approvalSheet(),
-            'is_wet_signature' => $role === Role::DirekturPt && ! $submission->company->director_has_access,
-        ])->all();
+            'is_wet_signature' => $isWet,
+        ];
     }
 
     /**
@@ -70,6 +101,10 @@ class ApprovalRouter
         $submission = $step->submission;
 
         $query = User::query()->where('role', $step->role)->where('is_active', true)->where('is_alternate', false);
+
+        if ($step->assigned_user_id !== null) {
+            return $query->whereKey($step->assigned_user_id);
+        }
 
         return match ($step->role) {
             Role::AreaManager => $query->where('area_id', $submission->branch->area_id),
@@ -114,6 +149,10 @@ class ApprovalRouter
     {
         if (! $candidate->is_active || $candidate->is_alternate || $candidate->role !== $step->role) {
             return false;
+        }
+
+        if ($step->assigned_user_id !== null) {
+            return $candidate->id === $step->assigned_user_id;
         }
 
         return match ($step->role) {

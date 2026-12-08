@@ -45,7 +45,7 @@
                     <li>Area Manager → Area Operation Manager</li>
                     <li>GM Sales &amp; Distribution → GM Operasional (dirangkap Direktur PT GCDA; atur di jabatan tambahan pengguna)</li>
                     <li>Direktur Utama → Direktur Keuangan bersama GM S&amp;D / GM Operasional (GCDA: Direktur Bisnis &amp; Operasional)</li>
-                    <li>Direktur GCDA → Direktur GCDA 2</li>
+                    <li>Direksi PT (mis. Direktur Utama atau Direktur GCDA) → Direktur PT lain atau alternatif di perusahaan yang sama</li>
                     <li>Direktur Bisnis &amp; Operasional → Direktur Utama atau Direktur Keuangan</li>
                 </ul>
             </div>

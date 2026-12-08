@@ -64,6 +64,22 @@ class Company extends Model
     }
 
     /**
+     * Direksi PT penandatangan: Direktur PT aktif yang bukan pejabat alternatif, urut sesuai urutan tanda tangan.
+     * Masing-masing menandatangani pengajuan perusahaan ini yang sampai level Direktur Utama.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function signingDirectors(): HasMany
+    {
+        return $this->directors()
+            ->where('is_active', true)
+            ->where('is_alternate', false)
+            ->orderByRaw('signing_order is null')
+            ->orderBy('signing_order')
+            ->orderBy('id');
+    }
+
+    /**
      * @return HasMany<StleValue, $this>
      */
     public function stleValues(): HasMany

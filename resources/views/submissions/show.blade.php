@@ -125,7 +125,7 @@
                                 <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $isCurrent ? 'bg-amber-500 text-white' : $style }}">{{ $isCurrent ? 'Posisi saat ini' : $label }}</span>
                             </div>
                             <p class="mt-1 font-semibold">{{ $step->roleLabel() }}</p>
-                            <p class="text-sm text-slate-600">{{ $step->decider?->name ?? ($step->is_wet_signature ? 'Tanpa akses SMART' : '-') }}</p>
+                            <p class="text-sm text-slate-600">{{ $step->officialName() ?? ($step->is_wet_signature ? 'Tanpa akses SMART' : '-') }}</p>
                             @if ($step->decided_at)<p class="mt-1 text-xs text-slate-500">{{ tanggal($step->decided_at) }}</p>@endif
                             @if ($step->note)<p class="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">“{{ $step->note }}”</p>@endif
                             @if ($step->is_wet_signature)<p class="mt-2 text-xs text-gold-600">Admin meminta tanda tangan basah setelah persetujuan Holding, lalu mengunggah hasil pindainya.</p>@endif

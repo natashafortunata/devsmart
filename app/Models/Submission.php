@@ -180,13 +180,13 @@ class Submission extends Model
         return $this->steps
             ->when($sheet !== null, fn ($steps) => $steps->where('sheet', $sheet))
             ->sortBy([['sequence', 'asc'], ['id', 'asc']])
-            ->pluck('role')
-            ->unique(fn (Role $role) => $role->value)
-            ->map(fn (Role $role) => match ($role) {
-                Role::DirekturPt => 'Direktur '.$this->company->name,
-                Role::DirekturUtama, Role::DirekturKeuangan => $role->label().' '.$holding,
-                default => $role->label(),
+            ->map(fn (ApprovalStep $step) => match ($step->role) {
+                // Setiap Direksi PT penandatangan ditulis dengan jabatannya, mis. Direktur Utama dan Direktur.
+                Role::DirekturPt => $step->setRelation('submission', $this)->directorRecipientLine(),
+                Role::DirekturUtama, Role::DirekturKeuangan => $step->role->label().' '.$holding,
+                default => $step->role->label(),
             })
+            ->unique()
             ->values()
             ->all();
     }
