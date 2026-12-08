@@ -416,6 +416,7 @@ Alpine.data('passwordForm', (personalWords = [], minLength = 8) => ({
         return [
             { key: 'length', label: `Minimal ${minLength} karakter`, ok: this.password.length >= minLength },
             { key: 'letter', label: 'Mengandung huruf', ok: /\p{L}/u.test(this.password) },
+            { key: 'upper', label: 'Mengandung minimal 1 huruf besar (A–Z)', ok: /\p{Lu}/u.test(this.password) },
             { key: 'number', label: 'Mengandung angka', ok: /\p{N}/u.test(this.password) },
             { key: 'symbol', label: 'Mengandung simbol (mis. ~ ! * @ , . /)', ok: /[^\p{L}\p{N}\s]/u.test(this.password) },
             { key: 'personal', label: 'Tidak memakai nama atau username', ok: this.password !== '' && !personalWords.some((word) => lower.includes(word)) },
@@ -428,7 +429,7 @@ Alpine.data('passwordForm', (personalWords = [], minLength = 8) => ({
         return this.current !== '' && this.checks.every((check) => check.ok);
     },
 
-    /** Weak: belum memenuhi kriteria; Medium: memenuhi kriteria; Strong: ditambah ≥ 12 karakter, huruf besar dan kecil. */
+    /** Weak: belum memenuhi kriteria; Medium: memenuhi kriteria; Strong: ditambah ≥ 12 karakter dan memuat huruf kecil. */
     get strength() {
         if (this.password === '') {
             return null;

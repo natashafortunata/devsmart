@@ -34,6 +34,7 @@ class PasswordPolicyTest extends TestCase
 
         $change('password', 'Ab1!')->assertSessionHasErrors(['password' => 'Kata sandi baru minimal 8 karakter.']);
         $change('password', 'gadaiaman2026')->assertSessionHasErrors(['password' => 'Kata sandi baru wajib kombinasi huruf, angka, dan simbol (mis. ~ ! * @ , . /).']);
+        $change('password', 'gadai#aman2026')->assertSessionHasErrors(['password' => 'Kata sandi baru wajib mengandung minimal 1 huruf besar (A–Z).']);
         $change('password', 'Suharto#2026')->assertSessionHasErrors(['password' => 'Kata sandi baru tidak boleh memakai informasi pribadi seperti nama atau username.']);
         $change('password', 'Kacab.jnp#2026')->assertSessionHasErrors(['password' => 'Kata sandi baru tidak boleh memakai informasi pribadi seperti nama atau username.']);
         $change('password', self::NEW_PASSWORD, 'Gadai#Aman2025')->assertSessionHasErrors(['password' => 'Konfirmasi kata sandi baru tidak sama dengan kata sandi baru.']);

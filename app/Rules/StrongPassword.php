@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
 /**
- * Kriteria kata sandi baru: minimal 8 karakter berisi huruf, angka, dan simbol; tidak memakai
+ * Kriteria kata sandi baru: minimal 8 karakter berisi huruf, angka, dan simbol dengan minimal 1 huruf besar; tidak memakai
  * informasi pribadi (nama/username); dan tidak sama dengan kata sandi sebelumnya.
  */
 class StrongPassword implements ValidationRule
@@ -31,6 +31,10 @@ class StrongPassword implements ValidationRule
 
         if (! preg_match('/\pL/u', $password) || ! preg_match('/\pN/u', $password) || ! preg_match('/[^\pL\pN\s]/u', $password)) {
             $fail('Kata sandi baru wajib kombinasi huruf, angka, dan simbol (mis. ~ ! * @ , . /).');
+        }
+
+        if (! preg_match('/\p{Lu}/u', $password)) {
+            $fail('Kata sandi baru wajib mengandung minimal 1 huruf besar (A–Z).');
         }
 
         $lower = mb_strtolower($password);
@@ -69,6 +73,6 @@ class StrongPassword implements ValidationRule
      */
     public static function hint(): string
     {
-        return 'Minimal '.self::MIN_LENGTH.' karakter, kombinasi huruf, angka, dan simbol (mis. ~ ! * @ , . /), tidak memakai nama/username, dan berbeda dari kata sandi sebelumnya.';
+        return 'Minimal '.self::MIN_LENGTH.' karakter, kombinasi huruf, angka, dan simbol (mis. ~ ! * @ , . /), minimal 1 huruf besar, tidak memakai nama/username, dan berbeda dari kata sandi sebelumnya.';
     }
 }
