@@ -27,7 +27,11 @@
             @foreach ($roles as $value => $label)<option value="{{ $value }}" @selected($user?->role?->value === $value)>{{ $label }}</option>@endforeach
         </select>
     </div>
-    <div><label class="form-label">Kata sandi {{ $user ? '(kosongkan jika tidak diubah)' : '' }}</label><input type="password" name="password" class="form-input" @required(! $user) autocomplete="new-password"></div>
+    <div>
+        <label class="form-label">{{ $user ? 'Reset kata sandi (kosongkan jika tidak diubah)' : 'Kata sandi sementara' }}</label>
+        <input type="password" name="password" class="form-input" @required(! $user) autocomplete="new-password">
+        <p class="form-hint">Kata sandi sementara; pengguna wajib menggantinya saat login berikutnya.</p>
+    </div>
     <div>
         <label class="form-label">Perusahaan</label>
         <select name="company_id" class="form-input" x-model="company" @change="onCompany()">

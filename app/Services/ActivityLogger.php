@@ -21,6 +21,11 @@ use Symfony\Component\HttpFoundation\Response;
 class ActivityLogger
 {
     /**
+     * Pengganti nilai kata sandi pada log perubahan kata sandi.
+     */
+    public const MASK = '*****';
+
+    /**
      * Kolom yang tidak pernah disimpan ke log (kata sandi dan token).
      *
      * @var array<int, string>
@@ -111,12 +116,23 @@ class ActivityLogger
             return;
         }
 
+        // Perubahan kata sandi (bukan pembuatan akun) dicatat tersamar (*****) dan hanya dapat dilihat Administrator.
+        $passwordChanged = $action === AuditAction::Update && array_key_exists('password', $new ?? []);
+        $old = $this->sanitize($old);
+        $new = $this->sanitize($new);
+
+        if ($passwordChanged) {
+            $old = ['password' => self::MASK] + ($old ?? []);
+            $new = ['password' => self::MASK] + ($new ?? []);
+        }
+
         $this->record(
             $action,
             $this->description ?? $this->systemDescription($model, $action),
             $model,
-            $this->sanitize($old),
-            $this->sanitize($new),
+            $old,
+            $new,
+            adminOnly: $passwordChanged,
         );
         $this->modelChangesRecorded = true;
     }
@@ -125,7 +141,7 @@ class ActivityLogger
      * @param  array<string, mixed>|null  $old
      * @param  array<string, mixed>|null  $new
      */
-    public function record(AuditAction $action, ?string $description = null, ?Model $subject = null, ?array $old = null, ?array $new = null, ?User $user = null, ?string $username = null): AuditLog
+    public function record(AuditAction $action, ?string $description = null, ?Model $subject = null, ?array $old = null, ?array $new = null, ?User $user = null, ?string $username = null, bool $adminOnly = false): AuditLog
     {
         $user ??= $this->request?->user();
 
@@ -141,6 +157,7 @@ class ActivityLogger
             'method' => $this->request?->method(),
             'url' => $this->request ? Str::limit('/'.ltrim($this->request->path(), '/'), 490) : null,
             'ip_address' => $this->request?->ip(),
+            'admin_only' => $adminOnly,
         ]);
     }
 

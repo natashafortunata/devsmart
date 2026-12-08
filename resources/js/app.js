@@ -400,6 +400,59 @@ Alpine.data('themeToggle', () => ({
  * Area unggah lampiran dengan drag & drop.
  */
 /**
+ * Ubah kata sandi: tampil/sembunyikan isian, indikator kekuatan (Weak/Medium/Strong), dan validasi langsung
+ * saat mengetik. Kriterianya sama dengan aturan server (App\Rules\StrongPassword).
+ */
+Alpine.data('passwordForm', (personalWords = [], minLength = 8) => ({
+    current: '',
+    password: '',
+    confirmation: '',
+    show: { current: false, password: false, confirmation: false },
+    touchedConfirmation: false,
+
+    get checks() {
+        const lower = this.password.toLowerCase();
+
+        return [
+            { key: 'length', label: `Minimal ${minLength} karakter`, ok: this.password.length >= minLength },
+            { key: 'letter', label: 'Mengandung huruf', ok: /\p{L}/u.test(this.password) },
+            { key: 'number', label: 'Mengandung angka', ok: /\p{N}/u.test(this.password) },
+            { key: 'symbol', label: 'Mengandung simbol (mis. ~ ! * @ , . /)', ok: /[^\p{L}\p{N}\s]/u.test(this.password) },
+            { key: 'personal', label: 'Tidak memakai nama atau username', ok: this.password !== '' && !personalWords.some((word) => lower.includes(word)) },
+            { key: 'different', label: 'Berbeda dari kata sandi saat ini', ok: this.password !== '' && this.password !== this.current },
+            { key: 'match', label: 'Konfirmasi kata sandi sama', ok: this.confirmation !== '' && this.password === this.confirmation },
+        ];
+    },
+
+    get valid() {
+        return this.current !== '' && this.checks.every((check) => check.ok);
+    },
+
+    /** Weak: belum memenuhi kriteria; Medium: memenuhi kriteria; Strong: ditambah ≥ 12 karakter, huruf besar dan kecil. */
+    get strength() {
+        if (this.password === '') {
+            return null;
+        }
+        const required = this.checks.filter((check) => !['different', 'match'].includes(check.key));
+        if (!required.every((check) => check.ok)) {
+            return { label: 'Weak', level: 1, bar: 'bg-rose-500', text: 'text-rose-600' };
+        }
+        if (this.password.length >= 12 && /\p{Lu}/u.test(this.password) && /\p{Ll}/u.test(this.password)) {
+            return { label: 'Strong', level: 3, bar: 'bg-emerald-500', text: 'text-emerald-600' };
+        }
+
+        return { label: 'Medium', level: 2, bar: 'bg-amber-500', text: 'text-amber-600' };
+    },
+
+    submit(event) {
+        this.touchedConfirmation = true;
+        if (!this.valid) {
+            event.preventDefault();
+        }
+    },
+}));
+
+/**
  * Unggah lampiran: setiap berkas maks. maxFileBytes (10 MB) dan total satu kali unggah maks. maxTotalBytes
  * (batas server). Dicek di browser agar pengguna tidak menunggu unggahan yang pasti ditolak.
  */

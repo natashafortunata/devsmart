@@ -8,6 +8,7 @@ use App\Models\Area;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\User;
+use App\Notifications\PasswordChangedNotification;
 use App\Services\SignatureService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -62,24 +63,34 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $user = User::create($this->validated($request) + ['is_active' => true]);
+        // Kata sandi dari Admin adalah kata sandi sementara: wajib diganti pengguna pada login pertama.
+        $user = User::create($this->validated($request) + ['is_active' => true, 'must_change_password' => true]);
         $this->storeSignature($request, $user);
 
-        return back()->with('success', 'Pengguna ditambahkan.');
+        return back()->with('success', 'Pengguna ditambahkan. Pengguna wajib mengganti kata sandi sementara saat login pertama.');
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
         $data = $this->validated($request, $user);
+        $passwordReset = filled($data['password'] ?? null);
 
-        if (blank($data['password'] ?? null)) {
+        if ($passwordReset) {
+            $data['must_change_password'] = ! $user->is($request->user());
+        } else {
             unset($data['password']);
         }
 
         $user->update($data + ['is_active' => $request->boolean('is_active')]);
         $this->storeSignature($request, $user);
 
-        return back()->with('success', 'Pengguna diperbarui.');
+        if ($passwordReset) {
+            $user->notify(new PasswordChangedNotification(byAdmin: ! $user->is($request->user()), ipAddress: $request->ip()));
+        }
+
+        return back()->with('success', $passwordReset && ! $user->is($request->user())
+            ? 'Pengguna diperbarui. Kata sandi direset; pengguna wajib menggantinya saat login berikutnya.'
+            : 'Pengguna diperbarui.');
     }
 
     public function destroy(Request $request, User $user): RedirectResponse

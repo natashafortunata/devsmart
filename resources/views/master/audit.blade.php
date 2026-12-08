@@ -52,6 +52,7 @@
                     <tr class="align-top">
                         <td class="min-w-56">
                             {{ $log->description ?? '-' }}
+                            @if ($log->admin_only)<span class="badge ml-1 bg-rose-50 text-rose-700 ring-rose-200">Khusus Administrator</span>@endif
                             @if ($log->subjectLabel())<p class="text-xs text-slate-500">Data: {{ $log->subjectLabel() }}</p>@endif
                             @if ($log->url)<p class="font-mono text-[11px] text-slate-400">{{ $log->method }} {{ $log->url }}</p>@endif
                         </td>

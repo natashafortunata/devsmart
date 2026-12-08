@@ -221,6 +221,9 @@ class MasterDataTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $aom = $this->user('aom.jnp');
+        // Kata sandi dari Admin bersifat sementara; anggap sudah diganti agar menu lain dapat dibuka.
+        $this->assertTrue($aom->must_change_password);
+        $aom->forceFill(['must_change_password' => false])->save();
         $this->assertTrue($aom->is_alternate);
         $this->assertSame($area->company_id, $aom->company_id);
         $this->assertTrue($aom->role->isApprover());

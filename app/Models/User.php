@@ -14,7 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
-#[Fillable(['name', 'username', 'password', 'role', 'position', 'secondary_role', 'secondary_position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'is_active', 'failed_attempts', 'locked_at'])]
+#[Fillable(['name', 'username', 'password', 'must_change_password', 'password_changed_at', 'role', 'position', 'secondary_role', 'secondary_position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'is_active', 'failed_attempts', 'locked_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -32,6 +32,8 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
+            'password_changed_at' => 'datetime',
             'role' => Role::class,
             'secondary_role' => Role::class,
             'is_alternate' => 'boolean',

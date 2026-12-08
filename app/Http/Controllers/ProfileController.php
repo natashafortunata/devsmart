@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Notifications\PasswordChangedNotification;
+use App\Rules\StrongPassword;
 use App\Services\SignatureService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -17,19 +18,34 @@ class ProfileController extends Controller
         return view('profile', [
             'user' => $user,
             'signatureImage' => $signatures->userSignatureDataUri($user),
+            'personalWords' => StrongPassword::personalWords($user),
         ]);
     }
 
+    /**
+     * Mengganti kata sandi sendiri (termasuk kata sandi sementara pada login pertama) sesuai kriteria StrongPassword.
+     * Log audit mencatatnya dengan nilai tersamar ***** dan hanya dapat dilihat Administrator.
+     */
     public function updatePassword(Request $request): RedirectResponse
     {
+        $user = $request->user();
+
         $data = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', Password::min(8)],
-        ], [], ['current_password' => 'kata sandi saat ini', 'password' => 'kata sandi baru']);
+            'password' => ['required', 'string', 'confirmed', new StrongPassword($user)],
+        ], [
+            'current_password.current_password' => 'Kata sandi saat ini salah.',
+            'password.confirmed' => 'Konfirmasi kata sandi baru tidak sama dengan kata sandi baru.',
+        ], ['current_password' => 'kata sandi saat ini', 'password' => 'kata sandi baru']);
 
-        $request->user()->update(['password' => $data['password']]);
+        $user->update([
+            'password' => $data['password'],
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ]);
+        $user->notify(new PasswordChangedNotification(ipAddress: $request->ip()));
 
-        return back()->with('success', 'Kata sandi berhasil diubah.');
+        return redirect()->route('profile.edit')->with('success', 'Kata sandi berhasil diubah.');
     }
 
     /**

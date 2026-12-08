@@ -18,7 +18,7 @@ class AuditLogController extends Controller
         $filters = $this->filters($request);
 
         return view('master.audit', [
-            'logs' => $this->query($filters)->with('user')->paginate(50)->withQueryString(),
+            'logs' => $this->query($filters, $request)->with('user')->paginate(50)->withQueryString(),
             'filters' => $filters,
             'actions' => AuditAction::cases(),
         ]);
@@ -30,8 +30,8 @@ class AuditLogController extends Controller
         $path = tempnam(sys_get_temp_dir(), 'audit').'.xlsx';
         $number = 0;
 
-        $rows = (function () use ($filters, &$number) {
-            foreach ($this->query($filters)->with('user')->lazy(1000) as $log) {
+        $rows = (function () use ($filters, $request, &$number) {
+            foreach ($this->query($filters, $request)->with('user')->lazy(1000) as $log) {
                 yield [
                     ++$number,
                     $log->created_at->format('d-m-Y H:i:s'),
@@ -90,9 +90,11 @@ class AuditLogController extends Controller
      * @param  array{date: ?string, username: ?string, description: ?string, action: ?string}  $filters
      * @return Builder<AuditLog>
      */
-    private function query(array $filters): Builder
+    private function query(array $filters, Request $request): Builder
     {
         return AuditLog::query()
+            // Log perubahan kata sandi hanya untuk Administrator.
+            ->when(! $request->user()->isAdmin(), fn (Builder $query) => $query->where('admin_only', false))
             ->when($filters['date'], fn (Builder $query, string $date) => $query->whereBetween('created_at', [$date.' 00:00:00', $date.' 23:59:59']))
             ->when($filters['username'], fn (Builder $query, string $username) => $query->whereRaw('lower(username) like ?', ['%'.mb_strtolower($username).'%']))
             ->when($filters['description'], fn (Builder $query, string $description) => $query->whereRaw('lower(description) like ?', ['%'.mb_strtolower($description).'%']))

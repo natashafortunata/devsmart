@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'username', 'description', 'subject_type', 'subject_id', 'action', 'old_values', 'new_values', 'method', 'url', 'ip_address'])]
+#[Fillable(['user_id', 'username', 'description', 'subject_type', 'subject_id', 'action', 'old_values', 'new_values', 'method', 'url', 'ip_address', 'admin_only'])]
 class AuditLog extends Model
 {
     public const UPDATED_AT = null;
@@ -44,6 +44,7 @@ class AuditLog extends Model
             'action' => AuditAction::class,
             'old_values' => 'array',
             'new_values' => 'array',
+            'admin_only' => 'boolean',
         ];
     }
 

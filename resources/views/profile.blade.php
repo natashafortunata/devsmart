@@ -1,4 +1,11 @@
 <x-layouts.app title="Profil">
+    @if ($user->must_change_password)
+        <div class="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+            <p class="font-semibold">Ganti kata sandi sementara</p>
+            <p class="mt-1">Akun Anda masih memakai kata sandi sementara dari Admin. Ganti kata sandi terlebih dahulu sebelum memakai menu lain.</p>
+            <a href="#ubah-kata-sandi" class="mt-2 inline-block font-semibold text-brand-700 hover:underline">Ubah kata sandi</a>
+        </div>
+    @endif
     <div class="grid gap-6 lg:grid-cols-2">
         <div class="card p-6">
             <div class="flex items-center gap-4">
@@ -36,13 +43,38 @@
             </div>
             <button class="btn btn-primary">Simpan tanda tangan</button>
         </form>
-        <form method="POST" action="{{ route('profile.password') }}" class="card space-y-4 p-6">
+        <form id="ubah-kata-sandi" method="POST" action="{{ route('profile.password') }}" class="card space-y-4 p-6 {{ $user->must_change_password ? 'ring-2 ring-amber-300' : '' }}"
+              x-data="passwordForm(@js($personalWords), {{ \App\Rules\StrongPassword::MIN_LENGTH }})" @submit="submit($event)">
             @csrf @method('PUT')
-            <h2 class="font-semibold">Ubah kata sandi</h2>
-            <div><label class="form-label">Kata sandi saat ini</label><input type="password" name="current_password" class="form-input" required></div>
-            <div><label class="form-label">Kata sandi baru</label><input type="password" name="password" class="form-input" required><p class="form-hint">Minimal 8 karakter.</p></div>
-            <div><label class="form-label">Ulangi kata sandi baru</label><input type="password" name="password_confirmation" class="form-input" required></div>
-            <button class="btn btn-primary">Simpan kata sandi</button>
+            <div>
+                <h2 class="font-semibold">Ubah kata sandi</h2>
+                @if ($user->password_changed_at)
+                    <p class="form-hint mt-1">Terakhir diubah {{ tanggal($user->password_changed_at) }}.</p>
+                @endif
+            </div>
+            <x-password-input name="current_password" field="current" label="Kata sandi saat ini" autocomplete="current-password" />
+            <x-password-input name="password" field="password" label="Kata sandi baru">
+                <div x-show="strength" x-cloak class="mt-2">
+                    <div class="flex gap-1">
+                        @foreach ([1, 2, 3] as $level)
+                            <span class="h-1.5 flex-1 rounded-full" :class="strength && strength.level >= {{ $level }} ? strength.bar : 'bg-slate-200'"></span>
+                        @endforeach
+                    </div>
+                    <p class="mt-1 text-xs">Kekuatan kata sandi: <span class="font-semibold" :class="strength?.text" x-text="strength?.label"></span></p>
+                </div>
+            </x-password-input>
+            <x-password-input name="password_confirmation" field="confirmation" label="Ulangi kata sandi baru" @blur="touchedConfirmation = true">
+                <p x-show="touchedConfirmation && confirmation !== '' && confirmation !== password" x-cloak class="form-error">Konfirmasi kata sandi belum sama dengan kata sandi baru.</p>
+            </x-password-input>
+            <ul class="space-y-1 rounded-2xl bg-slate-50 p-3 text-xs">
+                <template x-for="check in checks" :key="check.key">
+                    <li class="flex items-center gap-2" :class="check.ok ? 'text-emerald-700' : 'text-slate-500'">
+                        <span class="flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold" :class="check.ok ? 'bg-emerald-100' : 'bg-slate-200'" x-text="check.ok ? '✓' : '•'"></span>
+                        <span x-text="check.label"></span>
+                    </li>
+                </template>
+            </ul>
+            <button class="btn btn-primary" :disabled="! valid">Simpan kata sandi</button>
         </form>
     </div>
 </x-layouts.app>
