@@ -18,6 +18,11 @@ use Illuminate\Validation\ValidationException;
 class SignatureService
 {
     /**
+     * Batas ukuran unggah tanda tangan tersimpan (KB) = 5 MB.
+     */
+    public const MAX_UPLOAD_KB = 5120;
+
+    /**
      * Memverifikasi kata sandi penanda tangan. Setelah 3 kali salah berturut-turut akun dikunci.
      *
      * @throws ValidationException

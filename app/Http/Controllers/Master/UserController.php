@@ -123,7 +123,7 @@ class UserController extends Controller
             'area_id' => ['nullable', 'exists:areas,id'],
             'branch_id' => ['nullable', 'exists:branches,id'],
             'password' => [$user ? 'nullable' : 'required', Password::min(8)],
-            'signature_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'signature_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:'.SignatureService::MAX_UPLOAD_KB],
         ], [
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.',
             'secondary_role.different' => 'Jabatan tambahan harus berbeda dari peran utama.',

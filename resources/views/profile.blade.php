@@ -31,7 +31,7 @@
             <div>
                 <label class="form-label">{{ $signatureImage ? 'Ganti tanda tangan' : 'Unggah tanda tangan' }}</label>
                 <input type="file" name="signature_file" accept="image/png,image/jpeg" required @change="preview = $event.target.files[0] ? URL.createObjectURL($event.target.files[0]) : null" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700">
-                <p class="form-hint">Hasil scan/foto tanda tangan di kertas putih (PNG/JPG, maks. 2 MB). PNG dengan latar transparan paling rapi.</p>
+                <p class="form-hint">Hasil scan/foto tanda tangan di kertas putih (PNG/JPG, maks. 5 MB). PNG dengan latar transparan paling rapi.</p>
                 @error('signature_file')<p class="form-error">{{ $message }}</p>@enderror
             </div>
             <button class="btn btn-primary">Simpan tanda tangan</button>

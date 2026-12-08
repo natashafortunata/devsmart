@@ -76,7 +76,7 @@
     {{-- Tanda tangan tersimpan: dipakai saat menyetujui; pengguna juga dapat mengunggahnya sendiri di menu Profil. --}}
     <div class="rounded-2xl border border-dashed border-slate-300 p-4 sm:col-span-2" x-data="{ preview: null }">
         <p class="text-sm font-semibold text-slate-800">Tanda tangan tersimpan</p>
-        <p class="form-hint mt-0.5">Dipakai saat pengguna menyetujui pengajuan (bersama kata sandi). Pengguna juga dapat mengunggah atau menggantinya sendiri di menu Profil. Kosongkan bila tidak diubah.</p>
+        <p class="form-hint mt-0.5">Dipakai saat pengguna menyetujui pengajuan (bersama kata sandi). Pengguna juga dapat mengunggah atau menggantinya sendiri di menu Profil. PNG/JPG, maks. 5 MB. Kosongkan bila tidak diubah.</p>
         <div class="mt-3 grid items-center gap-3 sm:grid-cols-2">
             <div class="keep-white flex h-24 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
                 <img x-show="preview" x-cloak :src="preview" class="max-h-full max-w-full" alt="Pratinjau tanda tangan baru">

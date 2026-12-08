@@ -115,6 +115,14 @@ class SubmissionWorkflowTest extends TestCase
 
         $this->assertTrue($user->fresh()->hasStoredSignature());
         Storage::assertExists($user->fresh()->signature_path);
+
+        // Batas unggah 5 MB: 4,5 MB diterima, di atas 5 MB ditolak.
+        $this->actingAs($user)
+            ->post(route('profile.signature'), ['signature_file' => UploadedFile::fake()->image('ttd.png')->size(4608)])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($user)
+            ->post(route('profile.signature'), ['signature_file' => UploadedFile::fake()->image('ttd.png')->size(5121)])
+            ->assertSessionHasErrors('signature_file');
         $this->actingAs($this->user('admin'))->get(route('master.users.edit', $user))->assertSee('alt="Tanda tangan tersimpan"', false);
     }
 

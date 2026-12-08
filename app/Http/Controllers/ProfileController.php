@@ -38,7 +38,7 @@ class ProfileController extends Controller
     public function updateSignature(Request $request, SignatureService $signatures): RedirectResponse
     {
         $request->validate([
-            'signature_file' => ['required', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'signature_file' => ['required', 'image', 'mimes:png,jpg,jpeg', 'max:'.SignatureService::MAX_UPLOAD_KB],
         ], [], ['signature_file' => 'gambar tanda tangan']);
 
         $signatures->storeUserSignature($request->user(), $request->file('signature_file'));
