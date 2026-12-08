@@ -9,7 +9,7 @@
                @change="preview = $event.target.files[0] ? URL.createObjectURL($event.target.files[0]) : preview"
                class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700">
     </div>
-    <p class="form-hint">PNG, JPG, atau JPEG, maks. 2 MB. Dipakai pada kop PDF dan tampilan aplikasi.</p>
+    <p class="form-hint">PNG, JPG, atau JPEG, maks. 5 MB. Dipakai pada kop PDF dan tampilan aplikasi.</p>
     @if ($company?->logo_path)
         <label class="mt-2 flex items-center gap-2 text-xs text-rose-600"><input type="checkbox" name="remove_logo" value="1" class="rounded border-slate-300"> Hapus logo</label>
     @endif

@@ -58,6 +58,16 @@ class MasterDataTest extends TestCase
             'code' => 'GCDA', 'name' => $company->name, 'logo_color' => '#1F6FB2',
             'logo' => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf'),
         ])->assertSessionHasErrors('logo');
+
+        // Batas unggah 5 MB: 4,5 MB diterima, di atas 5 MB ditolak.
+        $this->actingAs($this->user('admin'))->put(route('master.companies.update', $company), [
+            'code' => 'GCDA', 'name' => $company->name, 'logo_color' => '#1F6FB2',
+            'logo' => UploadedFile::fake()->image('logo.png', 120, 120)->size(4608),
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->user('admin'))->put(route('master.companies.update', $company), [
+            'code' => 'GCDA', 'name' => $company->name, 'logo_color' => '#1F6FB2',
+            'logo' => UploadedFile::fake()->image('logo.png', 120, 120)->size(5121),
+        ])->assertSessionHasErrors('logo');
     }
 
     public function test_areas_and_branches_are_managed_separately(): void

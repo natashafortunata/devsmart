@@ -73,7 +73,7 @@ class CompanyController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'address' => ['nullable', 'string', 'max:255'],
             'logo_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:5120'],
         ], [], ['code' => 'kode', 'name' => 'nama', 'logo_color' => 'warna logo', 'logo' => 'logo']);
 
         unset($data['logo']);
