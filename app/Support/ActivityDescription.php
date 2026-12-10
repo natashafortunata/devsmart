@@ -69,6 +69,7 @@ class ActivityDescription
         'notifications.read-all' => 'Menandai semua notifikasi sudah dibaca',
         'profile.edit' => 'Membuka menu Profil',
         'profile.update' => 'Mengubah nama di menu Profil',
+        'profile.signature.edit' => 'Membuka menu Tanda Tangan',
         'profile.password.edit' => 'Membuka menu Kata Sandi',
         'profile.password' => 'Mengganti kata sandi',
         'profile.signature' => 'Mengunggah tanda tangan tersimpan',

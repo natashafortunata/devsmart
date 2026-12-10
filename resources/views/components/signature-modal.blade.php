@@ -36,12 +36,12 @@
                                 <div class="keep-white flex h-36 items-center justify-center rounded-2xl border border-slate-200 bg-white p-3">
                                     <img src="{{ $storedSignature }}" class="max-h-full max-w-full" alt="Tanda tangan tersimpan">
                                 </div>
-                                <p class="form-hint">Tanda tangan tersimpan di profil Anda. Untuk menggantinya, buka menu Profil.</p>
+                                <p class="form-hint">Tanda tangan tersimpan di profil Anda. Untuk menggantinya, buka Pengaturan → Tanda Tangan.</p>
                             </div>
                         @elseif (! $allowDraw)
                             <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                                 {{ \App\Services\SignatureService::missingStoredSignatureMessage() }}
-                                <a href="{{ route('profile.edit') }}" class="mt-2 block font-semibold text-brand-700 hover:underline">Buka Profil</a>
+                                <a href="{{ route('profile.signature.edit') }}" class="mt-2 block font-semibold text-brand-700 hover:underline">Buka menu Tanda Tangan</a>
                             </div>
                         @endif
                         @if ($allowDraw)

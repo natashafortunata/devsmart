@@ -3,6 +3,7 @@
 
     $tabs = [
         ProfileController::TAB_PROFILE => ['label' => 'Profil', 'route' => 'profile.edit', 'icon' => 'M15.5 7.5a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0zM4.5 20a7.5 7.5 0 0115 0'],
+        ProfileController::TAB_SIGNATURE => ['label' => 'Tanda Tangan', 'route' => 'profile.signature.edit', 'icon' => 'M3 17c3-6 5-9 6.5-9S10 13 11 13s2.5-4 4-4 1 5 2.5 5S21 12 21 12M3 21h18'],
         ProfileController::TAB_PASSWORD => ['label' => 'Kata Sandi', 'route' => 'profile.password.edit', 'icon' => 'M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zm7 4v8m-3.5-6l7 4m0-4l-7 4'],
     ];
 @endphp
@@ -47,7 +48,7 @@
                             <label for="name" class="form-label">Nama<span class="text-rose-500">*</span></label>
                             <input id="name" name="name" value="{{ old('name', $user->name) }}" maxlength="255" autocomplete="name" required class="form-input">
                             @error('name')<p class="form-error">{{ $message }}</p>@enderror
-                            <p class="form-hint">Tampil di menu, Master Pengguna, notifikasi, dan kolom tanda tangan pengajuan.</p>
+                            <p class="form-hint">Tampil di menu, Master Pengguna, notifikasi, dan kolom tanda tangan pengajuan. Gambar tanda tangan diatur di menu Tanda Tangan.</p>
                         </div>
                         <div>
                             <label for="username" class="form-label">Username</label>
@@ -62,9 +63,9 @@
                         <button class="btn btn-primary">Simpan</button>
                     </form>
                 </section>
-
+            @elseif ($tab === ProfileController::TAB_SIGNATURE)
                 {{-- Tanda tangan tersimpan --}}
-                <form method="POST" action="{{ route('profile.signature') }}" enctype="multipart/form-data" class="card space-y-4 p-6" x-data="{ preview: null }">
+                <form method="POST" action="{{ route('profile.signature') }}" enctype="multipart/form-data" class="card space-y-5 p-6" x-data="{ preview: null }">
                     @csrf
                     <div>
                         <h2 class="text-base font-semibold text-slate-900">Tanda tangan</h2>

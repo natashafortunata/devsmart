@@ -146,7 +146,7 @@
                 </div>
             </div>
 
-            {{-- Profil --}}
+            {{-- Akun: Pengaturan (Profil, Tanda Tangan, Kata Sandi) dan Keluar --}}
             <div class="relative" x-data="{ open: false }" @click.outside="open = false">
                 <button class="flex items-center gap-2 rounded-xl p-1.5 hover:bg-slate-100" @click="open = !open">
                     <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{{ $user->initials() }}</span>
@@ -156,7 +156,7 @@
                     </span>
                 </button>
                 <div x-show="open" x-cloak x-transition class="absolute right-0 mt-2 w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 shadow-xl">
-                    <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm hover:bg-slate-50">Profil &amp; kata sandi</a>
+                    <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm hover:bg-slate-50">Pengaturan</a>
                     <form method="POST" action="{{ route('logout') }}">@csrf<button class="block w-full px-4 py-2 text-left text-sm text-rose-600 hover:bg-slate-50">Keluar</button></form>
                 </div>
             </div>

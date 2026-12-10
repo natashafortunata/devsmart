@@ -10,17 +10,24 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Pengaturan akun milik pengguna sendiri: menu Profil (nama dan tanda tangan tersimpan) dan menu Kata Sandi.
+ * Halaman Pengaturan akun milik pengguna sendiri: menu Profil (nama), Tanda Tangan (tanda tangan tersimpan), dan Kata Sandi.
  */
 class ProfileController extends Controller
 {
     public const TAB_PROFILE = 'profil';
+
+    public const TAB_SIGNATURE = 'tanda-tangan';
 
     public const TAB_PASSWORD = 'kata-sandi';
 
     public function edit(Request $request, SignatureService $signatures): View
     {
         return $this->settings($request, $signatures, self::TAB_PROFILE);
+    }
+
+    public function editSignature(Request $request, SignatureService $signatures): View
+    {
+        return $this->settings($request, $signatures, self::TAB_SIGNATURE);
     }
 
     public function editPassword(Request $request, SignatureService $signatures): View
@@ -82,7 +89,7 @@ class ProfileController extends Controller
 
         $signatures->storeUserSignature($request->user(), $request->file('signature_file'));
 
-        return redirect()->route('profile.edit')->with('success', 'Tanda tangan tersimpan diperbarui.');
+        return redirect()->route('profile.signature.edit')->with('success', 'Tanda tangan tersimpan diperbarui.');
     }
 
     private function settings(Request $request, SignatureService $signatures, string $tab): View
@@ -92,7 +99,7 @@ class ProfileController extends Controller
         return view('profile', [
             'tab' => $tab,
             'user' => $user,
-            'signatureImage' => $tab === self::TAB_PROFILE ? $signatures->userSignatureDataUri($user) : null,
+            'signatureImage' => $tab === self::TAB_SIGNATURE ? $signatures->userSignatureDataUri($user) : null,
             'personalWords' => StrongPassword::personalWords($user),
         ]);
     }

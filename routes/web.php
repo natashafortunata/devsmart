@@ -39,9 +39,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/sesi/aktif', [SessionController::class, 'heartbeat'])->name('session.heartbeat');
     Route::get('/', DashboardController::class)->name('dashboard');
 
-    // Pengaturan akun: menu Profil (nama, tanda tangan tersimpan) dan menu Kata Sandi.
+    // Halaman Pengaturan akun: menu Profil (nama), Tanda Tangan (tanda tangan tersimpan), dan Kata Sandi.
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/profil/tanda-tangan', [ProfileController::class, 'editSignature'])->name('profile.signature.edit');
     Route::get('/profil/kata-sandi', [ProfileController::class, 'editPassword'])->name('profile.password.edit');
     Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
     Route::post('/profil/tanda-tangan', [ProfileController::class, 'updateSignature'])->name('profile.signature');

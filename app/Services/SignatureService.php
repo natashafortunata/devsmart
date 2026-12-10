@@ -110,7 +110,7 @@ class SignatureService
 
     public static function missingStoredSignatureMessage(): string
     {
-        return 'Belum ada tanda tangan tersimpan. Unggah tanda tangan di menu Profil atau minta Admin mengunggahnya di Master Pengguna.';
+        return 'Belum ada tanda tangan tersimpan. Unggah tanda tangan di Pengaturan → Tanda Tangan atau minta Admin mengunggahnya di Master Pengguna.';
     }
 
     public function verificationUrl(Signature $signature): string

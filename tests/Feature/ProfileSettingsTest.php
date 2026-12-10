@@ -8,6 +8,8 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfileSettingsTest extends TestCase
@@ -21,22 +23,55 @@ class ProfileSettingsTest extends TestCase
         $this->seed([DatabaseSeeder::class, DemoUserSeeder::class]);
     }
 
-    public function test_settings_page_has_profile_and_password_menus(): void
+    public function test_settings_page_has_profile_signature_and_password_menus(): void
     {
         $kacab = $this->user('kacab.jnp');
+
+        // Menu akun di pojok kanan atas bernama Pengaturan.
+        $this->actingAs($kacab)->get(route('dashboard'))
+            ->assertSee('>Pengaturan</a>', false)
+            ->assertDontSee('Profil &amp; kata sandi', false);
+
+        $menus = ['aria-label="Menu pengaturan"', 'href="'.route('profile.edit').'"', 'Profil', 'href="'.route('profile.signature.edit').'"', 'Tanda Tangan', 'href="'.route('profile.password.edit').'"', 'Kata Sandi'];
 
         $this->actingAs($kacab)->get(route('profile.edit'))
             ->assertOk()
             ->assertSee('Kelola profil dan pengaturan akun Anda')
-            ->assertSee(route('profile.password.edit'), false)
-            ->assertSeeInOrder(['Informasi profil', 'name="name"', 'Username', 'Simpan', 'Tanda tangan', 'name="signature_file"'], false)
+            ->assertSeeInOrder($menus, false)
+            ->assertSeeInOrder(['Informasi profil', 'name="name"', 'Username', 'Simpan'], false)
+            ->assertDontSee('name="signature_file"', false)
+            ->assertDontSee('Ubah kata sandi');
+
+        $this->actingAs($kacab)->get(route('profile.signature.edit'))
+            ->assertOk()
+            ->assertSeeInOrder($menus, false)
+            ->assertSeeInOrder(['Tanda tangan', 'Belum ada tanda tangan tersimpan', 'name="signature_file"', 'Simpan tanda tangan'], false)
+            ->assertDontSee('Informasi profil')
             ->assertDontSee('Ubah kata sandi');
 
         $this->actingAs($kacab)->get(route('profile.password.edit'))
             ->assertOk()
-            ->assertSee(route('profile.edit'), false)
+            ->assertSeeInOrder($menus, false)
             ->assertSeeInOrder(['Ubah kata sandi', 'Kata sandi saat ini', 'Kata sandi baru', 'Ulangi kata sandi baru'])
-            ->assertDontSee('Informasi profil');
+            ->assertDontSee('Informasi profil')
+            ->assertDontSee('name="signature_file"', false);
+    }
+
+    public function test_signature_upload_returns_to_signature_menu(): void
+    {
+        Storage::fake();
+        $kacab = $this->user('kacab.jnp');
+
+        $this->actingAs($kacab)->from(route('profile.signature.edit'))
+            ->post(route('profile.signature'), ['signature_file' => UploadedFile::fake()->image('ttd.png', 300, 120)])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('profile.signature.edit'))
+            ->assertSessionHas('success', 'Tanda tangan tersimpan diperbarui.');
+
+        $this->assertNotNull($kacab->fresh()->signature_path);
+        $this->actingAs($kacab)->get(route('profile.signature.edit'))
+            ->assertSee('alt="Tanda tangan tersimpan"', false)
+            ->assertSee('Ganti tanda tangan');
     }
 
     public function test_user_changes_own_name_which_is_saved_to_the_user_record(): void
