@@ -21,7 +21,7 @@ class DashboardController extends Controller
 
         $pendingSteps = $router->pendingFor($user);
 
-        // Kartu "Nomor SBG belum diisi" hanya untuk Kepala Cabang, AM, AOM, Bisnis & Operasional, dan Internal Control & Audit.
+        // Kartu "Nomor SBG belum diisi" hanya untuk Kasir, Kepala Cabang, AM, AOM, Bisnis & Operasional, dan Internal Control & Audit.
         $showSbgReminder = $user->role->seesSbgReminder();
         $needsSbg = ! $showSbgReminder ? collect() : $visible()->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number')->latest('finished_at')->limit(5)->get();
         $needsWetSignature = $user->hasRole(Role::Admin)

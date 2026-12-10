@@ -225,19 +225,19 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame('SBG-JNP-0001', $submission->fresh()->sbg_number);
     }
 
-    public function test_sbg_reminder_card_shows_only_for_branch_area_head_office_and_audit_roles(): void
+    public function test_sbg_reminder_card_shows_only_for_cashier_branch_area_head_office_and_audit_roles(): void
     {
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
         $submission->forceFill(['status' => SubmissionStatus::Disetujui, 'finished_at' => now()])->save();
 
-        foreach (['kacab.jnp', 'am.sulsel', 'aom.sulsel', 'pusat', 'audit'] as $username) {
+        foreach (['teller.jnp', 'kacab.jnp', 'am.sulsel', 'aom.sulsel', 'pusat', 'audit'] as $username) {
             $this->actingAs($this->user($username))->get(route('dashboard'))
                 ->assertOk()
                 ->assertSee('Nomor SBG belum diisi')
                 ->assertSee($submission->number);
         }
 
-        foreach (['dir.gcda2', 'gm.sd', 'dirut', 'teller.jnp', 'admin'] as $username) {
+        foreach (['dir.gcda2', 'gm.sd', 'dirut', 'penaksir.jnp', 'admin'] as $username) {
             $this->actingAs($this->user($username))->get(route('dashboard'))
                 ->assertOk()
                 ->assertDontSee('Nomor SBG belum diisi')

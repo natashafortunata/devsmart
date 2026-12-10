@@ -113,13 +113,14 @@ enum Role: string
     }
 
     /**
-     * Peran yang melihat kartu "Nomor SBG belum diisi" di Dashboard: Kepala Cabang, Area Manager,
+     * Peran yang melihat kartu "Nomor SBG belum diisi" di Dashboard: Teller (Kasir), Kepala Cabang, Area Manager,
      * Area Operation Manager, User Pusat (Bisnis & Operasional), dan Internal Control & Audit.
      * Direktur, GM, dan peran lain tidak melihatnya.
      */
     public function seesSbgReminder(): bool
     {
         return in_array($this, [
+            self::Teller,
             self::KepalaCabang,
             self::AreaManager,
             self::AreaOperationManager,
