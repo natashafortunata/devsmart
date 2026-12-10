@@ -61,7 +61,7 @@
                 <span class="block text-[11px] leading-tight text-brand-200">Management · Approval · Records · Tracking</span>
             </span>
         </a>
-        <nav class="flex-1 space-y-1 overflow-y-auto px-3 pb-6">
+        <nav class="sidebar-scroll flex-1 space-y-1 overflow-y-auto px-3 pb-6">
             @foreach ($menu as $item)
                 @continue(($item['show'] ?? true) === false)
                 <a href="{{ route($item['route']) }}" class="nav-link {{ request()->routeIs($item['active']) ? 'nav-link-active' : '' }}">

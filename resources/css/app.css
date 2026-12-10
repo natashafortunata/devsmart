@@ -82,6 +82,33 @@
 }
 
 /*
+ * Scrollbar menu samping: tipis, membulat, tanpa tombol panah, dan senada dengan warna sidebar (brand).
+ * Chrome/Edge/Safari memakai ::-webkit-scrollbar; Firefox memakai scrollbar-width/scrollbar-color.
+ */
+.sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: rgb(124 166 216 / 0.35);
+}
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: rgb(124 166 216 / 0.6);
+}
+.sidebar-scroll::-webkit-scrollbar-button {
+    display: none;
+}
+@supports not selector(::-webkit-scrollbar) {
+    .sidebar-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: rgb(124 166 216 / 0.45) transparent;
+    }
+}
+
+/*
  * Mode gelap. Skala slate dibalik (latar gelap, teks terang) sehingga semua halaman ikut berubah
  * tanpa menambah kelas dark: di setiap view. Warna status (hijau, kuning, merah, oranye, biru, emas)
  * dibuat lebih redup pada latar dan lebih terang pada teks. Elemen .keep-white tetap putih
