@@ -166,6 +166,19 @@ php artisan db:seed --class=DemoUserSeeder
 php artisan test
 ```
 
+## Demo statis (GitHub Pages)
+
+Folder `docs/` berisi demo interaktif SMART tanpa server. Halaman-halamannya dirender dari tampilan SMART yang asli dengan data contoh: nama orang dan nasabah fiktif, tanpa data dari database lokal. Pengunjung memilih peran (Kasir, Kepala Cabang, Area Manager, Direktur Utama, Internal Control & Audit, Administrator) lalu bisa membuka menu, detail pengajuan, dan popup seperti Isi Nomor SBG. Tombol simpan hanya menampilkan pesan "data tidak disimpan", sedangkan unduhan PDF, lampiran, dan halaman yang butuh server diarahkan ke halaman "Tidak tersedia di demo".
+
+Mengaktifkan sekali di GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, pilih cabang `main` dan folder `/docs`, lalu **Save**. Alamatnya menjadi `https://natashafortunata.github.io/devsmart/`.
+
+Membuat ulang demo setelah tampilan berubah (generator di `tests/DemoSite`, tidak ikut `php artisan test`; memakai SQLite di memori sehingga database lokal tidak tersentuh):
+
+```bash
+npm run build
+php vendor/bin/phpunit tests/DemoSite
+```
+
 ## Menjalankan untuk banyak pengguna (produksi)
 
 `php artisan serve` hanya melayani **satu permintaan dalam satu waktu**, sehingga terasa berat bila dipakai banyak orang sekaligus. Untuk 100+ pengguna:
