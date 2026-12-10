@@ -127,7 +127,7 @@ class SubmissionController extends Controller
             'missing' => $missing,
             'canEdit' => $this->canEdit($user, $submission),
             'canSubmit' => $this->canSubmit($user, $submission),
-            'canUpdateSbg' => $submission->status === SubmissionStatus::Disetujui && $user->role->isBranchUser() && $user->branch_id === $submission->branch_id,
+            'canUpdateSbg' => $submission->sbgEditableBy($user),
             'qrCodes' => $qrCodes,
             'attachmentTypes' => AttachmentType::cases(),
             'route' => $submission->steps->isNotEmpty() ? $submission->steps->groupBy('sequence') : collect(),

@@ -76,9 +76,12 @@ class ArchiveController extends Controller
     public function updateSbg(Request $request, Submission $submission): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($submission->status === SubmissionStatus::Disetujui && $user->role->isBranchUser() && $user->branch_id === $submission->branch_id, 403, 'Nomor SBG diisi Kepala Cabang atau Teller cabang pengaju setelah pengajuan disetujui.');
+        abort_unless($submission->sbgEditableBy($user), 403, 'Nomor SBG diisi Kepala Cabang atau Teller cabang pengaju setelah pengajuan disetujui.');
 
-        $data = $request->validate(['sbg_number' => ['required', 'string', 'max:100']], [], ['sbg_number' => 'nomor SBG']);
+        $data = $request->validate(['sbg_number' => ['required', 'string', 'max:100']], [
+            'sbg_number.required' => 'Nomor SBG wajib diisi.',
+            'sbg_number.max' => 'Nomor SBG maksimal 100 karakter.',
+        ]);
         $previous = $submission->sbg_number;
         $submission->update(['sbg_number' => $data['sbg_number'], 'sbg_updated_by' => $user->id, 'sbg_updated_at' => now()]);
         $this->workflow->log($submission, $user, 'sbg_diperbarui', ($previous ? $previous.' → ' : '').$data['sbg_number']);

@@ -89,7 +89,7 @@
                                 <tr>
                                     <th>Perusahaan</th>
                                     @foreach ($cards as $card)<th class="text-center">{{ $card['status']->label() }}</th>@endforeach
-                                    <th class="text-center">SBG belum diisi</th>
+                                    @if ($showSbgReminder)<th class="text-center">SBG belum diisi</th>@endif
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
@@ -100,7 +100,7 @@
                                             @php $total = $row['counts'][$card['status']->value] ?? 0; @endphp
                                             <td class="text-center {{ $total > 0 ? 'font-semibold text-slate-800' : 'text-slate-300' }}">{{ $total }}</td>
                                         @endforeach
-                                        <td class="text-center {{ $row['sbg_missing'] > 0 ? 'font-semibold text-amber-600' : 'text-slate-300' }}">{{ $row['sbg_missing'] }}</td>
+                                        @if ($showSbgReminder)<td class="text-center {{ $row['sbg_missing'] > 0 ? 'font-semibold text-amber-600' : 'text-slate-300' }}">{{ $row['sbg_missing'] }}</td>@endif
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -146,19 +146,31 @@
                 </div>
             @endif
 
-            <div class="card">
-                <div class="px-5 py-4">
-                    <h2 class="font-semibold text-slate-900">Nomor SBG belum diisi</h2>
-                    <p class="mt-1 text-xs text-slate-500">Isi setelah transaksi diinput ke core system. Pengingat dikirim sehari sekali.</p>
-                    <ul class="mt-3 space-y-2">
-                        @forelse ($needsSbg as $item)
-                            <li><a href="{{ route('submissions.show', $item) }}" class="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50"><span class="font-medium">{{ $item->number }}</span><span class="text-xs text-amber-600">SBG belum diisi</span></a></li>
-                        @empty
-                            <li class="rounded-xl bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Semua nomor SBG sudah diisi.</li>
-                        @endforelse
-                    </ul>
+            @if ($showSbgReminder)
+                <div class="card">
+                    <div class="px-5 py-4">
+                        <h2 class="font-semibold text-slate-900">Nomor SBG belum diisi</h2>
+                        <p class="mt-1 text-xs text-slate-500">Isi setelah transaksi diinput ke core system. Pengingat dikirim sehari sekali.</p>
+                        <ul class="mt-3 space-y-2">
+                            @forelse ($needsSbg as $item)
+                                <li>
+                                    @if ($item->sbgEditableBy($user))
+                                        {{-- Cabang pengaju: klik nomor pengajuan membuka popup isi SBG. --}}
+                                        <x-sbg-trigger :submission="$item" class="flex w-full items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+                                            <span class="font-medium">{{ $item->number }}</span><span class="text-xs font-medium text-amber-600">Isi SBG</span>
+                                        </x-sbg-trigger>
+                                    @else
+                                        <a href="{{ route('submissions.show', $item) }}" class="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50"><span class="font-medium">{{ $item->number }}</span><span class="text-xs text-amber-600">SBG belum diisi</span></a>
+                                    @endif
+                                </li>
+                            @empty
+                                <li class="rounded-xl bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Semua nomor SBG sudah diisi.</li>
+                            @endforelse
+                        </ul>
+                    </div>
                 </div>
-            </div>
+                <x-sbg-modal />
+            @endif
 
             <div class="card px-5 py-4 text-sm text-slate-600">
                 <h2 class="font-semibold text-slate-900">Akses Anda</h2>

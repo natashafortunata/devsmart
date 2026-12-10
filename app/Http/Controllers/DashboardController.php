@@ -21,7 +21,9 @@ class DashboardController extends Controller
 
         $pendingSteps = $router->pendingFor($user);
 
-        $needsSbg = $visible()->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number')->latest('finished_at')->limit(5)->get();
+        // Kartu "Nomor SBG belum diisi" hanya untuk Kepala Cabang, AM, AOM, Bisnis & Operasional, dan Internal Control & Audit.
+        $showSbgReminder = $user->role->seesSbgReminder();
+        $needsSbg = ! $showSbgReminder ? collect() : $visible()->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number')->latest('finished_at')->limit(5)->get();
         $needsWetSignature = $user->hasRole(Role::Admin)
             ? Submission::where('status', SubmissionStatus::Disetujui)->where('requires_wet_signature', true)->whereNull('wet_signature_path')->with('company')->get()
             : collect();
@@ -38,10 +40,10 @@ class DashboardController extends Controller
             ? Company::ordered()->get()->map(fn (Company $company) => [
                 'company' => $company,
                 'counts' => Submission::where('company_id', $company->id)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
-                'sbg_missing' => Submission::where('company_id', $company->id)->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number')->count(),
+                'sbg_missing' => ! $showSbgReminder ? 0 : Submission::where('company_id', $company->id)->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number')->count(),
             ])
             : collect();
 
-        return view('dashboard', compact('counts', 'pendingSteps', 'needsSbg', 'needsWetSignature', 'drafts', 'canCreate', 'recent', 'companySummary'));
+        return view('dashboard', compact('counts', 'pendingSteps', 'showSbgReminder', 'needsSbg', 'needsWetSignature', 'drafts', 'canCreate', 'recent', 'companySummary'));
     }
 }

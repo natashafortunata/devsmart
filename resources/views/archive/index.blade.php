@@ -1,3 +1,4 @@
+@php($user = auth()->user())
 <x-layouts.app title="Arsip" subtitle="Pengajuan selesai (disetujui atau ditolak). Arsip disimpan paling lama 1 tahun setelah diunduh pengaju atau Teller.">
     <form method="GET" class="card p-5" x-data="{ more: {{ collect($filters)->except('q')->filter()->isNotEmpty() ? 'true' : 'false' }} }">
         <div class="flex flex-col gap-3 md:flex-row">
@@ -33,7 +34,11 @@
         @forelse ($submissions as $submission)
             <div class="px-4 py-3.5">
                 <div class="flex items-start justify-between gap-3">
-                    <a href="{{ route('submissions.show', $submission) }}" class="min-w-0 truncate text-sm font-semibold text-brand-700">{{ $submission->number }}</a>
+                    @if ($submission->needsSbg() && $submission->sbgEditableBy($user))
+                        <x-sbg-trigger :submission="$submission" class="min-w-0 truncate text-sm font-semibold text-brand-700">{{ $submission->number }}</x-sbg-trigger>
+                    @else
+                        <a href="{{ route('submissions.show', $submission) }}" class="min-w-0 truncate text-sm font-semibold text-brand-700">{{ $submission->number }}</a>
+                    @endif
                     <x-status-badge :status="$submission->status" />
                 </div>
                 <p class="mt-1 font-medium text-slate-800">{{ $submission->customer_name }}</p>
@@ -42,6 +47,8 @@
                 <div class="mt-2 flex items-center justify-between gap-3">
                     @if ($submission->sbg_number)
                         <span class="font-mono text-xs">SBG {{ $submission->sbg_number }}</span>
+                    @elseif ($submission->sbgEditableBy($user))
+                        <x-sbg-trigger :submission="$submission" class="badge bg-amber-50 text-amber-700 ring-amber-300 hover:bg-amber-100">Isi SBG</x-sbg-trigger>
                     @elseif ($submission->status === \App\Enums\SubmissionStatus::Disetujui)
                         <span class="badge bg-amber-50 text-amber-700 ring-amber-300">SBG belum diisi</span>
                     @else
@@ -62,13 +69,21 @@
                 <tbody class="divide-y divide-slate-100">
                 @forelse ($submissions as $submission)
                     <tr class="hover:bg-slate-50">
-                        <td class="font-semibold whitespace-nowrap"><a href="{{ route('submissions.show', $submission) }}" class="text-brand-700 hover:underline">{{ $submission->number }}</a></td>
+                        <td class="font-semibold whitespace-nowrap">
+                            @if ($submission->needsSbg() && $submission->sbgEditableBy($user))
+                                <x-sbg-trigger :submission="$submission" class="text-brand-700 hover:underline">{{ $submission->number }}</x-sbg-trigger>
+                            @else
+                                <a href="{{ route('submissions.show', $submission) }}" class="text-brand-700 hover:underline">{{ $submission->number }}</a>
+                            @endif
+                        </td>
                         <td>{{ $submission->customer_name }}<p class="text-xs text-slate-500">{{ $submission->perihal() }}</p></td>
                         <td class="whitespace-nowrap">{{ $submission->branch->name }}<p class="text-xs text-slate-500">{{ $submission->company->code }}</p></td>
                         <td><x-status-badge :status="$submission->status" /></td>
                         <td class="whitespace-nowrap">
                             @if ($submission->sbg_number)
                                 <span class="font-mono text-xs">{{ $submission->sbg_number }}</span>
+                            @elseif ($submission->sbgEditableBy($user))
+                                <x-sbg-trigger :submission="$submission" class="badge bg-amber-50 text-amber-700 ring-amber-300 hover:bg-amber-100">Isi SBG</x-sbg-trigger>
                             @elseif ($submission->status === \App\Enums\SubmissionStatus::Disetujui)
                                 <span class="badge bg-amber-50 text-amber-700 ring-amber-300">SBG belum diisi</span>
                             @else
@@ -89,4 +104,5 @@
         </div>
     </div>
     <div class="mt-4">{{ $submissions->links() }}</div>
+    <x-sbg-modal />
 </x-layouts.app>

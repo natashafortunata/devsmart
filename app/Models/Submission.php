@@ -302,6 +302,14 @@ class Submission extends Model
         return $this->status === SubmissionStatus::Disetujui && blank($this->sbg_number);
     }
 
+    /**
+     * Nomor SBG diisi Teller, Penaksir, atau Kepala Cabang dari cabang pengaju setelah pengajuan disetujui.
+     */
+    public function sbgEditableBy(User $user): bool
+    {
+        return $this->status === SubmissionStatus::Disetujui && $user->role->isBranchUser() && $user->branch_id === $this->branch_id;
+    }
+
     public function needsWetSignatureUpload(): bool
     {
         return $this->status === SubmissionStatus::Disetujui && $this->requires_wet_signature && blank($this->wet_signature_path);

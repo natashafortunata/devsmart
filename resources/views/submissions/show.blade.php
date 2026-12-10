@@ -359,11 +359,10 @@
                         <p class="mt-1 text-xs text-slate-500">Oleh {{ $submission->sbgUpdater?->name }} · {{ tanggal($submission->sbg_updated_at) }}</p>
                     @endif
                     @if ($canUpdateSbg)
-                        <form method="POST" action="{{ route('archive.sbg', $submission) }}" class="mt-3 flex gap-2">
-                            @csrf @method('PUT')
-                            <input name="sbg_number" value="{{ $submission->sbg_number }}" placeholder="Nomor SBG" class="form-input" required>
-                            <button class="btn btn-primary">Simpan</button>
-                        </form>
+                        <x-sbg-trigger :submission="$submission" :with-detail="false" class="btn {{ $submission->sbg_number ? 'btn-secondary' : 'btn-primary' }} mt-3 w-full justify-center">
+                            {{ $submission->sbg_number ? 'Ubah Nomor SBG' : 'Isi Nomor SBG' }}
+                        </x-sbg-trigger>
+                        <x-sbg-modal />
                     @elseif (! $submission->sbg_number)
                         <p class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-700">SBG belum diisi oleh cabang.</p>
                     @endif

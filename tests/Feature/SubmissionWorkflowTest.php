@@ -225,6 +225,76 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame('SBG-JNP-0001', $submission->fresh()->sbg_number);
     }
 
+    public function test_sbg_reminder_card_shows_only_for_branch_area_head_office_and_audit_roles(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+        $submission->forceFill(['status' => SubmissionStatus::Disetujui, 'finished_at' => now()])->save();
+
+        foreach (['kacab.jnp', 'am.sulsel', 'aom.sulsel', 'pusat', 'audit'] as $username) {
+            $this->actingAs($this->user($username))->get(route('dashboard'))
+                ->assertOk()
+                ->assertSee('Nomor SBG belum diisi')
+                ->assertSee($submission->number);
+        }
+
+        foreach (['dir.gcda2', 'gm.sd', 'dirut', 'teller.jnp', 'admin'] as $username) {
+            $this->actingAs($this->user($username))->get(route('dashboard'))
+                ->assertOk()
+                ->assertDontSee('Nomor SBG belum diisi')
+                ->assertDontSee('SBG belum diisi');
+        }
+
+        // Kepala Cabang pengaju membuka popup dari nomor pengajuan; Area Manager hanya diarahkan ke detail.
+        $this->actingAs($this->user('kacab.jnp'))->get(route('dashboard'))
+            ->assertSee('$dispatch(\'open-sbg\'', false)
+            ->assertSee('Isi Nomor SBG');
+        $this->actingAs($this->user('am.sulsel'))->get(route('dashboard'))
+            ->assertDontSee('$dispatch(\'open-sbg\'', false)
+            ->assertSee('href="'.route('submissions.show', $submission).'"', false);
+    }
+
+    public function test_sbg_number_is_filled_through_a_popup_from_archive_and_detail(): void
+    {
+        $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+        $submission->forceFill(['status' => SubmissionStatus::Disetujui, 'finished_at' => now()])->save();
+        $teller = $this->user('teller.jnp');
+
+        $this->actingAs($teller)->get(route('archive.index'))
+            ->assertOk()
+            ->assertSee('Isi SBG')
+            ->assertSee('$dispatch(\'open-sbg\'', false)
+            ->assertSee('Isi Nomor SBG');
+        $this->actingAs($this->user('am.sulsel'))->get(route('archive.index'))
+            ->assertSee('SBG belum diisi')
+            ->assertDontSee('$dispatch(\'open-sbg\'', false);
+
+        $this->actingAs($teller)->get(route('submissions.show', $submission))
+            ->assertSee('Isi Nomor SBG')
+            ->assertDontSee('placeholder="Nomor SBG"', false);
+
+        // Isian kosong: kembali ke Arsip dan popup terbuka lagi dengan pesan kesalahan.
+        $this->actingAs($teller)->from(route('archive.index'))->put(route('archive.sbg', $submission), [
+            'sbg_number' => '',
+            'sbg_action' => route('archive.sbg', $submission),
+            'sbg_label' => 'DEV/TES/001',
+        ])->assertRedirect(route('archive.index'))->assertSessionHasErrors('sbg_number');
+        $this->actingAs($teller)->from(route('archive.index'))->followingRedirects()->put(route('archive.sbg', $submission), [
+            'sbg_number' => '',
+            'sbg_action' => route('archive.sbg', $submission),
+            'sbg_label' => 'DEV/TES/001',
+        ])->assertOk()
+            ->assertSee('show(JSON.parse(', false)
+            ->assertSee('Nomor SBG wajib diisi.');
+
+        $this->actingAs($teller)->from(route('archive.index'))
+            ->put(route('archive.sbg', $submission), ['sbg_number' => 'SBG-JNP-0002'])
+            ->assertRedirect(route('archive.index'))
+            ->assertSessionHas('success', 'Nomor SBG tersimpan.');
+        $this->assertSame('SBG-JNP-0002', $submission->fresh()->sbg_number);
+
+        $this->actingAs($this->user('am.sulsel'))->put(route('archive.sbg', $submission), ['sbg_number' => 'X'])->assertForbidden();
+    }
+
     public function test_both_gcda_directors_sign_digitally_on_sheet_one(): void
     {
         $submission = $this->createReadySubmission('kacab.bjs', ltv: 95);
