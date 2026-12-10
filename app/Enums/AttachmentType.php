@@ -20,7 +20,7 @@ enum AttachmentType: string
             self::FormulirGadai => 'Formulir gadai (FG baru)',
             self::Ktp => 'Foto KTP nasabah',
             self::FotoJaminan => 'Foto barang jaminan',
-            self::HasilTaksiran => 'Hasil taksiran',
+            self::HasilTaksiran => 'Validasi Taksasi',
             self::FotoTimbangan => 'Foto timbangan',
             self::FormulirGadaiLama => 'Formulir gadai sebelumnya',
             self::SbgLama => 'Surat Bukti Gadai lama',
