@@ -24,7 +24,7 @@
     <div>
         <label class="form-label">Peran</label>
         <select name="role" class="form-input" required>
-            @foreach ($roles as $value => $label)<option value="{{ $value }}" @selected($user?->role?->value === $value)>{{ $label }}</option>@endforeach
+            @foreach ($roles as $value => $label)<option value="{{ $value }}" @selected(($user?->roleCode() ?? '') === $value)>{{ $label }}</option>@endforeach
         </select>
     </div>
     <div>

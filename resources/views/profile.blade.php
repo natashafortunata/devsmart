@@ -56,7 +56,7 @@
                             <p class="form-hint">Username dipakai untuk masuk dan hanya dapat diubah Admin.</p>
                         </div>
                         <dl class="grid gap-x-6 gap-y-3 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
-                            @foreach (['Peran' => $user->role->label(), 'Jabatan' => $user->positionLabel(), 'Perusahaan' => $user->company?->name ?? 'Holding / Pusat', 'Area' => $user->area?->name ?? '-', 'Cabang' => $user->branch?->name ?? '-'] as $label => $value)
+                            @foreach (['Peran' => $user->roleLabel(), 'Jabatan' => $user->positionLabel(), 'Perusahaan' => $user->company?->name ?? 'Holding / Pusat', 'Area' => $user->area?->name ?? '-', 'Cabang' => $user->branch?->name ?? '-'] as $label => $value)
                                 <div><dt class="text-xs text-slate-500">{{ $label }}</dt><dd class="font-medium text-slate-800">{{ $value }}</dd></div>
                             @endforeach
                         </dl>

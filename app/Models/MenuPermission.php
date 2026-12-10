@@ -27,15 +27,16 @@ class MenuPermission extends Model
 
     /**
      * Akses peran terhadap menu: none, view, atau edit (sudah termasuk akses minimum transaksi).
+     * Peran tambahan memakai kodenya sendiri ($roleCode) dengan akses minimum dari peran dasarnya ($role).
      */
-    public static function accessFor(Role $role, string $menu): string
+    public static function accessFor(Role $role, string $menu, ?string $roleCode = null): string
     {
         if ($role === Role::Admin) {
             return MenuCatalog::EDIT;
         }
 
         $stored = Cache::rememberForever(self::CACHE_KEY, fn () => self::all()->mapWithKeys(fn (self $permission) => ["{$permission->menu}.{$permission->role}" => $permission->access])->all());
-        $access = $stored["{$menu}.{$role->value}"] ?? MenuCatalog::NONE;
+        $access = $stored["{$menu}.".($roleCode ?? $role->value)] ?? MenuCatalog::NONE;
         $required = MenuCatalog::requiredFor($role)[$menu] ?? MenuCatalog::NONE;
 
         return MenuCatalog::rank($required) > MenuCatalog::rank($access) ? $required : $access;

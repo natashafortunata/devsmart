@@ -10,6 +10,8 @@ use App\Models\LoanLimit;
 use App\Models\LtvLimit;
 use App\Models\MenuPermission;
 use App\Models\RateLimit;
+use App\Models\RoleDefinition;
+use App\Models\User;
 use App\Support\MenuCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,17 +31,22 @@ class RoleController extends Controller
             ->flatMap(fn (string $model) => $model::query()->pluck('level'))
             ->countBy();
 
+        $definitions = RoleDefinition::configurable();
+
         return view('master.roles', [
             'positions' => $positions,
             'usage' => $usage,
             'approverRoles' => ApprovalPosition::approverRoleOptions(),
             'directorCompanies' => Company::where('is_active', true)->withCount('signingDirectors as directors_count')->ordered()->get(['id', 'code', 'director_has_access'])->partition(fn (Company $company) => $company->director_has_access),
+            'roleDefinitions' => RoleDefinition::query()->withCount(['users as custom_users_count'])->ordered()->get(),
+            'systemUserCounts' => User::query()->whereNull('role_definition_id')->toBase()->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role'),
+            'baseRoles' => self::baseRoleOptions(),
             'menus' => MenuCatalog::MENUS,
-            'roles' => MenuCatalog::configurableRoles(),
-            'access' => collect(MenuCatalog::configurableRoles())->mapWithKeys(fn (Role $role) => [
-                $role->value => collect(MenuCatalog::MENUS)->keys()->mapWithKeys(fn (string $menu) => [$menu => MenuPermission::accessFor($role, $menu)])->all(),
+            'roles' => $definitions,
+            'access' => $definitions->mapWithKeys(fn (RoleDefinition $definition) => [
+                $definition->code => collect(MenuCatalog::MENUS)->keys()->mapWithKeys(fn (string $menu) => [$menu => MenuPermission::accessFor($definition->base_role, $menu, $definition->code)])->all(),
             ])->all(),
-            'required' => collect(MenuCatalog::configurableRoles())->mapWithKeys(fn (Role $role) => [$role->value => MenuCatalog::requiredFor($role)])->all(),
+            'required' => $definitions->mapWithKeys(fn (RoleDefinition $definition) => [$definition->code => MenuCatalog::requiredFor($definition->base_role)])->all(),
         ]);
     }
 
@@ -73,6 +80,92 @@ class RoleController extends Controller
     }
 
     /**
+     * Menambah peran baru yang mengikuti peran dasar; hak akses menunya disalin dari peran dasar sebagai awal.
+     */
+    public function storeRole(Request $request): RedirectResponse
+    {
+        $data = $this->validatedRole($request);
+        $baseCode = RoleDefinition::CUSTOM_CODE_PREFIX.Str::limit(Str::slug($data['name'], '_'), 40, '');
+        $code = $baseCode;
+
+        for ($suffix = 2; RoleDefinition::where('code', $code)->exists(); $suffix++) {
+            $code = $baseCode.'_'.$suffix;
+        }
+
+        $definition = RoleDefinition::create(['code' => $code, 'name' => $data['name'], 'base_role' => $data['base_role'], 'is_system' => false]);
+
+        MenuPermission::where('role', $data['base_role'])->get()
+            ->each(fn (MenuPermission $permission) => MenuPermission::create(['menu' => $permission->menu, 'role' => $definition->code, 'access' => $permission->access]));
+
+        return redirect()->route('master.roles.index', ['tab' => 'peran'])
+            ->with('success', 'Peran "'.$definition->name.'" ditambahkan. Pilih peran ini di Master Pengguna, lalu sesuaikan hak akses menunya bila perlu.');
+    }
+
+    /**
+     * Mengubah nama peran. Peran dasar hanya dapat diubah pada peran tambahan, dan ikut berlaku untuk penggunanya.
+     */
+    public function updateRole(Request $request, RoleDefinition $roleDefinition): RedirectResponse
+    {
+        $data = $this->validatedRole($request, $roleDefinition);
+
+        $roleDefinition->update($roleDefinition->is_system ? ['name' => $data['name']] : $data);
+
+        if (! $roleDefinition->is_system) {
+            $roleDefinition->users()->where('role', '!=', $roleDefinition->base_role)->update(['role' => $roleDefinition->base_role]);
+        }
+
+        return redirect()->route('master.roles.index', ['tab' => 'peran'])->with('success', 'Peran "'.$roleDefinition->name.'" diperbarui.');
+    }
+
+    public function destroyRole(RoleDefinition $roleDefinition): RedirectResponse
+    {
+        abort_if($roleDefinition->is_system, 422, 'Peran bawaan tidak dapat dihapus; namanya saja yang dapat diubah.');
+        abort_if($roleDefinition->users()->exists(), 422, 'Peran masih dipakai pengguna. Pindahkan penggunanya ke peran lain di Master Pengguna terlebih dahulu.');
+
+        MenuPermission::where('role', $roleDefinition->code)->delete();
+        $roleDefinition->delete();
+
+        return redirect()->route('master.roles.index', ['tab' => 'peran'])->with('success', 'Peran "'.$roleDefinition->name.'" dihapus.');
+    }
+
+    /**
+     * Peran bawaan yang dapat menjadi dasar peran baru (Admin tidak termasuk).
+     *
+     * @return array<string, string>
+     */
+    public static function baseRoleOptions(): array
+    {
+        return collect(Role::cases())
+            ->reject(fn (Role $role) => $role === Role::Admin)
+            ->mapWithKeys(fn (Role $role) => [$role->value => $role->label()])
+            ->all();
+    }
+
+    /**
+     * @return array{name: string, base_role?: string}
+     */
+    private function validatedRole(Request $request, ?RoleDefinition $definition = null): array
+    {
+        $needsBase = $definition === null || ! $definition->is_system;
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail) use ($definition): void {
+                $taken = RoleDefinition::query()
+                    ->whereRaw('lower(name) = ?', [Str::lower(trim((string) $value))])
+                    ->when($definition, fn ($query) => $query->whereKeyNot($definition->getKey()))
+                    ->exists();
+
+                if ($taken) {
+                    $fail('Nama peran sudah dipakai peran lain.');
+                }
+            }],
+            'base_role' => [$needsBase ? 'required' : 'exclude', Rule::in(array_keys(self::baseRoleOptions()))],
+        ], [], ['name' => 'nama peran', 'base_role' => 'peran dasar']);
+
+        return array_filter(['name' => trim($data['name']), 'base_role' => $data['base_role'] ?? null], fn ($value) => $value !== null);
+    }
+
+    /**
      * Menyimpan tabel hak akses menu. Akses minimum untuk transaksi setiap peran selalu dipertahankan.
      */
     public function updatePermissions(Request $request): RedirectResponse
@@ -85,11 +178,11 @@ class RoleController extends Controller
 
         MenuPermission::query()->delete();
 
-        foreach (MenuCatalog::configurableRoles() as $role) {
-            $required = MenuCatalog::requiredFor($role);
+        foreach (RoleDefinition::configurable() as $definition) {
+            $required = MenuCatalog::requiredFor($definition->base_role);
 
             foreach (MenuCatalog::MENUS as $menu => $config) {
-                $level = $data['access'][$role->value][$menu] ?? MenuCatalog::NONE;
+                $level = $data['access'][$definition->code][$menu] ?? MenuCatalog::NONE;
 
                 if ($level !== MenuCatalog::NONE && ! in_array($level, $config['levels'], true)) {
                     $level = MenuCatalog::VIEW;
@@ -100,7 +193,7 @@ class RoleController extends Controller
                 }
 
                 if ($level !== MenuCatalog::NONE) {
-                    MenuPermission::create(['menu' => $menu, 'role' => $role->value, 'access' => $level]);
+                    MenuPermission::create(['menu' => $menu, 'role' => $definition->code, 'access' => $level]);
                 }
             }
         }

@@ -18,7 +18,7 @@ class AuditLogController extends Controller
         $filters = $this->filters($request);
 
         return view('master.audit', [
-            'logs' => $this->query($filters, $request)->with('user')->paginate(50)->withQueryString(),
+            'logs' => $this->query($filters, $request)->with('user.roleDefinition')->paginate(50)->withQueryString(),
             'filters' => $filters,
             'actions' => AuditAction::cases(),
         ]);
@@ -31,13 +31,13 @@ class AuditLogController extends Controller
         $number = 0;
 
         $rows = (function () use ($filters, $request, &$number) {
-            foreach ($this->query($filters, $request)->with('user')->lazy(1000) as $log) {
+            foreach ($this->query($filters, $request)->with('user.roleDefinition')->lazy(1000) as $log) {
                 yield [
                     ++$number,
                     $log->created_at->format('d-m-Y H:i:s'),
                     $log->username ?? '',
                     $log->user?->name ?? ($log->username ? '' : 'Sistem'),
-                    $log->user?->role?->label() ?? '',
+                    $log->user?->roleLabel() ?? '',
                     $log->description ?? '',
                     $log->action->label(),
                     $log->subjectLabel() ?? '',

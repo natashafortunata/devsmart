@@ -14,7 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
-#[Fillable(['name', 'username', 'password', 'must_change_password', 'password_changed_at', 'role', 'position', 'secondary_role', 'secondary_position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'signing_order', 'is_active', 'failed_attempts', 'locked_at'])]
+#[Fillable(['name', 'username', 'password', 'must_change_password', 'password_changed_at', 'role', 'role_definition_id', 'position', 'secondary_role', 'secondary_position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'signing_order', 'is_active', 'failed_attempts', 'locked_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -41,6 +41,32 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'locked_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Peran tambahan dari Master Peranan (null untuk peran bawaan). Kolom "role" tetap berisi peran dasarnya.
+     *
+     * @return BelongsTo<RoleDefinition, $this>
+     */
+    public function roleDefinition(): BelongsTo
+    {
+        return $this->belongsTo(RoleDefinition::class);
+    }
+
+    /**
+     * Kode peran untuk formulir dan hak akses menu: kode peran tambahan, atau nilai peran bawaan.
+     */
+    public function roleCode(): string
+    {
+        return $this->roleDefinition?->code ?? $this->role->value;
+    }
+
+    /**
+     * Nama peran yang tampil: nama peran tambahan, atau nama peran bawaan (dapat diubah Admin).
+     */
+    public function roleLabel(): string
+    {
+        return $this->roleDefinition?->name ?? $this->role->label();
     }
 
     /**
@@ -165,7 +191,7 @@ class User extends Authenticatable
 
     public function positionLabel(): string
     {
-        return $this->position ?: $this->role->label();
+        return $this->position ?: $this->roleLabel();
     }
 
     /**

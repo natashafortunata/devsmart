@@ -34,9 +34,13 @@
 - **Default LTV dan default rate**: nilai normal dari Master LTV dan Master Sewa ditampilkan sebagai kolom Default LTV (%) dan Default rate (%) di formulir, halaman detail, dan memo PDF. LTV dan rate yang tidak dicentang memakai nilai default tersebut.
 - **Pembiayaan yang diajukan dan Maksimal Pembiayaan**: kolom pencairan baru / UP bernama *Pembiayaan yang diajukan*. *Maksimal Pembiayaan* dihitung sistem = total taksiran × LTV yang diajukan (Deviasi LTV), atau × default LTV bila tidak mengajukan Deviasi LTV; tampil di formulir, halaman detail, dan memo PDF.
 - **Kepada** pada memo ditulis berurutan sesuai rute, mis. setiap Direksi PT dengan jabatan dan nama perusahaannya (Direktur Utama PT. ..., Direktur PT. ...) dan Direktur Utama dengan nama Holding (`SMART_HOLDING_NAME`, bawaan PT. Gemilang Hartadinata Abadi).
-- **Master Peranan** (khusus Admin) punya tiga tab:
+- **Master Peranan** (khusus Admin) punya empat tab:
+  - **Daftar peran**: tempat mengubah nama peran dan menambah peran baru.
+    - Peran bawaan (Teller sampai Admin) hanya dapat diganti namanya. Nama baru langsung tampil di seluruh aplikasi: menu, Master Pengguna, notifikasi, dan dokumen pengajuan. Nama bawaannya tetap ditampilkan sebagai keterangan.
+    - **+ Peran** menambah peran baru dengan memilih **peran dasar** (semua peran bawaan kecuali Admin). Transaksi (membuat, mengajukan, menyetujui, tanda tangan) dan cakupan data mengikuti peran dasar. Nama dan hak akses menunya berdiri sendiri; hak akses awal disalin dari peran dasar.
+    - Peran baru dapat dipilih di Master Pengguna dan diubah nama atau peran dasarnya kapan saja (pengguna ikut pindah). Peran baru hanya dapat dihapus bila tidak dipakai pengguna. Semua perubahan tercatat di Log Audit.
   - Jabatan wewenang.
-  - Hak akses menu: per peran tiap menu diatur Tidak ada, Lihat, atau Ubah. Akses minimum untuk transaksi peran tersebut (🔒) tidak bisa dicabut.
+  - Hak akses menu: per peran (termasuk peran baru) tiap menu diatur Tidak ada, Lihat, atau Ubah. Akses minimum untuk transaksi peran tersebut (🔒) tidak bisa dicabut.
   - Ringkasan per peran.
 - **Kepala Cabang berhalangan**: Admin membuat delegasi dari Kepala Cabang ke Penaksir (cabang yang sama), Area Manager, atau Area Operation Manager (area/perusahaan cabang tersebut). Selama periode delegasi, penerima dapat membuat, menandatangani, dan mengajukan pengajuan cabang itu. Jika Area Manager yang mengajukan, level Area Manager disetujui GM. Tanpa delegasi, Area Manager/AOM tidak dapat membuat pengajuan, dan Penaksir hanya dapat membuat draf.
 - **Jabatan tambahan**: satu pengguna dapat merangkap jabatan lain sebagai pejabat alternatif, mis. Direktur PT GCDA yang juga **GM Operasional** (alternatif GM Sales & Distribution). Jabatan tambahan menyetujui lewat delegasi, tanda tangannya memakai nama jabatan tambahan, dan bila jabatannya tingkat Holding, pengguna dapat membuka pengajuan seluruh cabang.

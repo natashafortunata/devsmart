@@ -58,7 +58,7 @@
                         </td>
                         <td class="whitespace-nowrap">
                             <span class="font-medium">{{ $log->username ?? 'Sistem' }}</span>
-                            @if ($log->user)<p class="text-xs text-slate-500">{{ $log->user->name }} · {{ $log->user->role->label() }}</p>@endif
+                            @if ($log->user)<p class="text-xs text-slate-500">{{ $log->user->name }} · {{ $log->user->roleLabel() }}</p>@endif
                         </td>
                         <td><span class="badge {{ $log->action->badgeClass() }}">{{ $log->action->label() }}</span></td>
                         @foreach ([$log->old_values, $log->new_values] as $values)

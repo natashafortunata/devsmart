@@ -100,7 +100,7 @@ class SubmissionController extends Controller
 
             Notification::send(
                 $heads->merge($standIns)->unique('id'),
-                new SubmissionNotification($submission, 'Draf baru dari '.$user->role->label(), $user->name.' membuat draf pengajuan untuk '.$submission->customer_name.'.', 'info'),
+                new SubmissionNotification($submission, 'Draf baru dari '.$user->roleLabel(), $user->name.' membuat draf pengajuan untuk '.$submission->customer_name.'.', 'info'),
             );
         }
 

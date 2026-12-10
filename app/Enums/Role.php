@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Models\RoleDefinition;
+
 enum Role: string
 {
     case Teller = 'teller';
@@ -18,7 +20,15 @@ enum Role: string
     case InternalAudit = 'internal_audit';
     case Admin = 'admin';
 
+    /**
+     * Nama peran yang tampil di aplikasi: nama yang diatur Admin di Master Peranan, atau nama bawaan.
+     */
     public function label(): string
+    {
+        return RoleDefinition::nameFor($this) ?? $this->defaultLabel();
+    }
+
+    public function defaultLabel(): string
     {
         return match ($this) {
             self::Teller => 'Teller',
@@ -113,6 +123,21 @@ enum Role: string
             self::DirekturKeuangan,
             self::DirekturBisnisOperasional,
         ], true);
+    }
+
+    /**
+     * Ringkasan transaksi dan cakupan data peran ini, ditampilkan di Master Peranan.
+     */
+    public function behaviorSummary(): string
+    {
+        $transaction = match (true) {
+            $this === self::Admin => 'Mengelola data master, pengguna, dan pengaturan.',
+            $this->isBranchUser() => 'Membuat draf/pengajuan cabangnya.',
+            $this->isApprover() => 'Menyetujui sesuai rute approval.',
+            default => 'Tidak melakukan transaksi.',
+        };
+
+        return $transaction.' '.($this->seesAllBranches() ? 'Data seluruh perusahaan dan cabang.' : 'Data sesuai cakupan cabang/area/perusahaannya.');
     }
 
     /**

@@ -124,6 +124,9 @@ Route::middleware('auth')->group(function () {
             Route::put('peranan/jabatan/{position}', [RoleController::class, 'updatePosition'])->name('roles.positions.update');
             Route::delete('peranan/jabatan/{position}', [RoleController::class, 'destroyPosition'])->name('roles.positions.destroy');
             Route::put('peranan/hak-akses', [RoleController::class, 'updatePermissions'])->name('roles.permissions');
+            Route::post('peranan/daftar', [RoleController::class, 'storeRole'])->name('roles.store');
+            Route::put('peranan/daftar/{roleDefinition}', [RoleController::class, 'updateRole'])->name('roles.update');
+            Route::delete('peranan/daftar/{roleDefinition}', [RoleController::class, 'destroyRole'])->name('roles.destroy');
 
             Route::get('pengaturan', [SettingController::class, 'index'])->name('settings.index');
             Route::put('pengaturan', [SettingController::class, 'update'])->name('settings.update');

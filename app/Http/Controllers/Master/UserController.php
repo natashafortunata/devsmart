@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Area;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\RoleDefinition;
 use App\Models\User;
 use App\Notifications\PasswordChangedNotification;
 use App\Services\SignatureService;
@@ -15,23 +16,26 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class UserController extends Controller
 {
     public function index(Request $request): View
     {
-        $users = User::with(['company', 'area', 'branch'])
+        $users = User::with(['company', 'area', 'branch', 'roleDefinition'])
             ->when($request->query('q'), fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
                 ->where('name', 'like', "%{$term}%")->orWhere('username', 'like', "%{$term}%")))
-            ->when($request->query('role'), fn (Builder $query, string $role) => $query->where('role', $role))
+            ->when(RoleDefinition::firstWhere('code', (string) $request->query('role')), fn (Builder $query, RoleDefinition $definition) => $definition->is_system
+                ? $query->where('role', $definition->base_role)->whereNull('role_definition_id')
+                : $query->where('role_definition_id', $definition->id))
             ->orderBy('role')->orderBy('name')
             ->paginate(20)->withQueryString();
 
         // Formulir tambah/ubah tidak ikut dirender per baris; dimuat saat dibuka (create/edit) agar halaman ringan.
         return view('master.users', [
             'users' => $users,
-            'roles' => Role::options(),
+            'roles' => RoleDefinition::options(),
         ]);
     }
 
@@ -53,7 +57,7 @@ class UserController extends Controller
         return [
             'user' => $user,
             'signatureImage' => $user ? app(SignatureService::class)->userSignatureDataUri($user) : null,
-            'roles' => Role::options(),
+            'roles' => RoleDefinition::options(),
             'secondaryRoles' => self::secondaryRoleOptions(),
             'companies' => Company::ordered()->get(),
             'areas' => Area::with('company')->orderBy('code')->get(),
@@ -126,9 +130,9 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'regex:/^[A-Za-z0-9._-]+$/', 'max:50', Rule::unique('users')->ignore($user)],
-            'role' => ['required', Rule::enum(Role::class)],
+            'role' => ['required', Rule::exists('role_definitions', 'code')],
             'position' => ['nullable', 'string', 'max:255'],
-            'secondary_role' => ['nullable', Rule::in(array_keys(self::secondaryRoleOptions())), 'different:role'],
+            'secondary_role' => ['nullable', Rule::in(array_keys(self::secondaryRoleOptions()))],
             'secondary_position' => ['nullable', 'string', 'max:255'],
             'company_id' => ['nullable', 'exists:companies,id'],
             'area_id' => ['nullable', 'exists:areas,id'],
@@ -138,10 +142,18 @@ class UserController extends Controller
             'signature_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:'.SignatureService::MAX_UPLOAD_KB],
         ], [
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.',
-            'secondary_role.different' => 'Jabatan tambahan harus berbeda dari peran utama.',
         ], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'secondary_role' => 'jabatan tambahan', 'secondary_position' => 'nama jabatan tambahan', 'password' => 'kata sandi', 'signature_file' => 'gambar tanda tangan', 'signing_order' => 'urutan tanda tangan Direksi']);
 
         unset($data['signature_file']);
+
+        // Peran tambahan disimpan sebagai peran dasarnya (kolom "role") beserta tautan ke peran tambahan tersebut.
+        $definition = RoleDefinition::where('code', $data['role'])->firstOrFail();
+        $data['role'] = $definition->base_role->value;
+        $data['role_definition_id'] = $definition->is_system ? null : $definition->id;
+
+        if (filled($data['secondary_role'] ?? null) && $data['secondary_role'] === $data['role']) {
+            throw ValidationException::withMessages(['secondary_role' => 'Jabatan tambahan harus berbeda dari peran utama.']);
+        }
 
         // Urutan tanda tangan hanya berlaku untuk Direksi PT.
         if ($data['role'] !== Role::DirekturPt->value) {

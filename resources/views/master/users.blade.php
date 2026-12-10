@@ -23,7 +23,7 @@
                         <tr>
                             <td><p class="font-semibold">{{ $user->name }}</p><p class="text-xs text-slate-500">{{ $user->username }}</p></td>
                             <td>
-                                {{ $user->role->label() }}<p class="text-xs text-slate-500">{{ $user->position }}{{ $user->is_alternate ? ' · pejabat alternatif' : '' }}</p>
+                                {{ $user->roleLabel() }}<p class="text-xs text-slate-500">{{ $user->position }}{{ $user->is_alternate ? ' · pejabat alternatif' : '' }}</p>
                                 @if ($user->secondary_role)
                                     <p class="mt-1 text-xs"><span class="badge bg-brand-50 text-brand-700 ring-brand-200">+ {{ $user->secondaryPositionLabel() }}</span> <span class="text-slate-500">alternatif {{ $user->secondary_role->label() }}</span></p>
                                 @endif

@@ -26,6 +26,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Akses menu sesuai Master Peranan; Admin selalu memiliki semua akses.
-        Gate::define('menu', fn (User $user, string $menu, string $level = MenuCatalog::VIEW): bool => MenuCatalog::rank(MenuPermission::accessFor($user->role, $menu)) >= MenuCatalog::rank($level));
+        Gate::define('menu', fn (User $user, string $menu, string $level = MenuCatalog::VIEW): bool => MenuCatalog::rank(MenuPermission::accessFor($user->role, $menu, $user->roleDefinition?->code)) >= MenuCatalog::rank($level));
     }
 }

@@ -29,6 +29,7 @@ class AuditLog extends Model
         'LoanLimit' => 'Master Pinjaman',
         'LtvLimit' => 'Master LTV',
         'MenuPermission' => 'Hak akses menu',
+        'RoleDefinition' => 'Peran',
         'Product' => 'Produk Gadai',
         'RateLimit' => 'Master Sewa',
         'StleValue' => 'Master STLE',

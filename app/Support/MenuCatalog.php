@@ -54,16 +54,6 @@ class MenuCatalog
         };
     }
 
-    /**
-     * Peran yang aksesnya diatur lewat tabel (Admin selalu memiliki semua akses).
-     *
-     * @return array<int, Role>
-     */
-    public static function configurableRoles(): array
-    {
-        return array_values(array_filter(Role::cases(), fn (Role $role) => $role !== Role::Admin));
-    }
-
     public static function levelLabel(string $level): string
     {
         return match ($level) {

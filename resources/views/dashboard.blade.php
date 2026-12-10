@@ -163,7 +163,7 @@
             <div class="card px-5 py-4 text-sm text-slate-600">
                 <h2 class="font-semibold text-slate-900">Akses Anda</h2>
                 <dl class="mt-3 space-y-2">
-                    <div class="flex justify-between gap-4"><dt class="text-slate-500">Peran</dt><dd class="text-right font-medium">{{ $user->role->label() }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-500">Peran</dt><dd class="text-right font-medium">{{ $user->roleLabel() }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-500">Perusahaan</dt><dd class="text-right font-medium">{{ $user->company?->name ?? 'Holding / Pusat' }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-500">Cakupan data</dt><dd class="text-right font-medium">{{ $user->role->seesAllBranches() ? 'Seluruh cabang' : ($user->branch?->name ?? $user->area?->name ?? $user->company?->code) }}</dd></div>
                 </dl>
