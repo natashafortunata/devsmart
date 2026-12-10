@@ -101,6 +101,16 @@
 
 - **Emulator perangkat di DevTools**: di Edge/Chrome tekan `F12`, lalu `Ctrl+Shift+M`, dan pilih perangkat (mis. iPhone 14 Pro, Galaxy S20) di bilah atas untuk mensimulasikan layar sentuh.
 - **Ponsel sungguhan (satu jaringan Wi-Fi)**: jalankan `php artisan serve --host=0.0.0.0 --port=8000`, izinkan PHP di Windows Firewall (jaringan privat), lalu buka `http://<IP-laptop>:8000` di peramban ponsel. IP laptop dapat dilihat dengan `ipconfig` (IPv4 adaptor Wi-Fi).
+- **Emulator Android (Android Studio)**: emulator ponsel Android sungguhan (Chrome di Android).
+  - Di laptop pengembangan sudah terpasang Android Studio, SDK di `D:\Android\Sdk`, dan perangkat virtual **SMART_Pixel_7** (Pixel 7, Android 15 dengan Google Play). Variabel lingkungan pengguna `ANDROID_HOME`, `ANDROID_USER_HOME`, dan `ANDROID_AVD_HOME` mengarah ke `D:\Android`. Akselerasi memakai Windows Hypervisor Platform (WHPX).
+  - Jalankan `php artisan serve`, lalu nyalakan emulator:
+
+    ```powershell
+    & "D:\Android\Sdk\emulator\emulator.exe" -avd SMART_Pixel_7
+    ```
+
+  - Di Chrome emulator, buka `http://10.0.2.2:8000` (alamat `10.0.2.2` di emulator adalah `localhost` laptop). Emulator juga dapat dibuka dari Android Studio → Device Manager.
+
 ## Salinan database (dump)
 
 `database/dump/dev_smart.sql` adalah salinan database PostgreSQL `dev_smart` (format SQL biasa, `pg_dump --no-owner --no-privileges`). Isinya struktur tabel dan data: pengguna (dengan hash kata sandi), master, pengajuan, tanda tangan, dan log audit. Tabel sementara (`sessions`, `cache`, `jobs`, token reset kata sandi) hanya disalin strukturnya, tanpa isi. File unggahan (tanda tangan, lampiran, logo) ada di `storage/app` dan tidak termasuk dalam dump.
