@@ -1,8 +1,8 @@
 <x-layouts.app title="Master Peranan" subtitle="Daftar peran, jabatan wewenang, hak akses menu per peran, dan ringkasan akses">
 <div x-data="{ tab: new URLSearchParams(location.search).get('tab') || 'peran' }" class="space-y-5">
-    <div class="flex gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+    <div class="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex">
         @foreach (['peran' => 'Daftar peran', 'jabatan' => 'Jabatan wewenang', 'akses' => 'Hak akses menu', 'ringkasan' => 'Ringkasan per peran'] as $key => $label)
-            <button type="button" @click="tab = '{{ $key }}'; history.replaceState(null, '', '?tab={{ $key }}')" :class="tab === '{{ $key }}' ? 'bg-brand-600 text-white shadow' : 'text-slate-600 hover:bg-slate-50'" class="flex-1 rounded-xl px-3 py-2 text-sm font-semibold">{{ $label }}</button>
+            <button type="button" @click="tab = '{{ $key }}'; history.replaceState(null, '', '?tab={{ $key }}')" :class="tab === '{{ $key }}' ? 'bg-brand-600 text-white shadow' : 'text-slate-600 hover:bg-slate-50'" class="rounded-xl px-3 py-2 text-sm font-semibold sm:flex-1">{{ $label }}</button>
         @endforeach
     </div>
 

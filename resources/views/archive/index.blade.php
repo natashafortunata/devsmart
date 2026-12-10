@@ -28,7 +28,34 @@
         </div>
     </form>
 
-    <div class="card mt-4 overflow-hidden">
+    {{-- Ponsel: daftar kartu agar tidak perlu menggeser tabel ke samping. --}}
+    <div class="card mt-4 divide-y divide-slate-100 overflow-hidden sm:hidden">
+        @forelse ($submissions as $submission)
+            <div class="px-4 py-3.5">
+                <div class="flex items-start justify-between gap-3">
+                    <a href="{{ route('submissions.show', $submission) }}" class="min-w-0 truncate text-sm font-semibold text-brand-700">{{ $submission->number }}</a>
+                    <x-status-badge :status="$submission->status" />
+                </div>
+                <p class="mt-1 font-medium text-slate-800">{{ $submission->customer_name }}</p>
+                <p class="text-xs text-slate-500">{{ $submission->perihal() }}</p>
+                <p class="text-xs text-slate-500">{{ $submission->branch->name }} ({{ $submission->company->code }}) · selesai {{ tanggal($submission->finished_at, false) }} · {{ $submission->downloads_count }} unduhan</p>
+                <div class="mt-2 flex items-center justify-between gap-3">
+                    @if ($submission->sbg_number)
+                        <span class="font-mono text-xs">SBG {{ $submission->sbg_number }}</span>
+                    @elseif ($submission->status === \App\Enums\SubmissionStatus::Disetujui)
+                        <span class="badge bg-amber-50 text-amber-700 ring-amber-300">SBG belum diisi</span>
+                    @else
+                        <span></span>
+                    @endif
+                    <a href="{{ route('archive.download', $submission) }}" download class="btn btn-secondary btn-sm">Unduh PDF</a>
+                </div>
+            </div>
+        @empty
+            <p class="px-4 py-12 text-center text-sm text-slate-500">Tidak ada arsip yang cocok dengan pencarian.</p>
+        @endforelse
+    </div>
+
+    <div class="card mt-4 hidden overflow-hidden sm:block">
         <div class="overflow-x-auto">
             <table class="table-base">
                 <thead><tr><th>Nomor</th><th>Nasabah</th><th>Cabang</th><th>Status</th><th>SBG</th><th>Selesai</th><th>Unduhan</th><th></th></tr></thead>

@@ -257,3 +257,19 @@ html.dark :is(.text-gold-600) { color: #e3c47a; }
         @apply bg-white/15 text-white;
     }
 }
+
+/*
+ * Ponsel: kolom isian minimal 16px agar Safari iOS tidak memperbesar halaman saat kolom disentuh,
+ * dan sorotan biru bawaan saat mengetuk disembunyikan (tombol sudah punya state hover/focus sendiri).
+ */
+@media (max-width: 639.98px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+    select,
+    textarea {
+        font-size: 16px;
+    }
+}
+
+html {
+    -webkit-tap-highlight-color: transparent;
+}

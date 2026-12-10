@@ -1,0 +1,57 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoUserSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Tampilan ponsel: halaman memakai viewport ponsel, grid utama tidak melebar karena tabel,
+ * dan daftar Pengajuan/Arsip punya tampilan kartu untuk layar kecil.
+ */
+class MobileLayoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed([DatabaseSeeder::class, DemoUserSeeder::class]);
+    }
+
+    public function test_pages_declare_mobile_viewport_and_browser_theme_color(): void
+    {
+        $meta = ['<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="theme-color" content="#18355d">'];
+
+        $this->get(route('login'))->assertSeeInOrder($meta, false);
+        $this->actingAs($this->user('kacab.jnp'))->get(route('dashboard'))->assertSeeInOrder($meta, false);
+    }
+
+    public function test_main_grids_use_a_single_shrinkable_column_on_phones(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+
+        $this->actingAs($kacab)->get(route('dashboard'))->assertSee('grid grid-cols-1 gap-6 xl:grid-cols-3', false);
+        $this->actingAs($kacab)->get(route('submissions.create'))->assertSee('grid grid-cols-1 gap-6 xl:grid-cols-3', false);
+        $this->actingAs($this->user('admin'))->get(route('master.roles.index'))->assertSee('grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex', false);
+    }
+
+    public function test_submission_and_archive_lists_have_card_view_for_phones(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+
+        $this->actingAs($kacab)->get(route('submissions.index'))
+            ->assertSeeInOrder(['sm:hidden', 'Belum ada pengajuan di sini.', 'hidden overflow-hidden sm:block', '<table'], false);
+        $this->actingAs($kacab)->get(route('archive.index'))
+            ->assertSeeInOrder(['sm:hidden', 'Tidak ada arsip yang cocok dengan pencarian.', 'hidden overflow-hidden sm:block', '<table'], false);
+    }
+
+    private function user(string $username): User
+    {
+        return User::where('username', $username)->firstOrFail();
+    }
+}

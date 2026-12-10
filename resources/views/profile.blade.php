@@ -18,7 +18,7 @@
         </div>
     @endif
 
-    <div class="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
         {{-- Menu pengaturan --}}
         <nav class="flex gap-1 overflow-x-auto lg:flex-col" aria-label="Menu pengaturan">
             @foreach ($tabs as $key => $item)

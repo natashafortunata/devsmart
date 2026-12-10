@@ -41,6 +41,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{-- Warna bilah alamat peramban ponsel, senada dengan sidebar. --}}
+    <meta name="theme-color" content="#18355d">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }} · SMART</title>
     {{-- Terapkan mode terang/gelap sebelum halaman digambar agar tidak berkedip. --}}

@@ -20,7 +20,34 @@
         </div>
     </form>
 
-    <div class="card mt-4 overflow-hidden">
+    {{-- Ponsel: daftar kartu agar tidak perlu menggeser tabel ke samping. --}}
+    <div class="card mt-4 divide-y divide-slate-100 overflow-hidden sm:hidden">
+        @forelse ($submissions as $submission)
+            <a href="{{ route('submissions.show', $submission) }}" class="block px-4 py-3.5 active:bg-slate-50">
+                <div class="flex items-start justify-between gap-3">
+                    <p class="min-w-0 truncate text-sm font-semibold text-slate-800">{{ $submission->number ?? 'Draf #'.$submission->id }}</p>
+                    <x-status-badge :status="$submission->status" />
+                </div>
+                <p class="mt-1 font-medium text-slate-800">{{ $submission->customer_name }}</p>
+                <p class="text-xs text-slate-500">{{ rupiah($submission->disbursement) }} · {{ $submission->branch->name }} ({{ $submission->company->code }})</p>
+                <div class="mt-2 flex flex-wrap items-center gap-1">
+                    @forelse ($submission->deviationTypeEnums() as $type)
+                        <span class="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">{{ $type->label() }}</span>
+                    @empty
+                        <span class="text-xs text-slate-400">Belum dievaluasi</span>
+                    @endforelse
+                    <span class="ml-auto text-xs text-slate-400">{{ $submission->updated_at->diffForHumans() }}</span>
+                </div>
+            </a>
+        @empty
+            <div class="px-4 py-12 text-center">
+                <p class="text-sm font-medium text-slate-600">Belum ada pengajuan di sini.</p>
+                <p class="mt-1 text-xs text-slate-400">Ubah filter atau buat pengajuan baru.</p>
+            </div>
+        @endforelse
+    </div>
+
+    <div class="card mt-4 hidden overflow-hidden sm:block">
         <div class="overflow-x-auto">
             <table class="table-base">
                 <thead>

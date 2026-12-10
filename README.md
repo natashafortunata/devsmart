@@ -24,6 +24,11 @@
   - **Admin** (pengelolaan dan pengawasan): Pengguna, Peranan, Delegasi, Log Audit, Pengaturan Sistem. Bagi pengguna non-Admin yang mendapat akses (mis. Internal Control & Audit), kelompok ini bernama **Pengawasan** dan hanya berisi menu yang boleh dibukanya.
   - Kelompok tanpa menu yang dapat dibuka pengguna tidak ditampilkan.
   - Scrollbar menu samping tipis, membulat, tanpa tombol panah, dan senada dengan warna sidebar (lebih terang saat kursor berada di menu).
+- **Ramah ponsel** (dibuka lewat peramban masing-masing pengguna, tanpa aplikasi terpasang):
+  - Semua halaman pas di layar ponsel (lebar mulai 360 px) tanpa geser ke samping. Menu samping menjadi menu geser (tombol ☰), dan tab halaman (Detail pengajuan, Master Peranan) tersusun 2 × 2.
+  - Daftar **Pengajuan** dan **Arsip** tampil sebagai kartu di ponsel; tabel tetap dipakai di layar 640 px ke atas. Tabel master yang lebar dapat digeser di dalam kartunya.
+  - Kolom isian di ponsel memakai teks 16 px agar Safari iPhone tidak memperbesar halaman saat kolom disentuh. Dialog Setujui/Ajukan muncul dari bawah layar.
+  - Bilah alamat peramban ponsel berwarna senada dengan sidebar (`theme-color`).
 - **Log Audit**: setiap aktivitas user tercatat, termasuk hanya membuka menu. Tabelnya memuat deskripsi aktivitas, user, aksi (CREATE, READ, UPDATE, DELETE, serta LOGIN/LOGOUT), data lama, data baru, alamat IP, dan tanggal dan waktu. Pencarian berdasarkan tanggal kejadian (bawaan hari ini), username, deskripsi, dan aksi; hasilnya dapat diunduh ke Excel (.xlsx). Kata sandi tidak pernah disimpan: perubahan kata sandi dicatat tersamar (`*****`) dan baris log tersebut hanya terlihat oleh Administrator.
 - **Produk Gadai** dan **Kategori Barang Jaminan**: master tersendiri (tambah, ubah, nonaktifkan, hapus bila belum dipakai pengajuan). Produk/kategori baru langsung muncul di Master Pinjaman, Master Sewa, Master LTV, dan formulir pengajuan.
 - **Barang jaminan lebih dari satu** per pengajuan: setiap barang punya kategori, nama/uraian, jumlah, satuan, karatase, karat maksimal (bawaan 24), berat kotor, dan berat bersih. Deviasi LTV dibandingkan per kategori, lalu diambil level tertinggi. Kategori yang ditandai **logam mulia (LM)** di Master Kategori Barang Jaminan memiliki karatase tetap 24 karat (isian terkunci di formulir dan dipaksa 24 oleh server).
@@ -85,6 +90,17 @@
    php artisan schedule:work
    ```
 
+
+## Cek tampilan ponsel
+
+- **Jendela ponsel di laptop (Microsoft Edge, tanpa unduhan)**: jalankan perintah ini di PowerShell saat `php artisan serve` aktif. SMART akan terbuka di jendela seukuran ponsel (412 × 915, user agent Android) dengan profil Edge terpisah.
+
+  ```powershell
+  & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --user-data-dir="$env:TEMP\smart-ponsel-edge" --no-first-run --user-agent="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" --app=http://localhost:8000/login --window-size=412,915
+  ```
+
+- **Emulator perangkat di DevTools**: di Edge/Chrome tekan `F12`, lalu `Ctrl+Shift+M`, dan pilih perangkat (mis. iPhone 14 Pro, Galaxy S20) di bilah atas untuk mensimulasikan layar sentuh.
+- **Ponsel sungguhan (satu jaringan Wi-Fi)**: jalankan `php artisan serve --host=0.0.0.0 --port=8000`, izinkan PHP di Windows Firewall (jaringan privat), lalu buka `http://<IP-laptop>:8000` di peramban ponsel. IP laptop dapat dilihat dengan `ipconfig` (IPv4 adaptor Wi-Fi).
 ## Salinan database (dump)
 
 `database/dump/dev_smart.sql` adalah salinan database PostgreSQL `dev_smart` (format SQL biasa, `pg_dump --no-owner --no-privileges`). Isinya struktur tabel dan data: pengguna (dengan hash kata sandi), master, pengajuan, tanda tangan, dan log audit. Tabel sementara (`sessions`, `cache`, `jobs`, token reset kata sandi) hanya disalin strukturnya, tanpa isi. File unggahan (tanda tangan, lampiran, logo) ada di `storage/app` dan tidak termasuk dalam dump.

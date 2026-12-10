@@ -1,6 +1,6 @@
 <x-layouts.app title="Delegasi" subtitle="Pengganti Kepala Cabang dan approver yang berhalangan (Surat Edaran 031/PT GHA-DIR/VII/2025). Dokumen tampil dengan nama pejabat yang menandatangani, tanpa penanda delegasi.">
     <x-read-only-notice menu="delegasi" />
-    <div class="grid gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         @can('menu', ['delegasi', 'edit'])
         <form method="POST" action="{{ route('master.delegations.store') }}" class="card space-y-4 p-5 lg:self-start">
             @csrf

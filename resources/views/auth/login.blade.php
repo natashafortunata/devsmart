@@ -3,6 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{-- Warna bilah alamat peramban ponsel, senada dengan sidebar. --}}
+    <meta name="theme-color" content="#18355d">
     <title>Masuk · SMART</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

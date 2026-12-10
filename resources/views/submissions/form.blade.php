@@ -53,7 +53,7 @@
         @csrf
         @if ($isEdit) @method('PUT') @endif
 
-        <div class="grid gap-6 xl:grid-cols-3">
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <div class="space-y-6 xl:col-span-2">
                 {{-- Data nasabah --}}
                 <section class="card p-5 sm:p-6">
