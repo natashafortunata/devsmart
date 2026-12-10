@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict lw9tSg3zJl69rsoJ4ByFo4iIs61S155os21TgugruXCdGR6hyZuzyyJo6mXQeDN
+\restrict EYHn1COk2WeMwfTz931uEmVG2U7OkObdAz4eomawh5H8aTNtnUlALPQWPCmphMJ
 
 -- Dumped from database version 18.1
 -- Dumped by pg_dump version 18.1
@@ -1778,60 +1778,72 @@ COPY public.audit_logs (id, user_id, subject_type, subject_id, action, old_value
 304	1	\N	\N	read	\N	\N	2026-12-08 10:47:10	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 328	23	\N	\N	read	\N	\N	2026-12-08 13:22:46	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
 352	25	\N	\N	read	\N	\N	2026-12-08 14:12:49	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+374	1	\N	\N	read	\N	\N	2026-12-10 08:40:09	natasha_f	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
 235	1	\N	\N	read	\N	\N	2026-12-04 14:02:17	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 305	1	\N	\N	read	\N	\N	2026-12-08 10:47:33	natasha_f	Mengunduh Excel Log Audit	GET	/master/log-audit/excel	127.0.0.1	f
 329	23	\N	\N	read	\N	\N	2026-12-08 13:24:02	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
 353	25	\N	\N	read	\N	\N	2026-12-08 14:12:56	litan	Membuka Dashboard	GET	/	127.0.0.1	f
+375	1	\N	\N	logout	\N	\N	2026-12-10 08:40:17	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
 236	1	\N	\N	read	\N	\N	2026-12-04 14:08:02	natasha_f	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
 278	1	\N	\N	login	\N	\N	2026-12-07 09:52:02	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
 306	1	\N	\N	read	\N	\N	2026-12-08 10:47:50	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 330	23	\N	\N	read	\N	\N	2026-12-08 13:24:05	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
 354	25	\N	\N	read	\N	\N	2026-12-08 14:12:59	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+376	23	\N	\N	login	\N	\N	2026-12-10 08:40:29	delis_m	Masuk ke aplikasi	POST	/login	127.0.0.1	f
 237	1	\N	\N	read	\N	\N	2026-12-04 14:08:04	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 279	1	\N	\N	read	\N	\N	2026-12-07 09:52:03	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 307	1	\N	\N	read	\N	\N	2026-12-08 10:48:01	natasha_f	Mengunduh Excel Log Audit	GET	/master/log-audit/excel	127.0.0.1	f
 331	23	User	23	update	{"password":"*****","password_changed_at":null}	{"password":"*****","password_changed_at":"2026-12-08 13:24:47"}	2026-12-08 13:24:47	delis_m	Mengganti kata sandi	PUT	/profil/password	127.0.0.1	t
 355	25	User	25	update	{"signature_path":null}	{"signature_path":"user-signatures\\/619b5119-0df8-453d-9168-f25213f81b2b.png"}	2026-12-08 14:13:12	litan	Mengunggah tanda tangan tersimpan	POST	/profil/tanda-tangan	127.0.0.1	f
+377	23	\N	\N	read	\N	\N	2026-12-10 08:40:29	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
 238	1	\N	\N	read	\N	\N	2026-12-04 14:08:10	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 280	1	\N	\N	read	\N	\N	2026-12-07 09:52:11	natasha_f	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
 308	1	\N	\N	read	\N	\N	2026-12-08 10:48:45	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 332	23	\N	\N	read	\N	\N	2026-12-08 13:24:48	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
 356	25	\N	\N	read	\N	\N	2026-12-08 14:13:13	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+378	23	\N	\N	read	\N	\N	2026-12-10 08:40:48	delis_m	Membuka notifikasi	GET	/notifikasi/fc364b1b-d7a1-4b83-8b11-b954e6ce6156	127.0.0.1	f
 239	1	\N	\N	read	\N	\N	2026-12-04 14:20:50	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 281	1	\N	\N	logout	\N	\N	2026-12-07 09:52:16	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
 309	1	\N	\N	read	\N	\N	2026-12-08 10:48:48	natasha_f	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1	f
 333	23	\N	\N	logout	\N	\N	2026-12-08 13:24:54	delis_m	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
 357	25	\N	\N	read	\N	\N	2026-12-08 14:48:00	litan	Membuka notifikasi	GET	/notifikasi/98ab8724-02ad-4d94-a935-f48080a85aa9	127.0.0.1	f
+379	23	\N	\N	read	\N	\N	2026-12-10 08:40:48	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
 240	1	\N	\N	read	\N	\N	2026-12-04 14:20:58	natasha_f	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1	f
 282	23	\N	\N	login	\N	\N	2026-12-07 09:52:22	delis_m	Masuk ke aplikasi	POST	/login	127.0.0.1	f
 310	1	\N	\N	read	\N	\N	2026-12-08 10:48:53	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 334	1	\N	\N	login	\N	\N	2026-12-08 13:25:27	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
 358	25	\N	\N	read	\N	\N	2026-12-08 14:48:00	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+380	23	\N	\N	logout	\N	\N	2026-12-10 08:40:54	delis_m	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
 241	1	\N	\N	read	\N	\N	2026-12-04 14:21:06	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 283	23	\N	\N	read	\N	\N	2026-12-07 09:52:23	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
 311	1	\N	\N	read	\N	\N	2026-12-08 10:49:00	natasha_f	Membuka menu Arsip	GET	/arsip	127.0.0.1	f
 335	1	\N	\N	read	\N	\N	2026-12-08 13:25:28	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 359	25	\N	\N	read	\N	\N	2026-12-08 14:48:05	litan	Membuka Dashboard	GET	/	127.0.0.1	f
+381	1	\N	\N	login	\N	\N	2026-12-10 08:47:29	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
 242	1	\N	\N	login	\N	\N	2026-12-04 16:28:26	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
 284	23	\N	\N	read	\N	\N	2026-12-07 09:52:29	delis_m	Membuka notifikasi	GET	/notifikasi/940c4e77-52dd-4276-a52d-57c057896c7d	127.0.0.1	f
 312	1	\N	\N	read	\N	\N	2026-12-08 10:55:19	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
 336	1	\N	\N	read	\N	\N	2026-12-08 13:25:31	natasha_f	Membuka menu Master Pengguna	GET	/master/pengguna	127.0.0.1	f
 360	25	\N	\N	read	\N	\N	2026-12-08 14:48:20	litan	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1	f
+382	1	\N	\N	read	\N	\N	2026-12-10 08:47:29	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 243	1	\N	\N	read	\N	\N	2026-12-04 16:28:27	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 285	23	\N	\N	read	\N	\N	2026-12-07 09:52:29	delis_m	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1	f
 313	1	\N	\N	read	\N	\N	2026-12-08 10:55:34	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
 337	1	\N	\N	read	\N	\N	2026-12-08 13:25:41	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 361	25	\N	\N	read	\N	\N	2026-12-08 14:48:23	litan	Membuka Dashboard	GET	/	127.0.0.1	f
+383	1	\N	\N	read	\N	\N	2026-12-10 08:47:57	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
 244	1	\N	\N	read	\N	\N	2026-12-04 16:28:29	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 286	23	\N	\N	read	\N	\N	2026-12-07 09:52:33	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
 314	1	\N	\N	read	\N	\N	2026-12-08 11:32:33	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
 338	1	\N	\N	read	\N	\N	2026-12-08 13:27:22	natasha_f	Membuka menu Master Pengguna	GET	/master/pengguna	127.0.0.1	f
 362	25	\N	\N	read	\N	\N	2026-12-08 14:48:26	litan	Membuka menu Arsip	GET	/arsip	127.0.0.1	f
+384	1	User	1	update	{"password":"*****","password_changed_at":null}	{"password":"*****","password_changed_at":"2026-12-10 08:48:13"}	2026-12-10 08:48:13	natasha_f	Mengganti kata sandi	PUT	/profil/password	127.0.0.1	t
 245	1	\N	\N	read	\N	\N	2026-12-04 17:08:15	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 287	23	\N	\N	read	\N	\N	2026-12-07 09:52:35	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
 315	1	User	1	update	{"signature_path":null}	{"signature_path":"user-signatures\\/bdc66884-f0ba-41c0-8046-224f527e4b5f.png"}	2026-12-08 11:32:39	natasha_f	Mengunggah tanda tangan tersimpan	POST	/profil/tanda-tangan	127.0.0.1	f
 339	1	\N	\N	read	\N	\N	2026-12-08 13:27:27	natasha_f	Membuka formulir ubah Master Pengguna: delis_m	GET	/master/pengguna/23/ubah	127.0.0.1	f
 363	25	\N	\N	logout	\N	\N	2026-12-08 14:48:40	litan	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+385	1	\N	\N	read	\N	\N	2026-12-10 08:48:17	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
 246	1	\N	\N	read	\N	\N	2026-12-04 17:08:17	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 288	23	\N	\N	read	\N	\N	2026-12-07 09:52:37	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1	f
 316	1	\N	\N	read	\N	\N	2026-12-08 11:32:40	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
@@ -1865,13 +1877,16 @@ COPY public.audit_logs (id, user_id, subject_type, subject_id, action, old_value
 294	23	\N	\N	read	\N	\N	2026-12-07 10:47:31	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1	f
 322	23	\N	\N	read	\N	\N	2026-12-08 12:23:12	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
 346	1	User	25	update	{"password":"*****"}	{"password":"*****"}	2026-12-08 14:11:36	natasha_f	Mengubah data Master Pengguna: litan	PUT	/master/pengguna/25	127.0.0.1	t
+370	1	\N	\N	login	\N	\N	2026-12-10 08:37:43	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
 295	23	\N	\N	read	\N	\N	2026-12-07 11:41:44	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
 323	\N	User	18	update	{"position":"Direktur PT. Gadai Cahaya Dana Abadi","signing_order":null}	{"position":"Direktur Utama","signing_order":1}	2026-12-08 13:19:01	\N	Sistem: Mengubah data Pengguna	\N	\N	\N	f
 324	\N	User	25	create	\N	{"name":"Litan","username":"litan","must_change_password":true,"role":"direktur_pt","position":"Direktur","company_id":2,"signing_order":2,"is_alternate":false,"is_active":true,"id":25}	2026-12-08 13:19:01	\N	Sistem: Menambah data Pengguna	\N	\N	\N	f
 347	1	\N	\N	read	\N	\N	2026-12-08 14:11:40	natasha_f	Membuka menu Master Pengguna	GET	/master/pengguna	127.0.0.1	f
+371	1	\N	\N	read	\N	\N	2026-12-10 08:37:46	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 296	23	\N	\N	read	\N	\N	2026-12-07 11:41:46	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
 325	23	\N	\N	read	\N	\N	2026-12-08 13:22:33	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
 348	1	\N	\N	logout	\N	\N	2026-12-08 14:11:45	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+372	1	\N	\N	read	\N	\N	2026-12-10 08:38:21	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
 230	\N	Product	1	update	{"name":"Gadai Reguler"}	{"name":"Gadai Emas Reguler"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N	f
 231	\N	Product	5	update	{"name":"Rahn Reguler"}	{"name":"Rahn Emas Reguler"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N	f
 232	\N	Product	6	update	{"name":"Rahn Emas Berkah"}	{"name":"Rahn Spesial Berkah"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N	f
@@ -2116,6 +2131,7 @@ COPY public.audit_logs (id, user_id, subject_type, subject_id, action, old_value
 303	1	\N	\N	read	\N	\N	2026-12-08 10:47:07	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
 327	23	User	23	update	{"signature_path":null}	{"signature_path":"user-signatures\\/c463b9eb-55c3-4de5-9d6f-901878998485.png"}	2026-12-08 13:22:46	delis_m	Mengunggah tanda tangan tersimpan	POST	/profil/tanda-tangan	127.0.0.1	f
 351	25	User	25	update	{"password":"*****","must_change_password":true,"password_changed_at":null}	{"password":"*****","must_change_password":false,"password_changed_at":"2026-12-08 14:12:48"}	2026-12-08 14:12:49	litan	Mengganti kata sandi	PUT	/profil/password	127.0.0.1	t
+373	1	\N	\N	read	\N	\N	2026-12-10 08:40:07	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
 \.
 
 
@@ -2645,9 +2661,10 @@ c5fe3b9c-684f-4afe-a95d-8d3f1572abd2	App\\Notifications\\SubmissionNotification	
 f3c4e023-ff34-493c-a673-9b935d56000d	App\\Notifications\\SubmissionNotification	App\\Models\\User	23	{"submission_id":2,"title":"Arsip belum diunduh","message":"Dokumen final DEV\\/2611\\/A01002\\/002 (Disetujui) belum diunduh. Unduh PDF-nya dari menu Arsip.","kind":"warning","url":"http:\\/\\/localhost:8000\\/pengajuan\\/2"}	2026-11-17 13:08:35	2026-11-13 09:39:44	2026-11-17 13:08:35
 ce464ce1-787f-4657-9052-580b5debf021	App\\Notifications\\SubmissionNotification	App\\Models\\User	22	{"submission_id":3,"title":"Menunggu persetujuan Anda","message":"DEV\\/2612\\/A01002\\/001 dari Cabang Kopo Sayati menunggu persetujuan Area Manager.","kind":"action","url":"http:\\/\\/localhost:8000\\/pengajuan\\/3"}	2026-12-04 10:21:57	2026-12-04 10:21:15	2026-12-04 10:21:57
 940c4e77-52dd-4276-a52d-57c057896c7d	App\\Notifications\\SubmissionNotification	App\\Models\\User	23	{"submission_id":3,"title":"Pengajuan disetujui","message":"DEV\\/2612\\/A01002\\/001 sudah disetujui. PDF final siap diunduh.","kind":"success","url":"http:\\/\\/localhost:8000\\/pengajuan\\/3"}	2026-12-07 09:52:29	2026-12-04 10:27:49	2026-12-07 09:52:29
-fc364b1b-d7a1-4b83-8b11-b954e6ce6156	App\\Notifications\\PasswordChangedNotification	App\\Models\\User	23	{"title":"Kata sandi berhasil diubah","message":"Kata sandi akun Anda diubah pada 08 Desember 2026 13:24 dari alamat IP 127.0.0.1. Jika bukan Anda, segera hubungi Admin.","kind":"warning","url":"http:\\/\\/localhost:8000\\/profil"}	\N	2026-12-08 13:24:47	2026-12-08 13:24:47
 9062303a-004a-4ba0-9d99-eebfa9a4ad1b	App\\Notifications\\PasswordChangedNotification	App\\Models\\User	25	{"title":"Kata sandi direset Admin","message":"Kata sandi akun Anda direset Admin pada 08 Desember 2026 14:11. Ganti kata sandi sementara tersebut saat masuk berikutnya.","kind":"warning","url":"http:\\/\\/localhost:8000\\/profil"}	\N	2026-12-08 14:11:39	2026-12-08 14:11:39
 98ab8724-02ad-4d94-a935-f48080a85aa9	App\\Notifications\\PasswordChangedNotification	App\\Models\\User	25	{"title":"Kata sandi berhasil diubah","message":"Kata sandi akun Anda diubah pada 08 Desember 2026 14:12 dari alamat IP 127.0.0.1. Jika bukan Anda, segera hubungi Admin.","kind":"warning","url":"http:\\/\\/localhost:8000\\/profil"}	2026-12-08 14:48:00	2026-12-08 14:12:49	2026-12-08 14:48:00
+fc364b1b-d7a1-4b83-8b11-b954e6ce6156	App\\Notifications\\PasswordChangedNotification	App\\Models\\User	23	{"title":"Kata sandi berhasil diubah","message":"Kata sandi akun Anda diubah pada 08 Desember 2026 13:24 dari alamat IP 127.0.0.1. Jika bukan Anda, segera hubungi Admin.","kind":"warning","url":"http:\\/\\/localhost:8000\\/profil"}	2026-12-10 08:40:48	2026-12-08 13:24:47	2026-12-10 08:40:48
+ec06ddc7-55cd-4d4d-b3c7-26d0113e2f7c	App\\Notifications\\PasswordChangedNotification	App\\Models\\User	1	{"title":"Kata sandi berhasil diubah","message":"Kata sandi akun Anda diubah pada 10 Desember 2026 08:48 dari alamat IP 127.0.0.1. Jika bukan Anda, segera hubungi Admin.","kind":"warning","url":"http:\\/\\/localhost:8000\\/profil"}	\N	2026-12-10 08:48:16	2026-12-10 08:48:16
 \.
 
 
@@ -2891,7 +2908,7 @@ COPY public.users (id, name, password, remember_token, created_at, updated_at, u
 18	Suyat	$2y$12$s5MrThckkpaFFFakJWYGr.JXAE05x49gr5d8TzySSTlMmM7WqWGSy	\N	2026-11-12 11:14:21	2026-12-08 13:19:01	suyat	direktur_pt	Direktur Utama	2	\N	\N	f	t	0	\N	gm_sd	GM Operasional	\N	f	\N	1
 23	Delis Meilinda Putri Ibrahim	$2y$12$klHIEGwS8vpZ9HjXPB1LferfkHEq8Nysl4WIdHEMLp72uruOddZ9C	\N	2026-11-12 12:00:50	2026-12-08 13:24:47	delis_m	kepala_cabang	Kepala Cabang Kopo Sayati	2	3	5	f	t	0	\N	\N	\N	user-signatures/c463b9eb-55c3-4de5-9d6f-901878998485.png	f	2026-12-08 13:24:47	\N
 25	Litan	$2y$12$/69848zdCp47GjpbZLISVuyXTWbCQzqeWPydDXvjdEb0K6Jmg//dK	\N	2026-12-08 13:19:01	2026-12-08 14:13:12	litan	direktur_pt	Direktur	2	\N	\N	f	t	0	\N	\N	\N	user-signatures/619b5119-0df8-453d-9168-f25213f81b2b.png	f	2026-12-08 14:12:48	2
-1	Natasha Fortunata	$2y$12$q0vO/4pEOrJH7n3.9TO.ieBBwvsvm7ipdNXD7sn0rLA.nA3cOCN9O	zepxcyERbtzqbWn7B8G4M4uitUlBv18BpojujH0ywnmET8PgkCbctbf5JYjK	2026-11-11 15:35:52	2026-12-08 11:32:39	natasha_f	admin	Administrator	\N	\N	\N	f	t	0	\N	\N	\N	user-signatures/bdc66884-f0ba-41c0-8046-224f527e4b5f.png	f	\N	\N
+1	Natasha Fortunata	$2y$12$rRYYjPZJvF8y10vLHZiboeVP/uqTiCQ37KPvAhVglbIp189BgPZ0i	XxundGydufEioNcMxNCqQYzK7oiybdhyAxR9P7GAU5m0IitKScBMj2ilvxN7	2026-11-11 15:35:52	2026-12-10 08:48:13	natasha_f	admin	Administrator	\N	\N	\N	f	t	0	\N	\N	\N	user-signatures/bdc66884-f0ba-41c0-8046-224f527e4b5f.png	f	2026-12-10 08:48:13	\N
 \.
 
 
@@ -2934,7 +2951,7 @@ SELECT pg_catalog.setval('public.areas_id_seq', 24, true);
 -- Name: audit_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.audit_logs_id_seq', 369, true);
+SELECT pg_catalog.setval('public.audit_logs_id_seq', 385, true);
 
 
 --
@@ -4004,5 +4021,5 @@ ALTER TABLE ONLY public.users
 -- PostgreSQL database dump complete
 --
 
-\unrestrict lw9tSg3zJl69rsoJ4ByFo4iIs61S155os21TgugruXCdGR6hyZuzyyJo6mXQeDN
+\unrestrict EYHn1COk2WeMwfTz931uEmVG2U7OkObdAz4eomawh5H8aTNtnUlALPQWPCmphMJ
 
