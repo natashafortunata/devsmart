@@ -87,9 +87,13 @@ class Company extends Model
         return $this->hasMany(StleValue::class);
     }
 
+    /**
+     * URL logo mengikuti alamat yang sedang dibuka pengguna (mis. 10.0.2.2 di emulator, IP laptop di ponsel),
+     * bukan APP_URL, agar logo tetap tampil saat SMART diakses dari perangkat lain.
+     */
     public function logoUrl(): ?string
     {
-        return $this->logo_path ? Storage::disk('public')->url($this->logo_path) : null;
+        return $this->logo_path ? asset('storage/'.ltrim($this->logo_path, '/')) : null;
     }
 
     /**

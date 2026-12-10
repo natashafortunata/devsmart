@@ -109,7 +109,7 @@
     & "D:\Android\Sdk\emulator\emulator.exe" -avd SMART_Pixel_7
     ```
 
-  - Di Chrome emulator, buka `http://10.0.2.2:8000` (alamat `10.0.2.2` di emulator adalah `localhost` laptop). Emulator juga dapat dibuka dari Android Studio → Device Manager.
+  - Di Chrome emulator, buka `http://10.0.2.2:8000` (alamat `10.0.2.2` di emulator adalah `localhost` laptop).  Logo perusahaan dan gambar unggahan lain memakai alamat yang sedang dibuka (bukan `APP_URL`), jadi tetap tampil di emulator maupun ponsel. Emulator juga dapat dibuka dari Android Studio → Device Manager.
 
 ## Salinan database (dump)
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Company;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
@@ -48,6 +49,22 @@ class MobileLayoutTest extends TestCase
             ->assertSeeInOrder(['sm:hidden', 'Belum ada pengajuan di sini.', 'hidden overflow-hidden sm:block', '<table'], false);
         $this->actingAs($kacab)->get(route('archive.index'))
             ->assertSeeInOrder(['sm:hidden', 'Tidak ada arsip yang cocok dengan pencarian.', 'hidden overflow-hidden sm:block', '<table'], false);
+    }
+
+    public function test_company_logo_url_follows_the_address_used_by_the_device(): void
+    {
+        $company = Company::where('code', 'GHTS')->firstOrFail();
+        $company->update(['logo_path' => 'logos/ghts.png']);
+        $admin = $this->user('admin');
+
+        // Emulator Android membuka laptop lewat 10.0.2.2; logo tidak boleh menunjuk ke localhost (APP_URL).
+        $this->actingAs($admin)->get('http://10.0.2.2:8000/')
+            ->assertOk()
+            ->assertSee('src="http://10.0.2.2:8000/storage/logos/ghts.png"', false)
+            ->assertDontSee(config('app.url').'/storage/logos/ghts.png', false);
+
+        $this->actingAs($admin)->get('http://192.168.1.20:8000/master/perusahaan')
+            ->assertSee('http://192.168.1.20:8000/storage/logos/ghts.png', false);
     }
 
     private function user(string $username): User
