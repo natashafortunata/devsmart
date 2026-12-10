@@ -177,11 +177,13 @@ Halaman dirender React, jadi tes memeriksa props yang dikirim server: `assertIne
 
 ## Demo statis (GitHub Pages)
 
-Folder `docs/` berisi demo interaktif SMART tanpa server. Halaman-halamannya dirender dari tampilan SMART yang asli dengan data contoh: nama orang dan nasabah fiktif, tanpa data dari database lokal. Pengunjung memilih peran (Kasir, Kepala Cabang, Area Manager, Direktur Utama, Internal Control & Audit, Administrator) lalu bisa membuka menu, detail pengajuan, dan popup seperti Isi Nomor SBG. Tombol simpan hanya menampilkan pesan "data tidak disimpan", sedangkan unduhan PDF, lampiran, dan halaman yang butuh server diarahkan ke halaman "Tidak tersedia di demo".
+Folder `docs/` berisi demo interaktif SMART tanpa server. Halaman-halamannya dirender dari tampilan React SMART yang asli dengan data contoh: nama orang dan nasabah fiktif, tanpa data dari database lokal. Pengunjung memilih peran (Kasir, Kepala Cabang, Area Manager, Direktur Utama, Internal Control & Audit, Administrator) lalu bisa membuka menu, detail pengajuan, dan popup seperti Isi Nomor SBG. Tombol simpan hanya menampilkan pesan "data tidak disimpan", sedangkan unduhan PDF, lampiran, dan halaman yang butuh server diarahkan ke halaman "Tidak tersedia di demo".
 
 Mengaktifkan sekali di GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, pilih cabang `main` dan folder `/docs`, lalu **Save**. Alamatnya menjadi `https://natashafortunata.github.io/devsmart/`.
 
-Catatan: demo di `docs/` masih versi tampilan Blade sebelum pindah ke React; generatornya belum disesuaikan dengan halaman React. Membuat ulang demo setelah tampilan berubah (generator di `tests/DemoSite`, tidak ikut `php artisan test`; memakai SQLite di memori sehingga database lokal tidak tersentuh):
+Setiap berkas HTML menyimpan data halaman (props Inertia) dengan URL yang sudah diganti nama berkas demo. Di browser, `assets/demo.js` membatalkan kunjungan Inertia: membuka halaman berarti membuka berkas demo lain, sedangkan menyimpan hanya menampilkan pesan demo. Formulir Ubah pengguna dimuat dari berkas `.json` di samping halamannya. Pencarian dan filter tidak tersedia di demo.
+
+Membuat ulang demo setelah tampilan berubah (generator di `tests/DemoSite`, tidak ikut `php artisan test`; memakai SQLite di memori sehingga database lokal tidak tersentuh):
 
 ```bash
 npm run build

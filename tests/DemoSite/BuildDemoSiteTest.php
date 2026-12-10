@@ -22,8 +22,10 @@ use Tests\TestCase;
 /**
  * Pembuat demo statis SMART untuk GitHub Pages (folder docs/).
  *
- * Halaman SMART yang asli dirender dengan data contoh (nama orang dan nasabah fiktif), lalu tautannya diubah menjadi
- * berkas HTML statis per peran. Formulir tidak menyimpan apa pun; tombol simpan menampilkan pesan demo.
+ * Halaman React SMART yang asli (Inertia) dirender dengan data contoh (nama orang dan nasabah fiktif): data halaman
+ * disimpan di setiap berkas HTML statis per peran dan URL di dalamnya diubah menjadi nama berkas demo. Di browser,
+ * assets/demo.js membatalkan kunjungan Inertia: membuka halaman berarti membuka berkas demo, menyimpan hanya
+ * menampilkan pesan demo.
  * Bukan bagian dari suite tes biasa. Jalankan ulang setelah tampilan berubah:
  *
  *     npm run build
@@ -67,7 +69,17 @@ class BuildDemoSiteTest extends TestCase
      */
     private const SKIPPED = '#^/(logout|sesi/|verifikasi/|lampiran/|notifikasi/|arsip/\d+/(unduh|tanda-tangan-basah)|pengajuan/\d+/pdf|master/log-audit/excel)#';
 
-    private const MAX_PAGES_PER_ROLE = 45;
+    private const MAX_PAGES_PER_ROLE = 90;
+
+    /**
+     * Alamat yang ditulis langsung di komponen React (bukan dari props), sebagai titik awal penelusuran.
+     */
+    private const START_PATHS = ['/', '/pengajuan', '/pengajuan/create', '/persetujuan', '/arsip', '/notifikasi', '/profil', '/profil/tanda-tangan', '/profil/kata-sandi', '/master/area', '/master/log-audit'];
+
+    /**
+     * Blok data halaman Inertia di HTML: pembuka, JSON halaman, penutup.
+     */
+    private const PAGE_SCRIPT = '#(<script data-page="app" type="application/json">)(.*?)(</script>)#s';
 
     private string $output;
 
@@ -245,11 +257,13 @@ class BuildDemoSiteTest extends TestCase
     }
 
     /**
-     * Menelusuri halaman yang dapat dibuka peran ini mulai dari Dashboard (tanpa query string).
+     * Menelusuri halaman yang dapat dibuka peran ini. Tautan diambil dari props halaman React (URL dari route())
+     * ditambah alamat yang ditulis langsung di komponen React (START_PATHS). Formulir pengguna yang dimuat saat dialog
+     * dibuka (JSON) ikut disimpan sebagai berkas .json.
      */
     private function crawl(string $key, User $user): void
     {
-        $queue = ['/'];
+        $queue = self::START_PATHS;
         $this->files[$key] = [];
 
         while ($queue !== [] && count($this->files[$key]) < self::MAX_PAGES_PER_ROLE) {
@@ -260,14 +274,16 @@ class BuildDemoSiteTest extends TestCase
             }
 
             $response = $this->actingAs($user)->get($path);
+            $data = $response->getStatusCode() === 200 ? $this->responseData($response->getContent(), (string) $response->headers->get('Content-Type')) : null;
 
-            if ($response->getStatusCode() !== 200 || ! str_contains((string) $response->headers->get('Content-Type'), 'text/html')) {
+            if ($data === null) {
                 continue;
             }
 
-            $this->files[$key][$path] = $key.'-'.($path === '/' ? 'dashboard' : Str::slug(str_replace('/', '-', trim($path, '/')))).'.html';
+            $extension = str_contains((string) $response->headers->get('Content-Type'), 'json') ? 'json' : 'html';
+            $this->files[$key][$path] = $key.'-'.($path === '/' ? 'dashboard' : Str::slug(str_replace('/', '-', trim($path, '/')))).'.'.$extension;
 
-            foreach ($this->links($response->getContent()) as $link) {
+            foreach ($this->links($data) as $link) {
                 if (! isset($this->files[$key][$link]) && ! in_array($link, $queue, true)) {
                     $queue[] = $link;
                 }
@@ -276,69 +292,142 @@ class BuildDemoSiteTest extends TestCase
     }
 
     /**
-     * Merender ulang halaman yang ditemukan (data sudah lengkap) dan menulisnya sebagai HTML statis.
+     * Data halaman: objek halaman Inertia dari HTML, atau isi respons JSON. Null bila bukan keduanya.
+     *
+     * @return array<mixed>|null
+     */
+    private function responseData(string $content, string $contentType): ?array
+    {
+        if (str_contains($contentType, 'json')) {
+            $data = json_decode($content, true);
+
+            return is_array($data) ? $data : null;
+        }
+
+        if (str_contains($contentType, 'text/html') && preg_match(self::PAGE_SCRIPT, $content, $match)) {
+            return json_decode($match[2], true);
+        }
+
+        return null;
+    }
+
+    /**
+     * Merender ulang halaman yang ditemukan (data sudah lengkap) dan menulisnya sebagai HTML atau JSON statis.
      */
     private function writePages(string $key, User $user): void
     {
         foreach ($this->files[$key] as $path => $file) {
-            $html = $this->actingAs($user)->get($path)->getContent();
-            File::put($this->output.'/'.$file, $this->rewrite($html, $key));
+            $response = $this->actingAs($user)->get($path);
+            $data = $this->responseData($response->getContent(), (string) $response->headers->get('Content-Type'));
+
+            if (str_ends_with($file, '.json')) {
+                File::put($this->output.'/'.$file, json_encode($this->rewriteUrls($data, $key), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+                continue;
+            }
+
+            File::put($this->output.'/'.$file, $this->rewritePage($response->getContent(), $data, $key, $file));
         }
     }
 
     /**
+     * Alamat aplikasi di dalam data halaman, mis. /pengajuan/3 (tanpa query string).
+     *
+     * @param  array<mixed>  $data
      * @return array<int, string>
      */
-    private function links(string $html): array
+    private function links(array $data): array
     {
-        preg_match_all('/href="([^"#]*)"/', $this->stripOrigin($html), $matches);
-
-        return collect($matches[1])
-            ->map(fn (string $href) => strtok(html_entity_decode($href), '?') ?: '')
-            ->filter(fn (string $path) => str_starts_with($path, '/') && ! str_starts_with($path, '//') && ! str_starts_with($path, '/build/') && ! preg_match(self::SKIPPED, $path))
+        return collect($this->strings($data))
+            ->map(fn (string $value) => $this->appPath($value))
+            ->filter(fn (?string $path) => $path !== null && ! str_starts_with($path, '/build/') && ! preg_match(self::SKIPPED, $path))
             ->unique()
             ->values()
             ->all();
     }
 
-    private function stripOrigin(string $html): string
+    /**
+     * @param  array<mixed>  $data
+     * @return array<int, string>
+     */
+    private function strings(array $data): array
     {
-        $origin = rtrim((string) config('app.url'), '/');
-        $host = preg_quote((string) parse_url($origin, PHP_URL_HOST), '#').(parse_url($origin, PHP_URL_PORT) ? ':'.parse_url($origin, PHP_URL_PORT) : '');
+        $strings = [];
+        array_walk_recursive($data, function (mixed $value) use (&$strings): void {
+            if (is_string($value)) {
+                $strings[] = $value;
+            }
+        });
 
-        // Termasuk URL yang di-escape di dalam JSON pada atribut Alpine (mis. http:\\\/\\\/localhost:8000).
-        return preg_replace('#https?:[\\\\/]+'.$host.'#', '', $html);
+        return $strings;
     }
 
     /**
-     * URL di dalam JSON atribut Alpine (popup SBG, batas sesi) diarahkan ke berkas demo.
+     * Path aplikasi dari URL lengkap (http://localhost/...) atau path absolut; null bila bukan alamat aplikasi.
      */
-    private function rewriteJsonUrls(string $html, string $key): string
+    private function appPath(string $value): ?string
     {
-        return preg_replace_callback('#(\\\\u0022(?:detail|expiredUrl)\\\\u0022:\\\\u0022)(.*?)(\\\\u0022)#', function (array $match) use ($key): string {
-            $path = str_replace('\\', '', $match[2]);
-            $target = str_starts_with($path, '/sesi/') ? 'index.html' : ($this->files[$key][$path] ?? 'tidak-tersedia.html');
+        $origin = rtrim((string) config('app.url'), '/');
+        $path = str_starts_with($value, $origin.'/') || $value === $origin ? substr($value, strlen($origin)) : $value;
 
-            return $match[1].$target.$match[3];
-        }, $html);
+        if (! str_starts_with($path, '/') || str_starts_with($path, '//') || str_contains($path, ' ')) {
+            return null;
+        }
+
+        return strtok($path, '?#') ?: '/';
     }
 
-    private function rewrite(string $html, string $key): string
+    /**
+     * Berkas demo untuk sebuah path: halaman yang dirender, halaman depan untuk sesi berakhir, selain itu "tidak tersedia".
+     */
+    private function demoFile(string $path, string $key): string
     {
-        $html = $this->rewriteJsonUrls($this->stripOrigin($html), $key);
+        if (str_starts_with($path, '/sesi/')) {
+            // Sesi berakhir kembali ke halaman depan; cek sesi dan perangkat tetap berupa path agar dijawab demo.js.
+            return $path === '/sesi/berakhir' ? 'index.html' : $path;
+        }
 
-        // Aset hasil build disalin ke docs/assets.
-        $html = preg_replace('#(href|src)="/build/assets/#', '$1="assets/', $html);
+        return $this->files[$key][$path] ?? 'tidak-tersedia.html';
+    }
 
-        $html = preg_replace_callback('/(href|action)="(\/[^"]*)"/', function (array $match) use ($key): string {
-            $path = strtok(html_entity_decode($match[2]), '?#') ?: '/';
-            $target = $this->files[$key][$path] ?? ($match[1] === 'action' ? '#' : 'tidak-tersedia.html');
+    /**
+     * Mengganti setiap URL aplikasi (hasil route()) di dalam data dengan nama berkas demo.
+     *
+     * @param  array<mixed>  $data
+     * @return array<mixed>
+     */
+    private function rewriteUrls(array $data, string $key): array
+    {
+        $origin = rtrim((string) config('app.url'), '/');
+        array_walk_recursive($data, function (mixed &$value) use ($origin, $key): void {
+            if (is_string($value) && (str_starts_with($value, $origin.'/') || $value === $origin)) {
+                $value = $this->demoFile($this->appPath($value) ?? '/', $key);
+            }
+        });
 
-            return $match[1].'="'.$target.'"';
-        }, $html);
+        return $data;
+    }
+
+    /**
+     * Halaman HTML statis: data halaman Inertia ditulis ulang, aset diarahkan ke assets/, dan skrip demo dipasang
+     * sebelum aplikasi React (memetakan alamat yang ditulis langsung di komponen ke berkas demo).
+     *
+     * @param  array<mixed>  $page
+     */
+    private function rewritePage(string $html, array $page, string $key, string $file): string
+    {
+        $page = $this->rewriteUrls($page, $key);
+        $page['url'] = $file;
+
+        $html = preg_replace_callback(self::PAGE_SCRIPT, fn (array $match) => $match[1].json_encode($page, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE).$match[3], $html);
+
+        $origin = preg_quote(rtrim((string) config('app.url'), '/'), '#');
+        $html = preg_replace('#(href|src)="(?:'.$origin.')?/build/assets/#', '$1="assets/', $html);
+
+        $files = json_encode($this->files[$key], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
+        $html = str_replace('<script type="module"', '<script>window.SMART_DEMO = {files: '.$files.'};</script><script src="assets/demo.js"></script><script type="module"', $html);
 
         $banner = '<div class="demo-banner">Demo SMART · data contoh, tidak ada yang disimpan · <a href="index.html">Ganti peran</a></div>';
-        $html = str_replace('<script type="module"', '<script src="assets/demo.js"></script><script type="module"', $html);
 
         return preg_replace('/<body([^>]*)>/', '<body$1>'.$banner, $html, 1);
     }
@@ -353,27 +442,20 @@ class BuildDemoSiteTest extends TestCase
                 $content .= "\n.demo-banner{position:sticky;top:0;z-index:70;background:#b08934;color:#fff;font-size:12px;font-weight:600;text-align:center;padding:6px 12px}.demo-banner a{text-decoration:underline}\n";
             }
 
+            // Vite memuat potongan halaman dari /build/ (relatif terhadap modul di assets/); di demo jadi ../ agar tetap assets/.
+            if ($file->getExtension() === 'js') {
+                $content = str_replace(['`/build/`', '"/build/"'], ['`../`', '"../"'], $content);
+            }
+
             File::put($this->output.'/assets/'.$file->getFilename(), $content);
         }
 
         File::put($this->output.'/assets/demo.js', <<<'JS'
-// Demo statis SMART: tidak ada server. Permintaan latar belakang dijawab palsu dan formulir tidak dikirim.
+// Demo statis SMART: tidak ada server. Perpindahan halaman diarahkan ke berkas HTML demo,
+// penyimpanan diganti pesan demo, dan permintaan latar belakang dijawab palsu.
 (() => {
-    const realFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-        const url = new URL(typeof input === 'string' ? input : input.url, window.location.href);
-        if (url.origin === window.location.origin && !url.pathname.endsWith('.html') && !url.pathname.includes('/assets/')) {
-            // Cek sesi selalu aktif; perhitungan server (POST) tidak tersedia; formulir popup diganti pesan demo.
-            if (/sesi/.test(url.pathname)) {
-                return Promise.resolve(new Response(JSON.stringify({ active: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-            }
-            if (init && init.method && init.method.toUpperCase() !== 'GET') {
-                return Promise.resolve(new Response('', { status: 503 }));
-            }
-            return Promise.resolve(new Response('<p class="px-6 py-8 text-center text-sm text-slate-500">Formulir ini tidak tersedia di demo.</p>', { status: 200, headers: { 'Content-Type': 'text/html' } }));
-        }
-        return realFetch(input, init);
-    };
+    const files = (window.SMART_DEMO && window.SMART_DEMO.files) || {};
+    const here = (name) => new URL(name, window.location.href).href;
 
     const toast = (message) => {
         const box = document.createElement('div');
@@ -384,11 +466,75 @@ class BuildDemoSiteTest extends TestCase
         setTimeout(() => box.remove(), 3200);
     };
 
-    document.addEventListener('submit', (event) => {
+    // Path aplikasi (mis. /pengajuan) dari alamat yang ditulis langsung di komponen; folder situs (mis. /devsmart/) dilewati.
+    const appPath = (url) => {
+        const folder = new URL('.', window.location.href).pathname;
+        let path = url.pathname;
+        if (path.startsWith(folder)) {
+            path = '/' + path.slice(folder.length);
+        }
+        return path.length > 1 ? path.replace(/\/$/, '') : '/';
+    };
+
+    const target = (href) => {
+        const url = new URL(href, window.location.href);
+        if (url.origin !== window.location.origin || /\.(html|json)$/.test(url.pathname)) {
+            return url.href;
+        }
+        const path = appPath(url);
+        if (path === '/logout' || path.startsWith('/sesi/')) {
+            return here('index.html');
+        }
+        return here(files[path] || 'tidak-tersedia.html');
+    };
+
+    const go = (href, hasQuery) => {
+        const next = target(href);
+        if (hasQuery && next.split('#')[0] === window.location.href.split('#')[0]) {
+            toast('Ini demo SMART: pencarian dan filter tidak tersedia.');
+            return;
+        }
+        window.location.href = next;
+    };
+
+    // Setiap kunjungan Inertia dibatalkan: GET membuka berkas demo, selain itu tidak menyimpan apa pun.
+    document.addEventListener('inertia:before', (event) => {
         event.preventDefault();
-        event.stopImmediatePropagation();
+        const visit = event.detail.visit;
+        const url = new URL(String(visit.url.href || visit.url), window.location.href);
+        if (String(visit.method || 'get').toLowerCase() === 'get') {
+            go(url.href, url.search.length > 1);
+            return;
+        }
+        if (appPath(url) === '/logout') {
+            window.location.href = here('index.html');
+            return;
+        }
         toast('Ini demo SMART: data tidak disimpan.');
+    });
+
+    // Tautan biasa dengan path absolut (mis. href="/profil") diarahkan ke berkas demo.
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest && event.target.closest('a[href^="/"]');
+        if (link && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey) {
+            event.preventDefault();
+            event.stopPropagation();
+            go(link.getAttribute('href'), link.getAttribute('href').includes('?'));
+        }
     }, true);
+
+    const realFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+        const url = new URL(typeof input === 'string' ? input : input.url, window.location.href);
+        if (url.origin === window.location.origin && !/\.(html|json|js|css)$/.test(url.pathname)) {
+            // Cek sesi dan perangkat selalu aktif; perhitungan server (POST) tidak tersedia di demo.
+            if (/sesi/.test(url.pathname)) {
+                return Promise.resolve(new Response(JSON.stringify({ active: true }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            }
+            return Promise.resolve(new Response('', { status: 503 }));
+        }
+        return realFetch(input, init);
+    };
 })();
 JS);
     }
