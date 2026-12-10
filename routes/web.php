@@ -37,6 +37,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::post('/sesi/aktif', [SessionController::class, 'heartbeat'])->name('session.heartbeat');
+    // Pemeriksaan berkala apakah akun sudah masuk di perangkat lain (tidak dihitung sebagai aktivitas).
+    Route::get('/sesi/perangkat', [SessionController::class, 'device'])->name('session.device');
     Route::get('/', DashboardController::class)->name('dashboard');
 
     // Halaman Pengaturan akun: menu Profil (nama), Tanda Tangan (tanda tangan tersimpan), dan Kata Sandi.

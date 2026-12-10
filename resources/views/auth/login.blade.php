@@ -152,5 +152,29 @@
         </div>
     </div>
 </main>
+
+{{-- Popup: akun yang sama masuk di perangkat lain, perangkat ini dikeluarkan otomatis. --}}
+@if (session(\App\Services\SingleDeviceSession::FLASH_KEY))
+    <div x-data="{ open: true }" x-show="open" x-cloak @keydown.escape.window="open = false"
+         class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="device-conflict-title" aria-describedby="device-conflict-body"
+             class="w-full max-w-md rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl" @click.outside="open = false">
+            <div class="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2.5" y="4" width="12" height="9" rx="1.5"/><path stroke-linecap="round" d="M6 16h5M8.5 13v3"/>
+                    <rect x="16" y="8" width="5.5" height="11" rx="1.2"/><path stroke-linecap="round" d="M18.2 16.8h1"/>
+                </svg>
+            </div>
+            <h2 id="device-conflict-title" class="mt-4 text-lg font-bold text-brand-900">Tidak dapat mengakses di 2 perangkat</h2>
+            <p id="device-conflict-body" class="mt-2 text-sm leading-relaxed text-slate-600">{{ app(\App\Services\SingleDeviceSession::class)->message() }}</p>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">Bila ingin melanjutkan di perangkat ini, masuk kembali. Perangkat lain akan dikeluarkan.</p>
+            <p class="mt-2 text-xs text-slate-500">Bukan Anda yang masuk di perangkat lain? Segera ganti kata sandi atau hubungi Admin.</p>
+            <button type="button" @click="open = false; $nextTick(() => document.getElementById('username')?.focus())"
+                    class="mt-6 w-full rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
+                Mengerti
+            </button>
+        </div>
+    </div>
+@endif
 </body>
 </html>

@@ -16,7 +16,7 @@ trait RecordsAudit
         static::created(fn (Model $model) => app(ActivityLogger::class)->recordModelChange($model, AuditAction::Create, null, $model->getAttributes()));
 
         static::updated(function (Model $model): void {
-            $changes = collect($model->getChanges())->except(['updated_at', 'remember_token']);
+            $changes = collect($model->getChanges())->except(['updated_at', 'remember_token', 'active_device_token']);
 
             if ($changes->isNotEmpty()) {
                 app(ActivityLogger::class)->recordModelChange($model, AuditAction::Update, collect($model->getOriginal())->only($changes->keys())->all(), $changes->all());

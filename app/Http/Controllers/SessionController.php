@@ -24,6 +24,15 @@ class SessionController extends Controller
     }
 
     /**
+     * Pemeriksaan berkala dari browser: sampai di sini berarti perangkat ini masih perangkat aktif akun.
+     * Bila akun sudah masuk di perangkat lain, middleware EnsureSingleDevice lebih dulu menjawab 401.
+     */
+    public function device(): JsonResponse
+    {
+        return response()->json(['active' => true]);
+    }
+
+    /**
      * Browser melaporkan waktu idle habis: keluarkan pengguna ke halaman login dengan pesan.
      * Bila server mencatat pengguna masih aktif (mis. di tab lain), pengguna tetap masuk.
      */

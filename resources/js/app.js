@@ -538,6 +538,7 @@ Alpine.data('idleTimeout', (config) => ({
     lastEvent: 0,
     expired: false,
     timer: null,
+    deviceTimer: null,
 
     init() {
         this.share(this.lastActivity);
@@ -556,9 +557,13 @@ Alpine.data('idleTimeout', (config) => ({
                 this.check();
             }
         });
-        document.addEventListener('visibilitychange', () => this.check());
+        document.addEventListener('visibilitychange', () => {
+            this.check();
+            this.checkDevice();
+        });
 
         this.timer = setInterval(() => this.check(), 1000);
+        this.deviceTimer = setInterval(() => this.checkDevice(), config.deviceCheckSeconds * 1000);
     },
 
     get warningSeconds() {
@@ -616,6 +621,9 @@ Alpine.data('idleTimeout', (config) => ({
                 headers: { 'X-CSRF-TOKEN': config.csrf, Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (response.status === 401 || response.status === 419) {
+                if (await this.leaveIfReplaced(response)) {
+                    return;
+                }
                 this.expire();
             }
         } catch (error) {
@@ -627,6 +635,38 @@ Alpine.data('idleTimeout', (config) => ({
     stay() {
         this.activity();
         this.heartbeat();
+    },
+
+    /**
+     * Satu akun satu perangkat: bila akun sudah masuk di perangkat lain, server menjawab 401 dengan
+     * reason "other_device" dan halaman login menampilkan popupnya. Tidak dihitung sebagai aktivitas.
+     */
+    async checkDevice() {
+        if (this.expired || document.visibilityState === 'hidden') {
+            return;
+        }
+        try {
+            const response = await fetch(config.deviceUrl, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            if (response.status === 401) {
+                await this.leaveIfReplaced(response);
+            }
+        } catch (error) {
+            // Koneksi terputus sesaat: coba lagi pada pemeriksaan berikutnya.
+        }
+    },
+
+    async leaveIfReplaced(response) {
+        const data = await response.json().catch(() => ({}));
+        if (data.reason !== 'other_device' || !data.redirect) {
+            return false;
+        }
+        this.expired = true;
+        this.warning = false;
+        clearInterval(this.timer);
+        clearInterval(this.deviceTimer);
+        pageProgress.start();
+        window.location.href = data.redirect;
+        return true;
     },
 
     expire() {

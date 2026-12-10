@@ -193,6 +193,8 @@
         'heartbeatSeconds' => \App\Services\IdleSession::HEARTBEAT_SECONDS,
         'heartbeatUrl' => route('session.heartbeat'),
         'expiredUrl' => route('session.expired'),
+        'deviceUrl' => route('session.device'),
+        'deviceCheckSeconds' => 20,
         'csrf' => csrf_token(),
     ]))" data-idle-timeout>
     <div x-show="warning" x-cloak x-transition.opacity class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="idle-warning-title" aria-describedby="idle-warning-text">

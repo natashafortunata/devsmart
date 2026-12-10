@@ -16,7 +16,7 @@ class EnsurePasswordChanged
      *
      * @var array<int, string>
      */
-    private const ALLOWED_ROUTES = ['profile.edit', 'profile.password.edit', 'profile.password', 'logout', 'login', 'login.store', 'session.heartbeat', 'session.expired'];
+    private const ALLOWED_ROUTES = ['profile.edit', 'profile.password.edit', 'profile.password', 'logout', 'login', 'login.store', 'session.heartbeat', 'session.expired', 'session.device'];
 
     /**
      * @param  Closure(Request): (Response)  $next

@@ -13,11 +13,12 @@ use Symfony\Component\HttpFoundation\Response;
 class LogoutIdleUser
 {
     /**
-     * Laporan "waktu idle habis" dari browser diperiksa sendiri oleh SessionController tanpa memperbarui aktivitas.
+     * Laporan "waktu idle habis" dari browser diperiksa sendiri oleh SessionController tanpa memperbarui aktivitas;
+     * pemeriksaan perangkat berkala juga tidak dihitung sebagai aktivitas.
      *
      * @var array<int, string>
      */
-    private const SKIPPED_ROUTES = ['session.expired'];
+    private const SKIPPED_ROUTES = ['session.expired', 'session.device'];
 
     public function __construct(private IdleSession $idleSession) {}
 

@@ -38,7 +38,7 @@ class ActivityLogger
      *
      * @var array<int, string>
      */
-    private const IGNORED_ROUTES = ['submissions.evaluate', 'verify.show', 'login', 'session.heartbeat', 'session.expired'];
+    private const IGNORED_ROUTES = ['submissions.evaluate', 'verify.show', 'login', 'session.heartbeat', 'session.expired', 'session.device'];
 
     private ?Request $request = null;
 

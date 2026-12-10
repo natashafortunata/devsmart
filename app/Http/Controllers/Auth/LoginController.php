@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\SingleDeviceSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +22,7 @@ class LoginController extends Controller
     /**
      * @throws ValidationException
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, SingleDeviceSession $devices): RedirectResponse
     {
         $credentials = $request->validate([
             'username' => ['required', 'string'],
@@ -50,12 +51,18 @@ class LoginController extends Controller
         $user->forceFill(['failed_attempts' => 0])->save();
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+        // Login terbaru menjadi satu-satunya perangkat aktif; perangkat lain dikeluarkan pada request berikutnya.
+        $devices->claim($request, $user);
 
         return redirect()->intended(route('dashboard'));
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, SingleDeviceSession $devices): RedirectResponse
     {
+        if ($request->user() !== null) {
+            $devices->release($request, $request->user());
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

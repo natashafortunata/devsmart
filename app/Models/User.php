@@ -15,7 +15,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
 #[Fillable(['name', 'username', 'password', 'must_change_password', 'password_changed_at', 'role', 'role_definition_id', 'position', 'secondary_role', 'secondary_position', 'company_id', 'area_id', 'branch_id', 'is_alternate', 'signing_order', 'is_active', 'failed_attempts', 'locked_at'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'active_device_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
