@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 7Uz525irV1HLeHEQQJrEOEheUOAUulzkmYnrkcoWzq8dKBszaD8pp31LLEoFWUF
+\restrict lw9tSg3zJl69rsoJ4ByFo4iIs61S155os21TgugruXCdGR6hyZuzyyJo6mXQeDN
 
 -- Dumped from database version 18.1
 -- Dumped by pg_dump version 18.1
@@ -109,7 +109,9 @@ CREATE TABLE public.approval_steps (
     decided_at timestamp(0) without time zone,
     note text,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    assigned_user_id bigint,
+    assigned_title character varying(255)
 );
 
 
@@ -214,7 +216,8 @@ CREATE TABLE public.audit_logs (
     description character varying(255),
     method character varying(10),
     url character varying(500),
-    ip_address character varying(45)
+    ip_address character varying(45),
+    admin_only boolean DEFAULT false NOT NULL
 );
 
 
@@ -1038,7 +1041,11 @@ CREATE TABLE public.users (
     failed_attempts smallint DEFAULT '0'::smallint NOT NULL,
     locked_at timestamp(0) without time zone,
     secondary_role character varying(30),
-    secondary_position character varying(255)
+    secondary_position character varying(255),
+    signature_path character varying(255),
+    must_change_password boolean DEFAULT false NOT NULL,
+    password_changed_at timestamp(0) without time zone,
+    signing_order smallint
 );
 
 
@@ -1702,16 +1709,16 @@ COPY public.approval_positions (id, code, name, rank, roles, is_active, created_
 -- Data for Name: approval_steps; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.approval_steps (id, submission_id, sequence, role, sheet, is_wet_signature, status, decided_by, decided_at, note, created_at, updated_at) FROM stdin;
-1	1	1	area_manager	1	f	disetujui	22	2026-11-12 13:30:03	setuju	2026-11-12 13:25:59	2026-11-12 13:30:03
-2	1	2	direktur_pt	1	f	disetujui	18	2026-11-12 13:31:54	\N	2026-11-12 13:25:59	2026-11-12 13:31:54
-3	1	3	gm_sd	2	f	disetujui	19	2026-11-12 13:35:09	\N	2026-11-12 13:25:59	2026-11-12 13:35:09
-4	1	4	direktur_utama	2	f	disetujui	20	2026-11-12 13:38:22	\N	2026-11-12 13:25:59	2026-11-12 13:38:22
-5	2	1	area_manager	1	f	disetujui	22	2026-11-12 16:15:19	\N	2026-11-12 16:00:45	2026-11-12 16:15:19
-6	2	2	direktur_pt	1	f	disetujui	18	2026-11-12 16:23:36	\N	2026-11-12 16:00:45	2026-11-12 16:23:36
-7	2	3	gm_sd	2	f	disetujui	19	2026-11-12 16:24:53	\N	2026-11-12 16:00:45	2026-11-12 16:24:53
-8	2	4	direktur_utama	2	f	disetujui	20	2026-11-12 16:25:39	\N	2026-11-12 16:00:45	2026-11-12 16:25:39
-9	3	1	area_manager	1	f	disetujui	22	2026-12-04 10:27:41	\N	2026-12-04 10:21:09	2026-12-04 10:27:41
+COPY public.approval_steps (id, submission_id, sequence, role, sheet, is_wet_signature, status, decided_by, decided_at, note, created_at, updated_at, assigned_user_id, assigned_title) FROM stdin;
+1	1	1	area_manager	1	f	disetujui	22	2026-11-12 13:30:03	setuju	2026-11-12 13:25:59	2026-11-12 13:30:03	\N	\N
+2	1	2	direktur_pt	1	f	disetujui	18	2026-11-12 13:31:54	\N	2026-11-12 13:25:59	2026-11-12 13:31:54	\N	\N
+3	1	3	gm_sd	2	f	disetujui	19	2026-11-12 13:35:09	\N	2026-11-12 13:25:59	2026-11-12 13:35:09	\N	\N
+4	1	4	direktur_utama	2	f	disetujui	20	2026-11-12 13:38:22	\N	2026-11-12 13:25:59	2026-11-12 13:38:22	\N	\N
+5	2	1	area_manager	1	f	disetujui	22	2026-11-12 16:15:19	\N	2026-11-12 16:00:45	2026-11-12 16:15:19	\N	\N
+6	2	2	direktur_pt	1	f	disetujui	18	2026-11-12 16:23:36	\N	2026-11-12 16:00:45	2026-11-12 16:23:36	\N	\N
+7	2	3	gm_sd	2	f	disetujui	19	2026-11-12 16:24:53	\N	2026-11-12 16:00:45	2026-11-12 16:24:53	\N	\N
+8	2	4	direktur_utama	2	f	disetujui	20	2026-11-12 16:25:39	\N	2026-11-12 16:00:45	2026-11-12 16:25:39	\N	\N
+9	3	1	area_manager	1	f	disetujui	22	2026-12-04 10:27:41	\N	2026-12-04 10:21:09	2026-12-04 10:27:41	\N	\N
 \.
 
 
@@ -1766,278 +1773,349 @@ COPY public.areas (id, company_id, name, created_at, updated_at, code) FROM stdi
 -- Data for Name: audit_logs; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.audit_logs (id, user_id, subject_type, subject_id, action, old_values, new_values, created_at, username, description, method, url, ip_address) FROM stdin;
-234	1	\N	\N	read	\N	\N	2026-12-04 14:02:15	natasha_f	Membuka Dashboard	GET	/	127.0.0.1
-235	1	\N	\N	read	\N	\N	2026-12-04 14:02:17	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1
-236	1	\N	\N	read	\N	\N	2026-12-04 14:08:02	natasha_f	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1
-278	1	\N	\N	login	\N	\N	2026-12-07 09:52:02	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1
-237	1	\N	\N	read	\N	\N	2026-12-04 14:08:04	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1
-279	1	\N	\N	read	\N	\N	2026-12-07 09:52:03	natasha_f	Membuka Dashboard	GET	/	127.0.0.1
-238	1	\N	\N	read	\N	\N	2026-12-04 14:08:10	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1
-280	1	\N	\N	read	\N	\N	2026-12-07 09:52:11	natasha_f	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1
-239	1	\N	\N	read	\N	\N	2026-12-04 14:20:50	natasha_f	Membuka Dashboard	GET	/	127.0.0.1
-281	1	\N	\N	logout	\N	\N	2026-12-07 09:52:16	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1
-240	1	\N	\N	read	\N	\N	2026-12-04 14:20:58	natasha_f	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1
-282	23	\N	\N	login	\N	\N	2026-12-07 09:52:22	delis_m	Masuk ke aplikasi	POST	/login	127.0.0.1
-241	1	\N	\N	read	\N	\N	2026-12-04 14:21:06	natasha_f	Membuka Dashboard	GET	/	127.0.0.1
-283	23	\N	\N	read	\N	\N	2026-12-07 09:52:23	delis_m	Membuka Dashboard	GET	/	127.0.0.1
-242	1	\N	\N	login	\N	\N	2026-12-04 16:28:26	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1
-284	23	\N	\N	read	\N	\N	2026-12-07 09:52:29	delis_m	Membuka notifikasi	GET	/notifikasi/940c4e77-52dd-4276-a52d-57c057896c7d	127.0.0.1
-243	1	\N	\N	read	\N	\N	2026-12-04 16:28:27	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1
-285	23	\N	\N	read	\N	\N	2026-12-07 09:52:29	delis_m	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1
-244	1	\N	\N	read	\N	\N	2026-12-04 16:28:29	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1
-286	23	\N	\N	read	\N	\N	2026-12-07 09:52:33	delis_m	Membuka Dashboard	GET	/	127.0.0.1
-245	1	\N	\N	read	\N	\N	2026-12-04 17:08:15	natasha_f	Membuka Dashboard	GET	/	127.0.0.1
-287	23	\N	\N	read	\N	\N	2026-12-07 09:52:35	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1
-246	1	\N	\N	read	\N	\N	2026-12-04 17:08:17	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1
-288	23	\N	\N	read	\N	\N	2026-12-07 09:52:37	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1
-247	1	\N	\N	read	\N	\N	2026-12-04 17:08:20	natasha_f	Membuka Dashboard	GET	/	127.0.0.1
-289	23	\N	\N	read	\N	\N	2026-12-07 10:45:29	delis_m	Membuka menu Persetujuan	GET	/persetujuan	127.0.0.1
-224	1	Product	4	update	{"code":"ELK"}	{"code":"GEL"}	2026-11-12 15:27:53	natasha_f	Perubahan master Product	\N	\N	\N
-248	1	\N	\N	read	\N	\N	2026-12-04 17:08:23	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1
-290	23	\N	\N	read	\N	\N	2026-12-07 10:45:30	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1
-249	1	\N	\N	read	\N	\N	2026-12-04 17:08:27	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1
-291	23	\N	\N	read	\N	\N	2026-12-07 10:45:31	delis_m	Membuka Dashboard	GET	/	127.0.0.1
-250	1	\N	\N	logout	\N	\N	2026-12-04 17:08:39	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1
-292	23	\N	\N	read	\N	\N	2026-12-07 10:45:33	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1
-293	23	\N	\N	read	\N	\N	2026-12-07 10:45:36	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1
-294	23	\N	\N	read	\N	\N	2026-12-07 10:47:31	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1
-295	23	\N	\N	read	\N	\N	2026-12-07 11:41:44	delis_m	Membuka Dashboard	GET	/	127.0.0.1
-296	23	\N	\N	read	\N	\N	2026-12-07 11:41:46	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1
-230	\N	Product	1	update	{"name":"Gadai Reguler"}	{"name":"Gadai Emas Reguler"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N
-231	\N	Product	5	update	{"name":"Rahn Reguler"}	{"name":"Rahn Emas Reguler"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N
-232	\N	Product	6	update	{"name":"Rahn Emas Berkah"}	{"name":"Rahn Spesial Berkah"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N
-3	1	ApprovalPosition	7	create	\N	{"name":"Direktur PT","rank":3,"roles":"[\\"gm_sd\\"]","is_active":true,"code":"direktur_pt","updated_at":"2026-11-12 10:49:29","created_at":"2026-11-12 10:49:29","id":7}	2026-11-12 10:49:29	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N
-8	1	MenuPermission	39	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":39}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-9	1	MenuPermission	40	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":40}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-10	1	MenuPermission	41	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":41}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-11	1	MenuPermission	42	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":42}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-12	1	MenuPermission	43	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":43}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-13	1	MenuPermission	44	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":44}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-14	1	MenuPermission	45	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":45}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-15	1	MenuPermission	46	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":46}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-16	1	MenuPermission	47	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":47}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-17	1	MenuPermission	48	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":48}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-18	1	MenuPermission	49	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":49}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-19	1	MenuPermission	50	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":50}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-20	1	MenuPermission	51	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":51}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-21	1	MenuPermission	52	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":52}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-22	1	MenuPermission	53	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":53}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-23	1	MenuPermission	54	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":54}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-24	1	MenuPermission	55	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":55}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-25	1	MenuPermission	56	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":56}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-26	1	MenuPermission	57	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":57}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-27	1	MenuPermission	58	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":58}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-28	1	MenuPermission	59	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":59}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-29	1	MenuPermission	60	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":60}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-30	1	MenuPermission	61	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":61}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-31	1	MenuPermission	62	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":62}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-32	1	MenuPermission	63	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":63}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-33	1	MenuPermission	64	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":64}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-34	1	MenuPermission	65	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":65}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-35	1	MenuPermission	66	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":66}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-36	1	MenuPermission	67	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":67}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-37	1	MenuPermission	68	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":68}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-38	1	MenuPermission	69	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":69}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-39	1	MenuPermission	70	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":70}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-40	1	MenuPermission	71	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":71}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-41	1	MenuPermission	72	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":72}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-42	1	MenuPermission	73	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":73}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-43	1	MenuPermission	74	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":74}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-44	1	MenuPermission	75	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":75}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-297	23	\N	\N	read	\N	\N	2026-12-07 11:41:47	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1
-45	1	MenuPermission	76	create	\N	{"menu":"pengguna","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":76}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-46	1	MenuPermission	77	create	\N	{"menu":"produk","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":77}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-47	1	MenuPermission	78	create	\N	{"menu":"kategori_jaminan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":78}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-48	1	MenuPermission	79	create	\N	{"menu":"pinjaman","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":79}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-49	1	MenuPermission	80	create	\N	{"menu":"sewa","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":80}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-50	1	MenuPermission	81	create	\N	{"menu":"ltv","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":81}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-51	1	MenuPermission	82	create	\N	{"menu":"stle","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":82}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-52	1	MenuPermission	83	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":83}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-53	1	MenuPermission	84	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":84}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-54	1	MenuPermission	85	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:46","created_at":"2026-11-12 13:08:46","id":85}	2026-11-12 13:08:46	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-55	1	MenuPermission	86	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":86}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-56	1	MenuPermission	87	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":87}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-57	1	MenuPermission	88	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":88}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-58	1	MenuPermission	89	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":89}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-59	1	MenuPermission	90	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":90}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-60	1	MenuPermission	91	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":91}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-61	1	MenuPermission	92	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":92}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-62	1	MenuPermission	93	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":93}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-63	1	MenuPermission	94	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":94}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-64	1	MenuPermission	95	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":95}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-65	1	MenuPermission	96	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":96}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-66	1	MenuPermission	97	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":97}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-67	1	MenuPermission	98	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":98}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-68	1	MenuPermission	99	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":99}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-69	1	MenuPermission	100	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":100}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-70	1	MenuPermission	101	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":101}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-71	1	MenuPermission	102	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":102}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-72	1	MenuPermission	103	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":103}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-298	23	\N	\N	read	\N	\N	2026-12-07 11:41:49	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1
-73	1	MenuPermission	104	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":104}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-74	1	MenuPermission	105	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":105}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-75	1	MenuPermission	106	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":106}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-76	1	MenuPermission	107	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":107}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-77	1	MenuPermission	108	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":108}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-78	1	MenuPermission	109	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":109}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-79	1	MenuPermission	110	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":110}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-80	1	MenuPermission	111	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":111}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-81	1	MenuPermission	112	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":112}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-82	1	MenuPermission	113	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":113}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-83	1	MenuPermission	114	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":114}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-84	1	MenuPermission	115	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":115}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-85	1	MenuPermission	116	create	\N	{"menu":"persetujuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":116}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-86	1	MenuPermission	117	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":117}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-87	1	MenuPermission	118	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":118}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-88	1	MenuPermission	119	create	\N	{"menu":"persetujuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":119}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-89	1	MenuPermission	120	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":120}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-90	1	MenuPermission	121	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":121}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-91	1	MenuPermission	122	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":122}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-92	1	MenuPermission	123	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":123}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-93	1	MenuPermission	124	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":124}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-94	1	MenuPermission	125	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":125}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-95	1	MenuPermission	126	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":126}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-96	1	MenuPermission	127	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":127}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-97	1	MenuPermission	128	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":128}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-98	1	MenuPermission	129	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":129}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-99	1	MenuPermission	130	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":130}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-100	1	MenuPermission	131	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":131}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-101	1	MenuPermission	132	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":132}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-102	1	MenuPermission	133	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":133}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-103	1	MenuPermission	134	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":134}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-104	1	MenuPermission	135	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":135}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-105	1	MenuPermission	136	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":136}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-106	1	MenuPermission	137	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":137}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-107	1	MenuPermission	138	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":138}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-108	1	MenuPermission	139	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":139}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-109	1	MenuPermission	140	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":140}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-110	1	MenuPermission	141	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":141}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-111	1	MenuPermission	142	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":142}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-112	1	MenuPermission	143	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":143}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-113	1	MenuPermission	144	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":144}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-114	1	MenuPermission	145	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":145}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-115	1	MenuPermission	146	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":146}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-116	1	MenuPermission	147	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":147}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-117	1	MenuPermission	148	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":148}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-118	1	MenuPermission	149	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":149}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-119	1	MenuPermission	150	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":150}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-120	1	MenuPermission	151	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":151}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-121	1	MenuPermission	152	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":152}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-122	1	MenuPermission	153	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":153}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-123	1	MenuPermission	154	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":154}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-124	1	MenuPermission	155	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":155}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-125	1	MenuPermission	156	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":156}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-126	1	MenuPermission	157	create	\N	{"menu":"persetujuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":157}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-127	1	MenuPermission	158	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":158}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-128	1	MenuPermission	159	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":159}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-129	1	MenuPermission	160	create	\N	{"menu":"persetujuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":160}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-130	1	MenuPermission	161	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":161}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-131	1	MenuPermission	162	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":162}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-132	1	MenuPermission	163	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":163}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-133	1	MenuPermission	164	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":164}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-134	1	MenuPermission	165	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":165}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-135	1	MenuPermission	166	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":166}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-136	1	MenuPermission	167	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":167}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-137	1	MenuPermission	168	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":168}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-138	1	MenuPermission	169	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":169}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-139	1	MenuPermission	170	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":170}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-140	1	MenuPermission	171	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":171}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-141	1	MenuPermission	172	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":172}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-142	1	MenuPermission	173	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":173}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-143	1	MenuPermission	174	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":174}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-144	1	MenuPermission	175	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":175}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-145	1	MenuPermission	176	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":176}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-146	1	MenuPermission	177	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":177}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-147	1	MenuPermission	178	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":178}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-148	1	MenuPermission	179	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":179}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-149	1	MenuPermission	180	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":180}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-150	1	MenuPermission	181	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":181}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-151	1	MenuPermission	182	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":182}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-152	1	MenuPermission	183	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":183}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-153	1	MenuPermission	184	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":184}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-154	1	MenuPermission	185	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":185}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-155	1	MenuPermission	186	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":186}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-156	1	MenuPermission	187	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":187}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-157	1	MenuPermission	188	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":188}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-158	1	MenuPermission	189	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":189}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-159	1	MenuPermission	190	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":190}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-160	1	MenuPermission	191	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":191}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-161	1	MenuPermission	192	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":192}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-162	1	MenuPermission	193	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":193}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-163	1	MenuPermission	194	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":194}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-164	1	MenuPermission	195	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":195}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-165	1	MenuPermission	196	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":196}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-166	1	MenuPermission	197	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":197}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-167	1	MenuPermission	198	create	\N	{"menu":"persetujuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":198}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-168	1	MenuPermission	199	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":199}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-169	1	MenuPermission	200	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":200}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-170	1	MenuPermission	201	create	\N	{"menu":"persetujuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":201}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-171	1	MenuPermission	202	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":202}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-172	1	MenuPermission	203	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":203}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-173	1	MenuPermission	204	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":204}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-174	1	MenuPermission	205	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":205}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-175	1	MenuPermission	206	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":206}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-176	1	MenuPermission	207	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":207}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-177	1	CollateralCategory	7	create	\N	{"name":"Handphone","sort_order":"7","requires_karat":false,"is_active":true,"updated_at":"2026-11-12 13:09:31","created_at":"2026-11-12 13:09:31","id":7}	2026-11-12 13:09:31	natasha_f	Perubahan master CollateralCategory	\N	\N	\N
-178	1	CollateralCategory	8	create	\N	{"name":"Laptop","sort_order":"8","requires_karat":false,"is_active":true,"updated_at":"2026-11-12 13:09:40","created_at":"2026-11-12 13:09:40","id":8}	2026-11-12 13:09:40	natasha_f	Perubahan master CollateralCategory	\N	\N	\N
-179	1	StleValue	7	create	\N	{"company_id":"2","value":"2140000","effective_from":"2026-11-12 00:00:00","updated_at":"2026-11-12 13:17:22","created_at":"2026-11-12 13:17:22","id":7}	2026-11-12 13:17:22	natasha_f	Perubahan master StleValue	\N	\N	\N
-183	1	MenuPermission	208	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":208}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-184	1	MenuPermission	209	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":209}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-185	1	MenuPermission	210	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":210}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-186	1	MenuPermission	211	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":211}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-187	1	MenuPermission	212	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":212}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-188	1	MenuPermission	213	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":213}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-189	1	MenuPermission	214	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":214}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-190	1	MenuPermission	215	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":215}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-191	1	MenuPermission	216	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":216}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-192	1	MenuPermission	217	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":217}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-193	1	MenuPermission	218	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":218}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-194	1	MenuPermission	219	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":219}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-195	1	MenuPermission	220	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":220}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-196	1	MenuPermission	221	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":221}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-197	1	MenuPermission	222	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":222}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-198	1	MenuPermission	223	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":223}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-199	1	MenuPermission	224	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":224}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-200	1	MenuPermission	225	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":225}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-201	1	MenuPermission	226	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":226}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-202	1	MenuPermission	227	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":227}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-203	1	MenuPermission	228	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":228}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-204	1	MenuPermission	229	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":229}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-205	1	MenuPermission	230	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":230}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-206	1	MenuPermission	231	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":231}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-207	1	MenuPermission	232	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":232}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-208	1	MenuPermission	233	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":233}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-209	1	MenuPermission	234	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":234}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-210	1	MenuPermission	235	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":235}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-211	1	MenuPermission	236	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":236}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-212	1	MenuPermission	237	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":237}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-213	1	MenuPermission	238	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":238}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-214	1	MenuPermission	239	create	\N	{"menu":"persetujuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":239}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-215	1	MenuPermission	240	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":240}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-216	1	MenuPermission	241	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":241}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-217	1	MenuPermission	242	create	\N	{"menu":"persetujuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":242}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-218	1	MenuPermission	243	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":243}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-219	1	MenuPermission	244	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":244}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-220	1	MenuPermission	245	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":245}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-221	1	MenuPermission	246	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":246}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-222	1	MenuPermission	247	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":247}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-223	1	MenuPermission	248	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":248}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N
-228	1	Product	5	create	\N	{"code":"REM","name":"Rahn Reguler","is_active":true,"updated_at":"2026-11-12 15:28:27","created_at":"2026-11-12 15:28:27","id":5}	2026-11-12 15:28:27	natasha_f	Perubahan master Product	\N	\N	\N
-229	1	Product	6	create	\N	{"code":"REB","name":"Rahn Emas Berkah","is_active":true,"updated_at":"2026-11-12 15:28:44","created_at":"2026-11-12 15:28:44","id":6}	2026-11-12 15:28:44	natasha_f	Perubahan master Product	\N	\N	\N
-233	1	AdminFee	433	create	\N	{"company_id":"2","product_id":"2","min_amount":"1","max_amount":"1000000000","fee":"25000","updated_at":"2026-11-25 09:41:03","created_at":"2026-11-25 09:41:03","id":433}	2026-11-25 09:41:03	natasha_f	Perubahan master AdminFee	\N	\N	\N
-1	1	RateLimit	49	update	{"min_rate":"1.80"}	{"min_rate":"1.9"}	2026-11-12 10:09:46	natasha_f	Perubahan master RateLimit	\N	\N	\N
-2	1	ApprovalPosition	4	update	{"is_active":true}	{"is_active":false}	2026-11-12 10:28:45	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N
-4	1	ApprovalPosition	4	update	{"is_active":false}	{"is_active":true}	2026-11-12 10:59:06	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N
-5	1	ApprovalPosition	5	update	{"rank":3}	{"rank":4}	2026-11-12 10:59:16	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N
-7	1	CollateralCategory	4	update	{"requires_karat":false}	{"requires_karat":true}	2026-11-12 13:06:55	natasha_f	Perubahan master CollateralCategory	\N	\N	\N
-180	1	RateLimit	14	update	{"min_rate":"1.70","max_rate":"1.79"}	{"min_rate":"0","max_rate":"0"}	2026-11-12 13:20:28	natasha_f	Perubahan master RateLimit	\N	\N	\N
-182	1	RateLimit	15	update	{"max_rate":"1.69"}	{"max_rate":"1.79"}	2026-11-12 13:20:40	natasha_f	Perubahan master RateLimit	\N	\N	\N
-225	1	Product	2	update	{"code":"OPB"}	{"code":"GOB"}	2026-11-12 15:28:01	natasha_f	Perubahan master Product	\N	\N	\N
-226	1	Product	3	update	{"code":"OPH"}	{"code":"GOH"}	2026-11-12 15:28:10	natasha_f	Perubahan master Product	\N	\N	\N
-227	1	Product	1	update	{"code":"REG"}	{"code":"GEM"}	2026-11-12 15:28:16	natasha_f	Perubahan master Product	\N	\N	\N
-6	1	ApprovalPosition	7	delete	{"id":7,"code":"direktur_pt","name":"Direktur PT","rank":3,"roles":["gm_sd"],"is_active":true,"created_at":"2026-11-12T03:49:29.000000Z","updated_at":"2026-11-12T03:49:29.000000Z"}	\N	2026-11-12 10:59:21	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N
-181	1	RateLimit	14	delete	{"id":14,"company_id":2,"product_id":1,"level":"area_manager","min_rate":"0.00","max_rate":"0.00","created_at":"2026-11-11T08:35:51.000000Z","updated_at":"2026-11-12T06:20:28.000000Z"}	\N	2026-11-12 13:20:33	natasha_f	Perubahan master RateLimit	\N	\N	\N
+COPY public.audit_logs (id, user_id, subject_type, subject_id, action, old_values, new_values, created_at, username, description, method, url, ip_address, admin_only) FROM stdin;
+234	1	\N	\N	read	\N	\N	2026-12-04 14:02:15	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+304	1	\N	\N	read	\N	\N	2026-12-08 10:47:10	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+328	23	\N	\N	read	\N	\N	2026-12-08 13:22:46	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
+352	25	\N	\N	read	\N	\N	2026-12-08 14:12:49	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+235	1	\N	\N	read	\N	\N	2026-12-04 14:02:17	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+305	1	\N	\N	read	\N	\N	2026-12-08 10:47:33	natasha_f	Mengunduh Excel Log Audit	GET	/master/log-audit/excel	127.0.0.1	f
+329	23	\N	\N	read	\N	\N	2026-12-08 13:24:02	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
+353	25	\N	\N	read	\N	\N	2026-12-08 14:12:56	litan	Membuka Dashboard	GET	/	127.0.0.1	f
+236	1	\N	\N	read	\N	\N	2026-12-04 14:08:02	natasha_f	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
+278	1	\N	\N	login	\N	\N	2026-12-07 09:52:02	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
+306	1	\N	\N	read	\N	\N	2026-12-08 10:47:50	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+330	23	\N	\N	read	\N	\N	2026-12-08 13:24:05	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
+354	25	\N	\N	read	\N	\N	2026-12-08 14:12:59	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+237	1	\N	\N	read	\N	\N	2026-12-04 14:08:04	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+279	1	\N	\N	read	\N	\N	2026-12-07 09:52:03	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+307	1	\N	\N	read	\N	\N	2026-12-08 10:48:01	natasha_f	Mengunduh Excel Log Audit	GET	/master/log-audit/excel	127.0.0.1	f
+331	23	User	23	update	{"password":"*****","password_changed_at":null}	{"password":"*****","password_changed_at":"2026-12-08 13:24:47"}	2026-12-08 13:24:47	delis_m	Mengganti kata sandi	PUT	/profil/password	127.0.0.1	t
+355	25	User	25	update	{"signature_path":null}	{"signature_path":"user-signatures\\/619b5119-0df8-453d-9168-f25213f81b2b.png"}	2026-12-08 14:13:12	litan	Mengunggah tanda tangan tersimpan	POST	/profil/tanda-tangan	127.0.0.1	f
+238	1	\N	\N	read	\N	\N	2026-12-04 14:08:10	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+280	1	\N	\N	read	\N	\N	2026-12-07 09:52:11	natasha_f	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
+308	1	\N	\N	read	\N	\N	2026-12-08 10:48:45	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+332	23	\N	\N	read	\N	\N	2026-12-08 13:24:48	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
+356	25	\N	\N	read	\N	\N	2026-12-08 14:13:13	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+239	1	\N	\N	read	\N	\N	2026-12-04 14:20:50	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+281	1	\N	\N	logout	\N	\N	2026-12-07 09:52:16	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+309	1	\N	\N	read	\N	\N	2026-12-08 10:48:48	natasha_f	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1	f
+333	23	\N	\N	logout	\N	\N	2026-12-08 13:24:54	delis_m	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+357	25	\N	\N	read	\N	\N	2026-12-08 14:48:00	litan	Membuka notifikasi	GET	/notifikasi/98ab8724-02ad-4d94-a935-f48080a85aa9	127.0.0.1	f
+240	1	\N	\N	read	\N	\N	2026-12-04 14:20:58	natasha_f	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1	f
+282	23	\N	\N	login	\N	\N	2026-12-07 09:52:22	delis_m	Masuk ke aplikasi	POST	/login	127.0.0.1	f
+310	1	\N	\N	read	\N	\N	2026-12-08 10:48:53	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+334	1	\N	\N	login	\N	\N	2026-12-08 13:25:27	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
+358	25	\N	\N	read	\N	\N	2026-12-08 14:48:00	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+241	1	\N	\N	read	\N	\N	2026-12-04 14:21:06	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+283	23	\N	\N	read	\N	\N	2026-12-07 09:52:23	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
+311	1	\N	\N	read	\N	\N	2026-12-08 10:49:00	natasha_f	Membuka menu Arsip	GET	/arsip	127.0.0.1	f
+335	1	\N	\N	read	\N	\N	2026-12-08 13:25:28	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+359	25	\N	\N	read	\N	\N	2026-12-08 14:48:05	litan	Membuka Dashboard	GET	/	127.0.0.1	f
+242	1	\N	\N	login	\N	\N	2026-12-04 16:28:26	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
+284	23	\N	\N	read	\N	\N	2026-12-07 09:52:29	delis_m	Membuka notifikasi	GET	/notifikasi/940c4e77-52dd-4276-a52d-57c057896c7d	127.0.0.1	f
+312	1	\N	\N	read	\N	\N	2026-12-08 10:55:19	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
+336	1	\N	\N	read	\N	\N	2026-12-08 13:25:31	natasha_f	Membuka menu Master Pengguna	GET	/master/pengguna	127.0.0.1	f
+360	25	\N	\N	read	\N	\N	2026-12-08 14:48:20	litan	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1	f
+243	1	\N	\N	read	\N	\N	2026-12-04 16:28:27	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+285	23	\N	\N	read	\N	\N	2026-12-07 09:52:29	delis_m	Melihat detail Pengajuan: DEV/2612/A01002/001	GET	/pengajuan/3	127.0.0.1	f
+313	1	\N	\N	read	\N	\N	2026-12-08 10:55:34	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
+337	1	\N	\N	read	\N	\N	2026-12-08 13:25:41	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+361	25	\N	\N	read	\N	\N	2026-12-08 14:48:23	litan	Membuka Dashboard	GET	/	127.0.0.1	f
+244	1	\N	\N	read	\N	\N	2026-12-04 16:28:29	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+286	23	\N	\N	read	\N	\N	2026-12-07 09:52:33	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
+314	1	\N	\N	read	\N	\N	2026-12-08 11:32:33	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
+338	1	\N	\N	read	\N	\N	2026-12-08 13:27:22	natasha_f	Membuka menu Master Pengguna	GET	/master/pengguna	127.0.0.1	f
+362	25	\N	\N	read	\N	\N	2026-12-08 14:48:26	litan	Membuka menu Arsip	GET	/arsip	127.0.0.1	f
+245	1	\N	\N	read	\N	\N	2026-12-04 17:08:15	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+287	23	\N	\N	read	\N	\N	2026-12-07 09:52:35	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
+315	1	User	1	update	{"signature_path":null}	{"signature_path":"user-signatures\\/bdc66884-f0ba-41c0-8046-224f527e4b5f.png"}	2026-12-08 11:32:39	natasha_f	Mengunggah tanda tangan tersimpan	POST	/profil/tanda-tangan	127.0.0.1	f
+339	1	\N	\N	read	\N	\N	2026-12-08 13:27:27	natasha_f	Membuka formulir ubah Master Pengguna: delis_m	GET	/master/pengguna/23/ubah	127.0.0.1	f
+363	25	\N	\N	logout	\N	\N	2026-12-08 14:48:40	litan	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+246	1	\N	\N	read	\N	\N	2026-12-04 17:08:17	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+288	23	\N	\N	read	\N	\N	2026-12-07 09:52:37	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1	f
+316	1	\N	\N	read	\N	\N	2026-12-08 11:32:40	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
+340	1	\N	\N	read	\N	\N	2026-12-08 13:27:47	natasha_f	Membuka formulir ubah Master Pengguna: litan	GET	/master/pengguna/25/ubah	127.0.0.1	f
+364	1	\N	\N	login	\N	\N	2026-12-08 15:27:26	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
+247	1	\N	\N	read	\N	\N	2026-12-04 17:08:20	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+289	23	\N	\N	read	\N	\N	2026-12-07 10:45:29	delis_m	Membuka menu Persetujuan	GET	/persetujuan	127.0.0.1	f
+317	1	\N	\N	logout	\N	\N	2026-12-08 11:32:47	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+341	1	\N	\N	read	\N	\N	2026-12-08 13:28:11	natasha_f	Membuka formulir ubah Master Pengguna: suyat	GET	/master/pengguna/18/ubah	127.0.0.1	f
+365	1	\N	\N	read	\N	\N	2026-12-08 15:27:26	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+224	1	Product	4	update	{"code":"ELK"}	{"code":"GEL"}	2026-11-12 15:27:53	natasha_f	Perubahan master Product	\N	\N	\N	f
+248	1	\N	\N	read	\N	\N	2026-12-04 17:08:23	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+290	23	\N	\N	read	\N	\N	2026-12-07 10:45:30	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
+318	23	\N	\N	login	\N	\N	2026-12-08 11:32:55	delis_m	Masuk ke aplikasi	POST	/login	127.0.0.1	f
+342	1	\N	\N	read	\N	\N	2026-12-08 14:10:54	natasha_f	Membuka menu Master Pengguna	GET	/master/pengguna	127.0.0.1	f
+366	1	\N	\N	read	\N	\N	2026-12-08 16:43:01	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+249	1	\N	\N	read	\N	\N	2026-12-04 17:08:27	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+291	23	\N	\N	read	\N	\N	2026-12-07 10:45:31	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
+319	23	\N	\N	read	\N	\N	2026-12-08 11:32:56	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
+343	1	\N	\N	read	\N	\N	2026-12-08 14:11:09	natasha_f	Membuka formulir ubah Master Pengguna: litan	GET	/master/pengguna/25/ubah	127.0.0.1	f
+367	1	\N	\N	read	\N	\N	2026-12-08 16:43:06	natasha_f	Membuka menu Profil	GET	/profil	127.0.0.1	f
+250	1	\N	\N	logout	\N	\N	2026-12-04 17:08:39	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+292	23	\N	\N	read	\N	\N	2026-12-07 10:45:33	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
+320	23	\N	\N	read	\N	\N	2026-12-08 11:33:00	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
+344	1	\N	\N	read	\N	\N	2026-12-08 14:11:24	natasha_f	Membuka menu Master Pengguna	GET	/master/pengguna	127.0.0.1	f
+368	1	\N	\N	read	\N	\N	2026-12-08 16:45:15	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+293	23	\N	\N	read	\N	\N	2026-12-07 10:45:36	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1	f
+321	23	\N	\N	read	\N	\N	2026-12-08 11:51:18	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
+345	1	\N	\N	read	\N	\N	2026-12-08 14:11:30	natasha_f	Membuka formulir ubah Master Pengguna: litan	GET	/master/pengguna/25/ubah	127.0.0.1	f
+369	1	\N	\N	logout	\N	\N	2026-12-08 16:46:31	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+294	23	\N	\N	read	\N	\N	2026-12-07 10:47:31	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1	f
+322	23	\N	\N	read	\N	\N	2026-12-08 12:23:12	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
+346	1	User	25	update	{"password":"*****"}	{"password":"*****"}	2026-12-08 14:11:36	natasha_f	Mengubah data Master Pengguna: litan	PUT	/master/pengguna/25	127.0.0.1	t
+295	23	\N	\N	read	\N	\N	2026-12-07 11:41:44	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
+323	\N	User	18	update	{"position":"Direktur PT. Gadai Cahaya Dana Abadi","signing_order":null}	{"position":"Direktur Utama","signing_order":1}	2026-12-08 13:19:01	\N	Sistem: Mengubah data Pengguna	\N	\N	\N	f
+324	\N	User	25	create	\N	{"name":"Litan","username":"litan","must_change_password":true,"role":"direktur_pt","position":"Direktur","company_id":2,"signing_order":2,"is_alternate":false,"is_active":true,"id":25}	2026-12-08 13:19:01	\N	Sistem: Menambah data Pengguna	\N	\N	\N	f
+347	1	\N	\N	read	\N	\N	2026-12-08 14:11:40	natasha_f	Membuka menu Master Pengguna	GET	/master/pengguna	127.0.0.1	f
+296	23	\N	\N	read	\N	\N	2026-12-07 11:41:46	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
+325	23	\N	\N	read	\N	\N	2026-12-08 13:22:33	delis_m	Membuka Dashboard	GET	/	127.0.0.1	f
+348	1	\N	\N	logout	\N	\N	2026-12-08 14:11:45	natasha_f	Keluar dari aplikasi	POST	/logout	127.0.0.1	f
+230	\N	Product	1	update	{"name":"Gadai Reguler"}	{"name":"Gadai Emas Reguler"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N	f
+231	\N	Product	5	update	{"name":"Rahn Reguler"}	{"name":"Rahn Emas Reguler"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N	f
+232	\N	Product	6	update	{"name":"Rahn Emas Berkah"}	{"name":"Rahn Spesial Berkah"}	2026-11-19 11:29:14	\N	Perubahan master Product	\N	\N	\N	f
+3	1	ApprovalPosition	7	create	\N	{"name":"Direktur PT","rank":3,"roles":"[\\"gm_sd\\"]","is_active":true,"code":"direktur_pt","updated_at":"2026-11-12 10:49:29","created_at":"2026-11-12 10:49:29","id":7}	2026-11-12 10:49:29	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N	f
+8	1	MenuPermission	39	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":39}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+9	1	MenuPermission	40	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":40}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+10	1	MenuPermission	41	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":41}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+11	1	MenuPermission	42	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":42}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+12	1	MenuPermission	43	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":43}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+13	1	MenuPermission	44	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":44}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+14	1	MenuPermission	45	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":45}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+15	1	MenuPermission	46	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":46}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+16	1	MenuPermission	47	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":47}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+17	1	MenuPermission	48	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":48}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+18	1	MenuPermission	49	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":49}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+19	1	MenuPermission	50	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":50}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+20	1	MenuPermission	51	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":51}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+21	1	MenuPermission	52	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":52}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+22	1	MenuPermission	53	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":53}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+23	1	MenuPermission	54	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":54}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+24	1	MenuPermission	55	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":55}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+25	1	MenuPermission	56	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":56}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+26	1	MenuPermission	57	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":57}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+27	1	MenuPermission	58	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":58}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+28	1	MenuPermission	59	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":59}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+29	1	MenuPermission	60	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":60}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+30	1	MenuPermission	61	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":61}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+31	1	MenuPermission	62	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":62}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+32	1	MenuPermission	63	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":63}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+33	1	MenuPermission	64	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":64}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+34	1	MenuPermission	65	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":65}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+35	1	MenuPermission	66	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":66}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+36	1	MenuPermission	67	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":67}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+37	1	MenuPermission	68	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":68}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+38	1	MenuPermission	69	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":69}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+39	1	MenuPermission	70	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":70}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+40	1	MenuPermission	71	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":71}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+41	1	MenuPermission	72	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":72}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+42	1	MenuPermission	73	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":73}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+43	1	MenuPermission	74	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":74}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+44	1	MenuPermission	75	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":75}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+297	23	\N	\N	read	\N	\N	2026-12-07 11:41:47	delis_m	Membuka menu Pengajuan	GET	/pengajuan	127.0.0.1	f
+45	1	MenuPermission	76	create	\N	{"menu":"pengguna","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":76}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+46	1	MenuPermission	77	create	\N	{"menu":"produk","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":77}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+47	1	MenuPermission	78	create	\N	{"menu":"kategori_jaminan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":78}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+48	1	MenuPermission	79	create	\N	{"menu":"pinjaman","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":79}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+49	1	MenuPermission	80	create	\N	{"menu":"sewa","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":80}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+50	1	MenuPermission	81	create	\N	{"menu":"ltv","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":81}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+51	1	MenuPermission	82	create	\N	{"menu":"stle","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":82}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+52	1	MenuPermission	83	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":83}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+53	1	MenuPermission	84	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:07:57","created_at":"2026-11-12 13:07:57","id":84}	2026-11-12 13:07:57	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+54	1	MenuPermission	85	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:46","created_at":"2026-11-12 13:08:46","id":85}	2026-11-12 13:08:46	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+55	1	MenuPermission	86	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":86}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+56	1	MenuPermission	87	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":87}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+57	1	MenuPermission	88	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":88}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+58	1	MenuPermission	89	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":89}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+59	1	MenuPermission	90	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":90}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+60	1	MenuPermission	91	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":91}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+61	1	MenuPermission	92	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":92}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+62	1	MenuPermission	93	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":93}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+63	1	MenuPermission	94	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":94}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+64	1	MenuPermission	95	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":95}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+65	1	MenuPermission	96	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":96}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+66	1	MenuPermission	97	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":97}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+67	1	MenuPermission	98	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":98}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+68	1	MenuPermission	99	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":99}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+69	1	MenuPermission	100	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":100}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+70	1	MenuPermission	101	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":101}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+71	1	MenuPermission	102	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":102}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+72	1	MenuPermission	103	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":103}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+298	23	\N	\N	read	\N	\N	2026-12-07 11:41:49	delis_m	Membuka formulir pengajuan baru	GET	/pengajuan/create	127.0.0.1	f
+326	23	\N	\N	read	\N	\N	2026-12-08 13:22:39	delis_m	Membuka menu Profil	GET	/profil	127.0.0.1	f
+73	1	MenuPermission	104	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":104}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+74	1	MenuPermission	105	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":105}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+75	1	MenuPermission	106	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":106}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+76	1	MenuPermission	107	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":107}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+77	1	MenuPermission	108	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":108}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+78	1	MenuPermission	109	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":109}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+79	1	MenuPermission	110	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":110}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+80	1	MenuPermission	111	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":111}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+81	1	MenuPermission	112	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":112}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+82	1	MenuPermission	113	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":113}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+83	1	MenuPermission	114	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":114}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+84	1	MenuPermission	115	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":115}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+85	1	MenuPermission	116	create	\N	{"menu":"persetujuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":116}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+86	1	MenuPermission	117	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":117}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+87	1	MenuPermission	118	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":118}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+88	1	MenuPermission	119	create	\N	{"menu":"persetujuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":119}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+89	1	MenuPermission	120	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":120}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+90	1	MenuPermission	121	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":121}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+91	1	MenuPermission	122	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":122}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+92	1	MenuPermission	123	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":123}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+93	1	MenuPermission	124	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":124}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+94	1	MenuPermission	125	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":125}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+95	1	MenuPermission	126	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":126}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+96	1	MenuPermission	127	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":127}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+97	1	MenuPermission	128	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":128}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+98	1	MenuPermission	129	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":129}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+99	1	MenuPermission	130	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":130}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+100	1	MenuPermission	131	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":131}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+299	1	\N	\N	login	\N	\N	2026-12-08 10:46:45	natasha_f	Masuk ke aplikasi	POST	/login	127.0.0.1	f
+349	25	\N	\N	login	\N	\N	2026-12-08 14:12:00	litan	Masuk ke aplikasi	POST	/login	127.0.0.1	f
+101	1	MenuPermission	132	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":132}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+102	1	MenuPermission	133	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":133}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+103	1	MenuPermission	134	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":134}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+104	1	MenuPermission	135	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":135}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+105	1	MenuPermission	136	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":136}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+106	1	MenuPermission	137	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":137}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+107	1	MenuPermission	138	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":138}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+108	1	MenuPermission	139	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":139}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+109	1	MenuPermission	140	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":140}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+110	1	MenuPermission	141	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":141}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+111	1	MenuPermission	142	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":142}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+112	1	MenuPermission	143	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:47","created_at":"2026-11-12 13:08:47","id":143}	2026-11-12 13:08:47	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+113	1	MenuPermission	144	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":144}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+114	1	MenuPermission	145	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":145}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+115	1	MenuPermission	146	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":146}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+116	1	MenuPermission	147	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":147}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+117	1	MenuPermission	148	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":148}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+118	1	MenuPermission	149	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":149}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+119	1	MenuPermission	150	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":150}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+120	1	MenuPermission	151	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":151}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+121	1	MenuPermission	152	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":152}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+122	1	MenuPermission	153	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":153}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+123	1	MenuPermission	154	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":154}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+124	1	MenuPermission	155	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":155}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+125	1	MenuPermission	156	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":156}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+126	1	MenuPermission	157	create	\N	{"menu":"persetujuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":157}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+127	1	MenuPermission	158	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":158}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+128	1	MenuPermission	159	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":159}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+300	1	\N	\N	read	\N	\N	2026-12-08 10:46:46	natasha_f	Membuka Dashboard	GET	/	127.0.0.1	f
+129	1	MenuPermission	160	create	\N	{"menu":"persetujuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":160}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+130	1	MenuPermission	161	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":161}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+131	1	MenuPermission	162	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":162}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+132	1	MenuPermission	163	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":163}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+133	1	MenuPermission	164	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":164}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+134	1	MenuPermission	165	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":165}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+135	1	MenuPermission	166	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":166}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+136	1	MenuPermission	167	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":167}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+137	1	MenuPermission	168	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":168}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+138	1	MenuPermission	169	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":169}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+139	1	MenuPermission	170	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":170}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+140	1	MenuPermission	171	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":171}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+141	1	MenuPermission	172	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":172}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+142	1	MenuPermission	173	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":173}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+143	1	MenuPermission	174	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":174}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+144	1	MenuPermission	175	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":175}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+145	1	MenuPermission	176	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":176}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+146	1	MenuPermission	177	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":177}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+147	1	MenuPermission	178	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":178}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+148	1	MenuPermission	179	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":179}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+149	1	MenuPermission	180	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":180}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+150	1	MenuPermission	181	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":181}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+151	1	MenuPermission	182	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":182}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+152	1	MenuPermission	183	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":183}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+153	1	MenuPermission	184	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":184}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+154	1	MenuPermission	185	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":185}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+155	1	MenuPermission	186	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":186}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+156	1	MenuPermission	187	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":187}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+301	1	\N	\N	read	\N	\N	2026-12-08 10:46:48	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+157	1	MenuPermission	188	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":188}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+158	1	MenuPermission	189	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":189}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+159	1	MenuPermission	190	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":190}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+160	1	MenuPermission	191	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":191}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+161	1	MenuPermission	192	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":192}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+162	1	MenuPermission	193	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":193}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+163	1	MenuPermission	194	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":194}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+164	1	MenuPermission	195	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":195}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+165	1	MenuPermission	196	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":196}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+166	1	MenuPermission	197	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":197}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+167	1	MenuPermission	198	create	\N	{"menu":"persetujuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":198}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+168	1	MenuPermission	199	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":199}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+169	1	MenuPermission	200	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":200}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+170	1	MenuPermission	201	create	\N	{"menu":"persetujuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":201}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+171	1	MenuPermission	202	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":202}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+172	1	MenuPermission	203	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":203}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+173	1	MenuPermission	204	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":204}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+174	1	MenuPermission	205	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":205}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+175	1	MenuPermission	206	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":206}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+176	1	MenuPermission	207	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 13:08:48","created_at":"2026-11-12 13:08:48","id":207}	2026-11-12 13:08:48	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+177	1	CollateralCategory	7	create	\N	{"name":"Handphone","sort_order":"7","requires_karat":false,"is_active":true,"updated_at":"2026-11-12 13:09:31","created_at":"2026-11-12 13:09:31","id":7}	2026-11-12 13:09:31	natasha_f	Perubahan master CollateralCategory	\N	\N	\N	f
+178	1	CollateralCategory	8	create	\N	{"name":"Laptop","sort_order":"8","requires_karat":false,"is_active":true,"updated_at":"2026-11-12 13:09:40","created_at":"2026-11-12 13:09:40","id":8}	2026-11-12 13:09:40	natasha_f	Perubahan master CollateralCategory	\N	\N	\N	f
+179	1	StleValue	7	create	\N	{"company_id":"2","value":"2140000","effective_from":"2026-11-12 00:00:00","updated_at":"2026-11-12 13:17:22","created_at":"2026-11-12 13:17:22","id":7}	2026-11-12 13:17:22	natasha_f	Perubahan master StleValue	\N	\N	\N	f
+183	1	MenuPermission	208	create	\N	{"menu":"pengajuan","role":"teller","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":208}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+184	1	MenuPermission	209	create	\N	{"menu":"persetujuan","role":"teller","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":209}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+185	1	MenuPermission	210	create	\N	{"menu":"arsip","role":"teller","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":210}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+186	1	MenuPermission	211	create	\N	{"menu":"pengajuan","role":"penaksir","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":211}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+187	1	MenuPermission	212	create	\N	{"menu":"persetujuan","role":"penaksir","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":212}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+350	25	\N	\N	read	\N	\N	2026-12-08 14:12:02	litan	Membuka menu Profil	GET	/profil	127.0.0.1	f
+188	1	MenuPermission	213	create	\N	{"menu":"arsip","role":"penaksir","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":213}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+189	1	MenuPermission	214	create	\N	{"menu":"pengajuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":214}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+190	1	MenuPermission	215	create	\N	{"menu":"persetujuan","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":215}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+191	1	MenuPermission	216	create	\N	{"menu":"arsip","role":"kepala_cabang","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":216}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+192	1	MenuPermission	217	create	\N	{"menu":"pengajuan","role":"area_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":217}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+193	1	MenuPermission	218	create	\N	{"menu":"persetujuan","role":"area_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":218}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+194	1	MenuPermission	219	create	\N	{"menu":"arsip","role":"area_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":219}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+195	1	MenuPermission	220	create	\N	{"menu":"pengajuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":220}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+196	1	MenuPermission	221	create	\N	{"menu":"persetujuan","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":221}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+197	1	MenuPermission	222	create	\N	{"menu":"arsip","role":"area_operation_manager","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":222}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+198	1	MenuPermission	223	create	\N	{"menu":"pengajuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":223}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+199	1	MenuPermission	224	create	\N	{"menu":"persetujuan","role":"direktur_pt","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":224}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+200	1	MenuPermission	225	create	\N	{"menu":"arsip","role":"direktur_pt","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":225}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+201	1	MenuPermission	226	create	\N	{"menu":"pengajuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":226}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+202	1	MenuPermission	227	create	\N	{"menu":"persetujuan","role":"gm_sd","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":227}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+203	1	MenuPermission	228	create	\N	{"menu":"arsip","role":"gm_sd","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":228}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+204	1	MenuPermission	229	create	\N	{"menu":"pengajuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":229}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+205	1	MenuPermission	230	create	\N	{"menu":"persetujuan","role":"direktur_utama","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":230}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+206	1	MenuPermission	231	create	\N	{"menu":"arsip","role":"direktur_utama","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":231}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+207	1	MenuPermission	232	create	\N	{"menu":"pengajuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":232}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+208	1	MenuPermission	233	create	\N	{"menu":"persetujuan","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":233}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+209	1	MenuPermission	234	create	\N	{"menu":"arsip","role":"direktur_keuangan","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":234}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+210	1	MenuPermission	235	create	\N	{"menu":"pengajuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":235}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+211	1	MenuPermission	236	create	\N	{"menu":"persetujuan","role":"direktur_bo","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":236}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+212	1	MenuPermission	237	create	\N	{"menu":"arsip","role":"direktur_bo","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":237}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+213	1	MenuPermission	238	create	\N	{"menu":"pengajuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":238}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+214	1	MenuPermission	239	create	\N	{"menu":"persetujuan","role":"user_pusat","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":239}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+215	1	MenuPermission	240	create	\N	{"menu":"arsip","role":"user_pusat","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":240}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+302	1	\N	\N	read	\N	\N	2026-12-08 10:46:51	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+216	1	MenuPermission	241	create	\N	{"menu":"pengajuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":241}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+217	1	MenuPermission	242	create	\N	{"menu":"persetujuan","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":242}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+218	1	MenuPermission	243	create	\N	{"menu":"arsip","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":243}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+219	1	MenuPermission	244	create	\N	{"menu":"perusahaan","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":244}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+220	1	MenuPermission	245	create	\N	{"menu":"area","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":245}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+221	1	MenuPermission	246	create	\N	{"menu":"cabang","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":246}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+222	1	MenuPermission	247	create	\N	{"menu":"delegasi","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":247}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+223	1	MenuPermission	248	create	\N	{"menu":"log_audit","role":"internal_audit","access":"view","updated_at":"2026-11-12 14:23:02","created_at":"2026-11-12 14:23:02","id":248}	2026-11-12 14:23:02	natasha_f	Perubahan master MenuPermission	\N	\N	\N	f
+228	1	Product	5	create	\N	{"code":"REM","name":"Rahn Reguler","is_active":true,"updated_at":"2026-11-12 15:28:27","created_at":"2026-11-12 15:28:27","id":5}	2026-11-12 15:28:27	natasha_f	Perubahan master Product	\N	\N	\N	f
+229	1	Product	6	create	\N	{"code":"REB","name":"Rahn Emas Berkah","is_active":true,"updated_at":"2026-11-12 15:28:44","created_at":"2026-11-12 15:28:44","id":6}	2026-11-12 15:28:44	natasha_f	Perubahan master Product	\N	\N	\N	f
+233	1	AdminFee	433	create	\N	{"company_id":"2","product_id":"2","min_amount":"1","max_amount":"1000000000","fee":"25000","updated_at":"2026-11-25 09:41:03","created_at":"2026-11-25 09:41:03","id":433}	2026-11-25 09:41:03	natasha_f	Perubahan master AdminFee	\N	\N	\N	f
+1	1	RateLimit	49	update	{"min_rate":"1.80"}	{"min_rate":"1.9"}	2026-11-12 10:09:46	natasha_f	Perubahan master RateLimit	\N	\N	\N	f
+2	1	ApprovalPosition	4	update	{"is_active":true}	{"is_active":false}	2026-11-12 10:28:45	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N	f
+4	1	ApprovalPosition	4	update	{"is_active":false}	{"is_active":true}	2026-11-12 10:59:06	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N	f
+5	1	ApprovalPosition	5	update	{"rank":3}	{"rank":4}	2026-11-12 10:59:16	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N	f
+7	1	CollateralCategory	4	update	{"requires_karat":false}	{"requires_karat":true}	2026-11-12 13:06:55	natasha_f	Perubahan master CollateralCategory	\N	\N	\N	f
+180	1	RateLimit	14	update	{"min_rate":"1.70","max_rate":"1.79"}	{"min_rate":"0","max_rate":"0"}	2026-11-12 13:20:28	natasha_f	Perubahan master RateLimit	\N	\N	\N	f
+182	1	RateLimit	15	update	{"max_rate":"1.69"}	{"max_rate":"1.79"}	2026-11-12 13:20:40	natasha_f	Perubahan master RateLimit	\N	\N	\N	f
+225	1	Product	2	update	{"code":"OPB"}	{"code":"GOB"}	2026-11-12 15:28:01	natasha_f	Perubahan master Product	\N	\N	\N	f
+226	1	Product	3	update	{"code":"OPH"}	{"code":"GOH"}	2026-11-12 15:28:10	natasha_f	Perubahan master Product	\N	\N	\N	f
+227	1	Product	1	update	{"code":"REG"}	{"code":"GEM"}	2026-11-12 15:28:16	natasha_f	Perubahan master Product	\N	\N	\N	f
+6	1	ApprovalPosition	7	delete	{"id":7,"code":"direktur_pt","name":"Direktur PT","rank":3,"roles":["gm_sd"],"is_active":true,"created_at":"2026-11-12T03:49:29.000000Z","updated_at":"2026-11-12T03:49:29.000000Z"}	\N	2026-11-12 10:59:21	natasha_f	Perubahan master ApprovalPosition	\N	\N	\N	f
+181	1	RateLimit	14	delete	{"id":14,"company_id":2,"product_id":1,"level":"area_manager","min_rate":"0.00","max_rate":"0.00","created_at":"2026-11-11T08:35:51.000000Z","updated_at":"2026-11-12T06:20:28.000000Z"}	\N	2026-11-12 13:20:33	natasha_f	Perubahan master RateLimit	\N	\N	\N	f
+303	1	\N	\N	read	\N	\N	2026-12-08 10:47:07	natasha_f	Membuka menu Log Audit	GET	/master/log-audit	127.0.0.1	f
+327	23	User	23	update	{"signature_path":null}	{"signature_path":"user-signatures\\/c463b9eb-55c3-4de5-9d6f-901878998485.png"}	2026-12-08 13:22:46	delis_m	Mengunggah tanda tangan tersimpan	POST	/profil/tanda-tangan	127.0.0.1	f
+351	25	User	25	update	{"password":"*****","must_change_password":true,"password_changed_at":null}	{"password":"*****","must_change_password":false,"password_changed_at":"2026-12-08 14:12:48"}	2026-12-08 14:12:49	litan	Mengganti kata sandi	PUT	/profil/password	127.0.0.1	t
 \.
 
 
@@ -2543,6 +2621,9 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 18	2026_11_19_000004_create_submission_active_loans_table	15
 19	2026_12_04_000001_add_activity_columns_to_audit_logs_table	16
 20	2026_12_07_115541_add_is_precious_metal_to_collateral_categories_table	17
+21	2026_12_08_104126_add_signature_path_to_users_table	18
+22	2026_12_08_114101_add_password_policy_columns	19
+23	2026_12_08_131122_add_company_director_signers	20
 \.
 
 
@@ -2564,6 +2645,9 @@ c5fe3b9c-684f-4afe-a95d-8d3f1572abd2	App\\Notifications\\SubmissionNotification	
 f3c4e023-ff34-493c-a673-9b935d56000d	App\\Notifications\\SubmissionNotification	App\\Models\\User	23	{"submission_id":2,"title":"Arsip belum diunduh","message":"Dokumen final DEV\\/2611\\/A01002\\/002 (Disetujui) belum diunduh. Unduh PDF-nya dari menu Arsip.","kind":"warning","url":"http:\\/\\/localhost:8000\\/pengajuan\\/2"}	2026-11-17 13:08:35	2026-11-13 09:39:44	2026-11-17 13:08:35
 ce464ce1-787f-4657-9052-580b5debf021	App\\Notifications\\SubmissionNotification	App\\Models\\User	22	{"submission_id":3,"title":"Menunggu persetujuan Anda","message":"DEV\\/2612\\/A01002\\/001 dari Cabang Kopo Sayati menunggu persetujuan Area Manager.","kind":"action","url":"http:\\/\\/localhost:8000\\/pengajuan\\/3"}	2026-12-04 10:21:57	2026-12-04 10:21:15	2026-12-04 10:21:57
 940c4e77-52dd-4276-a52d-57c057896c7d	App\\Notifications\\SubmissionNotification	App\\Models\\User	23	{"submission_id":3,"title":"Pengajuan disetujui","message":"DEV\\/2612\\/A01002\\/001 sudah disetujui. PDF final siap diunduh.","kind":"success","url":"http:\\/\\/localhost:8000\\/pengajuan\\/3"}	2026-12-07 09:52:29	2026-12-04 10:27:49	2026-12-07 09:52:29
+fc364b1b-d7a1-4b83-8b11-b954e6ce6156	App\\Notifications\\PasswordChangedNotification	App\\Models\\User	23	{"title":"Kata sandi berhasil diubah","message":"Kata sandi akun Anda diubah pada 08 Desember 2026 13:24 dari alamat IP 127.0.0.1. Jika bukan Anda, segera hubungi Admin.","kind":"warning","url":"http:\\/\\/localhost:8000\\/profil"}	\N	2026-12-08 13:24:47	2026-12-08 13:24:47
+9062303a-004a-4ba0-9d99-eebfa9a4ad1b	App\\Notifications\\PasswordChangedNotification	App\\Models\\User	25	{"title":"Kata sandi direset Admin","message":"Kata sandi akun Anda direset Admin pada 08 Desember 2026 14:11. Ganti kata sandi sementara tersebut saat masuk berikutnya.","kind":"warning","url":"http:\\/\\/localhost:8000\\/profil"}	\N	2026-12-08 14:11:39	2026-12-08 14:11:39
+98ab8724-02ad-4d94-a935-f48080a85aa9	App\\Notifications\\PasswordChangedNotification	App\\Models\\User	25	{"title":"Kata sandi berhasil diubah","message":"Kata sandi akun Anda diubah pada 08 Desember 2026 14:12 dari alamat IP 127.0.0.1. Jika bukan Anda, segera hubungi Admin.","kind":"warning","url":"http:\\/\\/localhost:8000\\/profil"}	2026-12-08 14:48:00	2026-12-08 14:12:49	2026-12-08 14:48:00
 \.
 
 
@@ -2798,15 +2882,16 @@ COPY public.submissions (id, number, company_id, branch_id, created_by, submitte
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.users (id, name, password, remember_token, created_at, updated_at, username, role, "position", company_id, area_id, branch_id, is_alternate, is_active, failed_attempts, locked_at, secondary_role, secondary_position) FROM stdin;
-18	Suyat	$2y$12$s5MrThckkpaFFFakJWYGr.JXAE05x49gr5d8TzySSTlMmM7WqWGSy	\N	2026-11-12 11:14:21	2026-12-04 08:58:31	suyat	direktur_pt	Direktur PT. Gadai Cahaya Dana Abadi	2	\N	\N	f	t	0	\N	gm_sd	GM Operasional
-22	Syarif Hidayathaullah	$2y$12$mJjTb/9ud0T.5Hyzla.bVubw1XVEBJOICAP1g7uUpQCr6C5Guj0Ky	\N	2026-11-12 11:35:40	2026-12-04 08:58:44	syarif_h	area_manager	Area Manager GCDA Bandung Raya	2	3	\N	f	t	0	\N	\N	\N
-21	Ernawati Trikusuma Wardhani	$2y$12$vUJOAs8mbWhDfAvK8c9mFeCA3fWfVBg5nxpIzkhU/40G6D.lgmHlK	\N	2026-11-12 11:33:15	2026-11-12 11:33:15	ernawati_t	direktur_keuangan	Direktur Keuangan PT. Gemilang Hartadinata Abadi	\N	\N	\N	f	t	0	\N	\N	\N
-19	Teguh Sutejo	$2y$12$Cq6frY16SGpG84YTpe8X1.rtTTV6MnY27FspqiGw0jOP3ZnDWKMk2	\N	2026-11-12 11:30:27	2026-12-04 08:58:52	teguh_s	gm_sd	\N	\N	\N	\N	f	t	0	\N	\N	\N
-20	Beny Witjaksono	$2y$12$tewo/PY.4frL5DNqLil8PejsYHKYdqmtEfy4kpZljwl.9CNwoGLBq	\N	2026-11-12 11:31:52	2026-12-04 08:59:11	beny_w	direktur_utama	Direktur Utama PT. Gemilang Hartadinata Abadi	\N	\N	\N	f	t	0	\N	\N	\N
-24	I Gede Giftha Ariawiguna	$2y$12$ZnnAowyT/k.nYCXexJ4GQ.1PR1oauQMuDpNiD3mfUri/cRb2TOdlK	\N	2026-11-12 12:33:02	2026-12-04 08:59:38	gede_giftha	area_operation_manager	Area Operation Manager GCDA Bandung Raya	2	3	\N	t	f	0	\N	\N	\N
-23	Delis Meilinda Putri Ibrahim	$2y$12$H5UthhbVscew7e0ayJpRSO7VkKTRh3DcfhNdZVbJvadcZ5IOvkk3e	\N	2026-11-12 12:00:50	2026-12-04 09:19:40	delis_m	kepala_cabang	Kepala Cabang Kopo Sayati	2	3	5	f	t	0	\N	\N	\N
-1	Natasha Fortunata	$2y$12$q0vO/4pEOrJH7n3.9TO.ieBBwvsvm7ipdNXD7sn0rLA.nA3cOCN9O	DoXiImlh7PXdtkfcI9b93uqZ93usoNaJ1iYOnHTrXakOammBg5t5eMX8hbz6	2026-11-11 15:35:52	2026-11-17 13:28:55	natasha_f	admin	Administrator	\N	\N	\N	f	t	0	\N	\N	\N
+COPY public.users (id, name, password, remember_token, created_at, updated_at, username, role, "position", company_id, area_id, branch_id, is_alternate, is_active, failed_attempts, locked_at, secondary_role, secondary_position, signature_path, must_change_password, password_changed_at, signing_order) FROM stdin;
+22	Syarif Hidayathaullah	$2y$12$mJjTb/9ud0T.5Hyzla.bVubw1XVEBJOICAP1g7uUpQCr6C5Guj0Ky	\N	2026-11-12 11:35:40	2026-12-04 08:58:44	syarif_h	area_manager	Area Manager GCDA Bandung Raya	2	3	\N	f	t	0	\N	\N	\N	\N	f	\N	\N
+21	Ernawati Trikusuma Wardhani	$2y$12$vUJOAs8mbWhDfAvK8c9mFeCA3fWfVBg5nxpIzkhU/40G6D.lgmHlK	\N	2026-11-12 11:33:15	2026-11-12 11:33:15	ernawati_t	direktur_keuangan	Direktur Keuangan PT. Gemilang Hartadinata Abadi	\N	\N	\N	f	t	0	\N	\N	\N	\N	f	\N	\N
+19	Teguh Sutejo	$2y$12$Cq6frY16SGpG84YTpe8X1.rtTTV6MnY27FspqiGw0jOP3ZnDWKMk2	\N	2026-11-12 11:30:27	2026-12-04 08:58:52	teguh_s	gm_sd	\N	\N	\N	\N	f	t	0	\N	\N	\N	\N	f	\N	\N
+20	Beny Witjaksono	$2y$12$tewo/PY.4frL5DNqLil8PejsYHKYdqmtEfy4kpZljwl.9CNwoGLBq	\N	2026-11-12 11:31:52	2026-12-04 08:59:11	beny_w	direktur_utama	Direktur Utama PT. Gemilang Hartadinata Abadi	\N	\N	\N	f	t	0	\N	\N	\N	\N	f	\N	\N
+24	I Gede Giftha Ariawiguna	$2y$12$ZnnAowyT/k.nYCXexJ4GQ.1PR1oauQMuDpNiD3mfUri/cRb2TOdlK	\N	2026-11-12 12:33:02	2026-12-04 08:59:38	gede_giftha	area_operation_manager	Area Operation Manager GCDA Bandung Raya	2	3	\N	t	f	0	\N	\N	\N	\N	f	\N	\N
+18	Suyat	$2y$12$s5MrThckkpaFFFakJWYGr.JXAE05x49gr5d8TzySSTlMmM7WqWGSy	\N	2026-11-12 11:14:21	2026-12-08 13:19:01	suyat	direktur_pt	Direktur Utama	2	\N	\N	f	t	0	\N	gm_sd	GM Operasional	\N	f	\N	1
+23	Delis Meilinda Putri Ibrahim	$2y$12$klHIEGwS8vpZ9HjXPB1LferfkHEq8Nysl4WIdHEMLp72uruOddZ9C	\N	2026-11-12 12:00:50	2026-12-08 13:24:47	delis_m	kepala_cabang	Kepala Cabang Kopo Sayati	2	3	5	f	t	0	\N	\N	\N	user-signatures/c463b9eb-55c3-4de5-9d6f-901878998485.png	f	2026-12-08 13:24:47	\N
+25	Litan	$2y$12$/69848zdCp47GjpbZLISVuyXTWbCQzqeWPydDXvjdEb0K6Jmg//dK	\N	2026-12-08 13:19:01	2026-12-08 14:13:12	litan	direktur_pt	Direktur	2	\N	\N	f	t	0	\N	\N	\N	user-signatures/619b5119-0df8-453d-9168-f25213f81b2b.png	f	2026-12-08 14:12:48	2
+1	Natasha Fortunata	$2y$12$q0vO/4pEOrJH7n3.9TO.ieBBwvsvm7ipdNXD7sn0rLA.nA3cOCN9O	zepxcyERbtzqbWn7B8G4M4uitUlBv18BpojujH0ywnmET8PgkCbctbf5JYjK	2026-11-11 15:35:52	2026-12-08 11:32:39	natasha_f	admin	Administrator	\N	\N	\N	f	t	0	\N	\N	\N	user-signatures/bdc66884-f0ba-41c0-8046-224f527e4b5f.png	f	\N	\N
 \.
 
 
@@ -2849,7 +2934,7 @@ SELECT pg_catalog.setval('public.areas_id_seq', 24, true);
 -- Name: audit_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.audit_logs_id_seq', 298, true);
+SELECT pg_catalog.setval('public.audit_logs_id_seq', 369, true);
 
 
 --
@@ -2919,7 +3004,7 @@ SELECT pg_catalog.setval('public.menu_permissions_id_seq', 249, true);
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 20, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 23, true);
 
 
 --
@@ -2989,7 +3074,7 @@ SELECT pg_catalog.setval('public.submissions_id_seq', 3, true);
 -- Name: users_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.users_id_seq', 24, true);
+SELECT pg_catalog.setval('public.users_id_seq', 25, true);
 
 
 --
@@ -3612,6 +3697,14 @@ ALTER TABLE ONLY public.admin_fees
 
 
 --
+-- Name: approval_steps approval_steps_assigned_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.approval_steps
+    ADD CONSTRAINT approval_steps_assigned_user_id_foreign FOREIGN KEY (assigned_user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: approval_steps approval_steps_decided_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3911,5 +4004,5 @@ ALTER TABLE ONLY public.users
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 7Uz525irV1HLeHEQQJrEOEheUOAUulzkmYnrkcoWzq8dKBszaD8pp31LLEoFWUF
+\unrestrict lw9tSg3zJl69rsoJ4ByFo4iIs61S155os21TgugruXCdGR6hyZuzyyJo6mXQeDN
 
