@@ -1,34 +1,43 @@
-<x-layouts.app title="Log audit" subtitle="Seluruh aktivitas user: membuka menu (READ), menambah (CREATE), mengubah (UPDATE), menghapus (DELETE), serta masuk dan keluar aplikasi">
+<x-layouts.app title="Log audit" subtitle="Seluruh aktivitas user: membuka menu (VIEW), menambah (CREATE), mengubah (UPDATE), menghapus (DELETE), serta masuk dan keluar aplikasi">
+    {{-- Filter disusun menurun: label di kiri, isian di kanan (di ponsel label di atas isian). --}}
     <form method="GET" action="{{ route('master.audit.index') }}" class="card p-5">
         <h2 class="text-sm font-semibold text-slate-800">Filter</h2>
-        <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label class="block">
-                <span class="form-label">Tanggal kejadian</span>
-                <input type="date" name="date" value="{{ $filters['date'] ?? '' }}" class="form-input mt-1">
+        <div class="mt-4 max-w-3xl space-y-4">
+            <div class="grid grid-cols-1 gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:gap-4">
+                <span class="form-label sm:mb-0 sm:pt-2.5">Tanggal</span>
+                <div>
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <input type="date" name="from" value="{{ $filters['from'] ?? '' }}" aria-label="Tanggal mulai" class="form-input sm:w-48">
+                        <span class="text-sm text-slate-500">s/d</span>
+                        <input type="date" name="to" value="{{ $filters['to'] ?? '' }}" aria-label="Tanggal sampai dengan" class="form-input sm:w-48">
+                    </div>
+                    @error('from')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
+                    @error('to')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
+                    <p class="mt-1 text-xs text-slate-500">Isi tanggal mulai saja untuk melihat sejak tanggal itu. Kosongkan keduanya untuk melihat semua tanggal.</p>
+                </div>
+            </div>
+            <label class="grid grid-cols-1 gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center sm:gap-4">
+                <span class="form-label sm:mb-0">Username</span>
+                <input name="username" value="{{ $filters['username'] ?? '' }}" placeholder="Cari username" class="form-input">
             </label>
-            <label class="block">
-                <span class="form-label">Username</span>
-                <input name="username" value="{{ $filters['username'] ?? '' }}" placeholder="Cari username" class="form-input mt-1">
+            <label class="grid grid-cols-1 gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center sm:gap-4">
+                <span class="form-label sm:mb-0">Deskripsi aktivitas</span>
+                <input name="description" value="{{ $filters['description'] ?? '' }}" placeholder="Mis. Pengajuan, Master Cabang" class="form-input">
             </label>
-            <label class="block">
-                <span class="form-label">Deskripsi aktivitas</span>
-                <input name="description" value="{{ $filters['description'] ?? '' }}" placeholder="Mis. Pengajuan, Master Cabang" class="form-input mt-1">
-            </label>
-            <label class="block">
-                <span class="form-label">Aksi</span>
-                <select name="action" class="form-input mt-1">
+            <label class="grid grid-cols-1 gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center sm:gap-4">
+                <span class="form-label sm:mb-0">Aksi</span>
+                <select name="action" class="form-input">
                     <option value="">Semua aksi</option>
                     @foreach ($actions as $action)
                         <option value="{{ $action->value }}" @selected(($filters['action'] ?? '') === $action->value)>{{ $action->label() }}</option>
                     @endforeach
                 </select>
             </label>
-        </div>
-        <div class="mt-4 flex flex-wrap items-center gap-2">
-            <button class="btn btn-primary">Cari</button>
-            <a href="{{ route('master.audit.index') }}" class="btn btn-secondary">Hari ini</a>
-            <a href="{{ route('master.audit.index', ['date' => '']) }}" class="btn btn-secondary">Semua tanggal</a>
-            <p class="text-xs text-slate-500 sm:ml-2">Kosongkan tanggal kejadian untuk melihat semua tanggal.</p>
+            <div class="flex flex-wrap items-center gap-2 sm:pl-[calc(11rem+1rem)]">
+                <button class="btn btn-primary">Cari</button>
+                <a href="{{ route('master.audit.index') }}" class="btn btn-secondary">Hari ini</a>
+                <a href="{{ route('master.audit.index', ['from' => '', 'to' => '']) }}" class="btn btn-secondary">Semua tanggal</a>
+            </div>
         </div>
     </form>
 
@@ -38,11 +47,11 @@
                 <h2 class="text-sm font-semibold text-slate-800">Daftar log aktivitas user</h2>
                 <p class="text-xs text-slate-500">
                     {{ number_format($logs->total(), 0, ',', '.') }} aktivitas
-                    · {{ $filters['date'] ? tanggal($filters['date'], false) : 'semua tanggal' }}
+                    · {{ $period }}
                     @if ($filters['username']) · username "{{ $filters['username'] }}" @endif
                 </p>
             </div>
-            <a href="{{ route('master.audit.export', request()->query() + ['date' => $filters['date'] ?? '']) }}" class="btn btn-secondary btn-sm">Unduh Excel</a>
+            <a href="{{ route('master.audit.export', ['from' => $filters['from'] ?? '', 'to' => $filters['to'] ?? ''] + request()->except(['from', 'to', 'page'])) }}" class="btn btn-secondary btn-sm">Unduh Excel</a>
         </div>
         <div class="overflow-x-auto">
             <table class="table-base">

@@ -392,13 +392,13 @@ class MasterDataTest extends TestCase
             ->assertDontSee('Membuka menu Arsip')
             ->assertSee('Unduh Excel');
 
-        $this->actingAs($admin)->get(route('master.audit.index', ['date' => now()->subDay()->toDateString()]))->assertOk()
+        $this->actingAs($admin)->get(route('master.audit.index', ['from' => now()->subDay()->toDateString(), 'to' => now()->subDay()->toDateString()]))->assertOk()
             ->assertSee('Membuka menu Arsip')->assertDontSee('Mengubah data Master Cabang');
 
-        $this->actingAs($admin)->get(route('master.audit.index', ['date' => '', 'username' => 'TELLER']))->assertOk()
+        $this->actingAs($admin)->get(route('master.audit.index', ['from' => '', 'to' => '', 'username' => 'TELLER']))->assertOk()
             ->assertSee('Membuka menu Arsip')->assertDontSee('Mengubah data Master Cabang');
 
-        $response = $this->actingAs($admin)->get(route('master.audit.export', ['date' => '', 'username' => 'kacab']));
+        $response = $this->actingAs($admin)->get(route('master.audit.export', ['from' => '', 'to' => '', 'username' => 'kacab']));
         $response->assertOk()->assertDownload('log-audit-semua.xlsx');
         $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $response->headers->get('Content-Type'));
 
@@ -416,6 +416,40 @@ class MasterDataTest extends TestCase
         $this->actingAs($this->user('audit'))->get(route('master.audit.export'))->assertOk();
         $this->actingAs($this->user('teller.jnp'))->get(route('master.audit.index'))->assertForbidden();
         $this->actingAs($this->user('teller.jnp'))->get(route('master.audit.export'))->assertForbidden();
+    }
+
+    public function test_audit_log_filters_by_date_range_and_shows_view_for_opened_menus(): void
+    {
+        $admin = $this->user('admin');
+        AuditLog::forceCreate(['username' => 'teller.jnp', 'description' => 'Log tiga hari lalu', 'action' => AuditAction::Read, 'created_at' => now()->subDays(3)]);
+        AuditLog::forceCreate(['username' => 'teller.jnp', 'description' => 'Log kemarin', 'action' => AuditAction::Read, 'created_at' => now()->subDay()]);
+        AuditLog::forceCreate(['username' => 'teller.jnp', 'description' => 'Log hari ini', 'action' => AuditAction::Read, 'created_at' => now()]);
+        $threeDaysAgo = now()->subDays(3)->toDateString();
+        $yesterday = now()->subDay()->toDateString();
+
+        // Mulai dari saja: sejak tanggal itu sampai sekarang.
+        $this->actingAs($admin)->get(route('master.audit.index', ['from' => $yesterday, 'to' => '']))->assertOk()
+            ->assertSee('Log kemarin')->assertSee('Log hari ini')->assertDontSee('Log tiga hari lalu')
+            ->assertSee('mulai '.tanggal($yesterday, false));
+
+        // Mulai dari dan sampai dengan.
+        $this->actingAs($admin)->get(route('master.audit.index', ['from' => $threeDaysAgo, 'to' => $yesterday]))->assertOk()
+            ->assertSee('Log tiga hari lalu')->assertSee('Log kemarin')->assertDontSee('Log hari ini')
+            ->assertSee(tanggal($threeDaysAgo, false).' s/d '.tanggal($yesterday, false));
+
+        // Sampai dengan lebih awal dari mulai: ditukar otomatis.
+        $this->actingAs($admin)->get(route('master.audit.index', ['from' => $yesterday, 'to' => $threeDaysAgo]))->assertOk()
+            ->assertSee('Log tiga hari lalu')->assertSee('Log kemarin')->assertDontSee('Log hari ini');
+
+        // Tanpa tanggal sama sekali: seluruh kejadian. Membuka menu ditampilkan sebagai VIEW.
+        $this->actingAs($admin)->get(route('master.audit.index', ['from' => '', 'to' => '']))->assertOk()
+            ->assertSee('Log tiga hari lalu')->assertSee('Log kemarin')->assertSee('Log hari ini')
+            ->assertSee('semua tanggal')
+            ->assertSee('VIEW')->assertDontSee('>READ<', false)
+            ->assertSee('name="from"', false)->assertSee('name="to"', false);
+
+        $this->actingAs($admin)->get(route('master.audit.export', ['from' => $threeDaysAgo, 'to' => $yesterday]))
+            ->assertOk()->assertDownload('log-audit-'.str_replace('-', '', $threeDaysAgo).'-'.str_replace('-', '', $yesterday).'.xlsx');
     }
 
     private function user(string $username): User

@@ -4,6 +4,7 @@ namespace App\Enums;
 
 /**
  * Jenis aktivitas pada log audit: CRUD (Create, Read, Update, Delete) ditambah masuk/keluar aplikasi.
+ * Read ditampilkan sebagai VIEW (membuka menu atau halaman); nilai tersimpan tetap "read".
  */
 enum AuditAction: string
 {
@@ -18,7 +19,7 @@ enum AuditAction: string
     {
         return match ($this) {
             self::Create => 'CREATE',
-            self::Read => 'READ',
+            self::Read => 'VIEW',
             self::Update => 'UPDATE',
             self::Delete => 'DELETE',
             self::Login => 'LOGIN',

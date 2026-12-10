@@ -20,6 +20,7 @@ class AuditLogController extends Controller
         return view('master.audit', [
             'logs' => $this->query($filters, $request)->with('user.roleDefinition')->paginate(50)->withQueryString(),
             'filters' => $filters,
+            'period' => $this->periodLabel($filters),
             'actions' => AuditAction::cases(),
         ]);
     }
@@ -57,7 +58,12 @@ class AuditLogController extends Controller
             [6, 20, 22, 26, 24, 50, 10, 24, 45, 45, 16, 40],
         );
 
-        $suffix = $filters['date'] ? str_replace('-', '', $filters['date']) : 'semua';
+        $suffix = match (true) {
+            $filters['from'] !== null && $filters['to'] !== null && $filters['from'] !== $filters['to'] => str_replace('-', '', $filters['from']).'-'.str_replace('-', '', $filters['to']),
+            $filters['from'] !== null => str_replace('-', '', $filters['from']).($filters['to'] === null ? '-dst' : ''),
+            $filters['to'] !== null => 'sd-'.str_replace('-', '', $filters['to']),
+            default => 'semua',
+        };
 
         return response()->download($path, "log-audit-{$suffix}.xlsx", [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -65,21 +71,34 @@ class AuditLogController extends Controller
     }
 
     /**
-     * Tanggal kejadian bawaan hari ini; dikosongkan berarti semua tanggal.
+     * Rentang tanggal kejadian (format Tanggal : ... s/d ...): bawaan hari ini. Hanya "mulai dari" berarti sejak tanggal itu, hanya "sampai dengan"
+     * berarti hingga tanggal itu, dan keduanya dikosongkan berarti semua tanggal.
      *
-     * @return array{date: ?string, username: ?string, description: ?string, action: ?string}
+     * @return array{from: ?string, to: ?string, username: ?string, description: ?string, action: ?string}
      */
     private function filters(Request $request): array
     {
         $data = $request->validate([
-            'date' => ['nullable', 'date_format:Y-m-d'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
             'username' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:255'],
             'action' => ['nullable', 'in:'.implode(',', array_column(AuditAction::cases(), 'value'))],
+        ], [
+            'from.date_format' => 'Tanggal mulai tidak valid.',
+            'to.date_format' => 'Tanggal sampai dengan tidak valid.',
         ]);
 
+        // Tanggal "s/d" yang lebih awal dari tanggal mulai ditukar otomatis.
+        if (isset($data['from'], $data['to']) && $data['to'] < $data['from']) {
+            [$data['from'], $data['to']] = [$data['to'], $data['from']];
+        }
+
+        $dateChosen = $request->has('from') || $request->has('to');
+
         return [
-            'date' => $request->has('date') ? ($data['date'] ?? null) : today()->toDateString(),
+            'from' => $dateChosen ? ($data['from'] ?? null) : today()->toDateString(),
+            'to' => $dateChosen ? ($data['to'] ?? null) : null,
             'username' => $data['username'] ?? null,
             'description' => $data['description'] ?? null,
             'action' => $data['action'] ?? null,
@@ -87,7 +106,25 @@ class AuditLogController extends Controller
     }
 
     /**
-     * @param  array{date: ?string, username: ?string, description: ?string, action: ?string}  $filters
+     * Keterangan periode untuk ringkasan daftar, mis. "10-12-2026 s/d 12-12-2026" atau "semua tanggal".
+     *
+     * @param  array{from: ?string, to: ?string}  $filters
+     */
+    private function periodLabel(array $filters): string
+    {
+        $from = $filters['from'] ? tanggal($filters['from'], false) : null;
+        $to = $filters['to'] ? tanggal($filters['to'], false) : null;
+
+        return match (true) {
+            $from !== null && $to !== null => $from === $to ? $from : $from.' s/d '.$to,
+            $from !== null => 'mulai '.$from,
+            $to !== null => 'sampai '.$to,
+            default => 'semua tanggal',
+        };
+    }
+
+    /**
+     * @param  array{from: ?string, to: ?string, username: ?string, description: ?string, action: ?string}  $filters
      * @return Builder<AuditLog>
      */
     private function query(array $filters, Request $request): Builder
@@ -95,7 +132,8 @@ class AuditLogController extends Controller
         return AuditLog::query()
             // Log perubahan kata sandi hanya untuk Administrator.
             ->when(! $request->user()->isAdmin(), fn (Builder $query) => $query->where('admin_only', false))
-            ->when($filters['date'], fn (Builder $query, string $date) => $query->whereBetween('created_at', [$date.' 00:00:00', $date.' 23:59:59']))
+            ->when($filters['from'], fn (Builder $query, string $from) => $query->where('created_at', '>=', $from.' 00:00:00'))
+            ->when($filters['to'], fn (Builder $query, string $to) => $query->where('created_at', '<=', $to.' 23:59:59'))
             ->when($filters['username'], fn (Builder $query, string $username) => $query->whereRaw('lower(username) like ?', ['%'.mb_strtolower($username).'%']))
             ->when($filters['description'], fn (Builder $query, string $description) => $query->whereRaw('lower(description) like ?', ['%'.mb_strtolower($description).'%']))
             ->when($filters['action'], fn (Builder $query, string $action) => $query->where('action', $action))

@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Pencatat log audit: setiap menu yang dibuka (READ), data yang ditambah/diubah/dihapus beserta nilai lama
+ * Pencatat log audit: setiap menu yang dibuka (VIEW), data yang ditambah/diubah/dihapus beserta nilai lama
  * dan barunya, serta masuk/keluar aplikasi. Satu instance per request.
  */
 class ActivityLogger
