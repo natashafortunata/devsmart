@@ -33,11 +33,12 @@ class ActivityLogger
     private const HIDDEN_KEYS = ['password', 'password_confirmation', 'current_password', 'new_password', 'remember_token', '_token', '_method'];
 
     /**
-     * Route yang tidak dicatat: hitung ulang deviasi di formulir (tidak menyimpan apa pun) dan halaman publik.
+     * Route yang tidak dicatat: hitung ulang deviasi di formulir (tidak menyimpan apa pun), halaman publik,
+     * dan heartbeat sesi idle (keluar otomatis dicatat sendiri oleh IdleSession).
      *
      * @var array<int, string>
      */
-    private const IGNORED_ROUTES = ['submissions.evaluate', 'verify.show', 'login'];
+    private const IGNORED_ROUTES = ['submissions.evaluate', 'verify.show', 'login', 'session.heartbeat', 'session.expired'];
 
     private ?Request $request = null;
 

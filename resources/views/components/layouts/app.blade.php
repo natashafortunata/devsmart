@@ -25,8 +25,10 @@
         ['label' => 'Master STLE','route' => 'master.stle.index', 'params' => [], 'active' => 'master.stle.*', 'can' => $user->can('menu', 'stle')],
         ['label' => 'Delegasi', 'route' => 'master.delegations.index', 'params' => [], 'active' => 'master.delegations.*', 'can' => $user->can('menu', 'delegasi')],
         ['label' => 'Log Audit', 'route' => 'master.audit.index', 'params' => [], 'active' => 'master.audit.*', 'can' => $user->can('menu', 'log_audit')],
+        ['label' => 'Pengaturan Sistem', 'route' => 'master.settings.index', 'params' => [], 'active' => 'master.settings.*', 'can' => $user->isAdmin()],
     ];
     $masterMenu = array_values(array_filter($masterMenu, fn ($item) => $item['can']));
+    $idleTimeoutMinutes = \App\Models\AppSetting::idleTimeoutMinutes();
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -174,6 +176,32 @@
 
             {{ $slot }}
         </main>
+    </div>
+</div>
+
+{{-- Batas waktu sesi idle (Pengaturan Sistem): peringatan hitung mundur sebelum keluar otomatis --}}
+<div x-data="idleTimeout(@js([
+        'timeoutSeconds' => $idleTimeoutMinutes * 60,
+        'heartbeatSeconds' => \App\Services\IdleSession::HEARTBEAT_SECONDS,
+        'heartbeatUrl' => route('session.heartbeat'),
+        'expiredUrl' => route('session.expired'),
+        'csrf' => csrf_token(),
+    ]))" data-idle-timeout>
+    <div x-show="warning" x-cloak x-transition.opacity class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="idle-warning-title" aria-describedby="idle-warning-text">
+        <div class="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl">
+            <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
+            </span>
+            <h2 id="idle-warning-title" class="mt-4 text-lg font-semibold text-slate-900">Sesi akan berakhir</h2>
+            <p id="idle-warning-text" class="mt-1 text-sm text-slate-600">
+                Tidak ada aktivitas selama hampir {{ $idleTimeoutMinutes }} menit. Anda akan keluar otomatis dalam
+                <span class="font-bold text-slate-900 tabular-nums" x-text="remaining"></span> detik.
+            </p>
+            <div class="mt-5 flex justify-center gap-2">
+                <form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-secondary btn-sm">Keluar sekarang</button></form>
+                <button type="button" class="btn btn-primary btn-sm" @click="stay()">Tetap masuk</button>
+            </div>
+        </div>
     </div>
 </div>
 </body>

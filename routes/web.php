@@ -15,15 +15,19 @@ use App\Http\Controllers\Master\DelegationController;
 use App\Http\Controllers\Master\DeviationMasterController;
 use App\Http\Controllers\Master\ProductController;
 use App\Http\Controllers\Master\RoleController;
+use App\Http\Controllers\Master\SettingController;
 use App\Http\Controllers\Master\StleController;
 use App\Http\Controllers\Master\UserController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SessionController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/verifikasi/{code}', [VerificationController::class, 'show'])->name('verify.show');
+// Browser melaporkan waktu idle habis; tetap dapat dibuka setelah sesi server berakhir.
+Route::get('/sesi/berakhir', [SessionController::class, 'expired'])->name('session.expired');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -32,6 +36,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::post('/sesi/aktif', [SessionController::class, 'heartbeat'])->name('session.heartbeat');
     Route::get('/', DashboardController::class)->name('dashboard');
 
     Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -108,13 +113,16 @@ Route::middleware('auth')->group(function () {
         Route::get('log-audit', [AuditLogController::class, 'index'])->middleware('menu:log_audit,view')->name('audit.index');
         Route::get('log-audit/excel', [AuditLogController::class, 'export'])->middleware('menu:log_audit,view')->name('audit.export');
 
-        // Master Peranan hanya untuk Admin agar Admin tidak dapat mengunci dirinya sendiri.
+        // Master Peranan hanya untuk Admin agar Admin tidak dapat mengunci dirinya sendiri; Pengaturan Sistem juga khusus Admin.
         Route::middleware('role:admin')->group(function () {
             Route::get('peranan', [RoleController::class, 'index'])->name('roles.index');
             Route::post('peranan/jabatan', [RoleController::class, 'storePosition'])->name('roles.positions.store');
             Route::put('peranan/jabatan/{position}', [RoleController::class, 'updatePosition'])->name('roles.positions.update');
             Route::delete('peranan/jabatan/{position}', [RoleController::class, 'destroyPosition'])->name('roles.positions.destroy');
             Route::put('peranan/hak-akses', [RoleController::class, 'updatePermissions'])->name('roles.permissions');
+
+            Route::get('pengaturan', [SettingController::class, 'index'])->name('settings.index');
+            Route::put('pengaturan', [SettingController::class, 'update'])->name('settings.update');
         });
     });
 });

@@ -19,6 +19,7 @@ class AuditLog extends Model
      */
     public const SUBJECT_LABELS = [
         'AdminFee' => 'Master Biaya Administrasi',
+        'AppSetting' => 'Pengaturan Sistem',
         'ApprovalPosition' => 'Jabatan wewenang',
         'Area' => 'Area',
         'Branch' => 'Cabang',

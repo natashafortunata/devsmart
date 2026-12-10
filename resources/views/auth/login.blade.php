@@ -25,6 +25,13 @@
                 <h1 class="mt-10 text-4xl font-bold text-brand-900 lg:mt-16">Masuk</h1>
                 <p class="mt-2 text-sm text-slate-500">Selamat datang. Masuk dengan akun Anda.</p>
 
+                @if (session('status'))
+                    <div role="status" class="mt-6 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+                        <svg class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
+                        <span>{{ session('status') }}</span>
+                    </div>
+                @endif
+
                 <form method="POST" action="{{ route('login.store') }}" class="mt-8 space-y-6" x-data="{ show: false }">
                     @csrf
                     <div>

@@ -36,6 +36,7 @@ class ActivityDescription
         'master.delegations' => 'Delegasi',
         'master.roles' => 'Master Peranan',
         'master.audit' => 'Log Audit',
+        'master.settings' => 'Pengaturan Sistem',
     ];
 
     /**
@@ -75,6 +76,7 @@ class ActivityDescription
         'master.roles.positions.update' => 'Mengubah jabatan wewenang Master Peranan',
         'master.roles.positions.destroy' => 'Menghapus jabatan wewenang Master Peranan',
         'master.audit.export' => 'Mengunduh Excel Log Audit',
+        'master.settings.update' => 'Mengubah Pengaturan Sistem',
     ];
 
     public static function for(Request $request): string

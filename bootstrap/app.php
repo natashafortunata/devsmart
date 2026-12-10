@@ -4,6 +4,7 @@ use App\Http\Controllers\AttachmentController;
 use App\Http\Middleware\EnsureMenuAccess;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\LogoutIdleUser;
 use App\Http\Middleware\RecordUserActivity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,8 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'menu' => EnsureMenuAccess::class,
         ]);
         // Setiap aktivitas user (termasuk hanya membuka menu) dicatat ke Log Audit.
+        // Pengguna yang idle melewati batas di Pengaturan Sistem dikeluarkan lebih dulu.
         // Kata sandi sementara wajib diganti dulu (dicek sebelum pencatatan agar menu yang dialihkan tidak tercatat).
-        $middleware->web(append: [EnsurePasswordChanged::class, RecordUserActivity::class]);
+        $middleware->web(append: [LogoutIdleUser::class, EnsurePasswordChanged::class, RecordUserActivity::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })

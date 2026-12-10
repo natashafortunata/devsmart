@@ -522,6 +522,122 @@ const pageProgress = {
     },
 };
 
+/**
+ * Batas waktu sesi idle (Pengaturan Sistem): peringatan hitung mundur, lalu keluar otomatis ke halaman login.
+ * Aktivitas dibagikan antar-tab lewat localStorage agar tab yang tidak dipakai tidak mengeluarkan tab yang aktif.
+ * Selama pengguna aktif, heartbeat memberi tahu server agar pemeriksaan cadangan di server tidak menganggapnya idle.
+ */
+const IDLE_ACTIVITY_KEY = 'smart-last-activity';
+const IDLE_EVENTS = ['mousemove', 'mousedown', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart'];
+
+Alpine.data('idleTimeout', (config) => ({
+    warning: false,
+    remaining: 0,
+    lastActivity: Date.now(),
+    lastHeartbeat: Date.now(),
+    lastEvent: 0,
+    expired: false,
+    timer: null,
+
+    init() {
+        this.share(this.lastActivity);
+
+        const onActivity = () => {
+            const now = Date.now();
+            // Gerakan mouse terjadi puluhan kali per detik; cukup diproses sekali per detik.
+            if (now - this.lastEvent >= 1000) {
+                this.lastEvent = now;
+                this.activity();
+            }
+        };
+        IDLE_EVENTS.forEach((type) => document.addEventListener(type, onActivity, { capture: true, passive: true }));
+        window.addEventListener('storage', (event) => {
+            if (event.key === IDLE_ACTIVITY_KEY) {
+                this.check();
+            }
+        });
+        document.addEventListener('visibilitychange', () => this.check());
+
+        this.timer = setInterval(() => this.check(), 1000);
+    },
+
+    get warningSeconds() {
+        return Math.min(60, Math.floor(config.timeoutSeconds / 2));
+    },
+
+    activity() {
+        if (this.expired) {
+            return;
+        }
+        this.lastActivity = Date.now();
+        this.share(this.lastActivity);
+        this.warning = false;
+        if (this.lastActivity - this.lastHeartbeat >= config.heartbeatSeconds * 1000) {
+            this.heartbeat();
+        }
+    },
+
+    share(timestamp) {
+        try {
+            localStorage.setItem(IDLE_ACTIVITY_KEY, String(timestamp));
+        } catch (error) {
+            // localStorage tidak tersedia (mode privat tertentu): cukup hitung per tab.
+        }
+    },
+
+    sharedLastActivity() {
+        let shared = 0;
+        try {
+            shared = Number(localStorage.getItem(IDLE_ACTIVITY_KEY)) || 0;
+        } catch (error) {
+            shared = 0;
+        }
+        return Math.max(this.lastActivity, shared);
+    },
+
+    check() {
+        if (this.expired) {
+            return;
+        }
+        const remainingMs = config.timeoutSeconds * 1000 - (Date.now() - this.sharedLastActivity());
+        if (remainingMs <= 0) {
+            this.expire();
+            return;
+        }
+        this.remaining = Math.ceil(remainingMs / 1000);
+        this.warning = this.remaining <= this.warningSeconds;
+    },
+
+    async heartbeat() {
+        this.lastHeartbeat = Date.now();
+        try {
+            const response = await fetch(config.heartbeatUrl, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': config.csrf, Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (response.status === 401 || response.status === 419) {
+                this.expire();
+            }
+        } catch (error) {
+            // Koneksi terputus sesaat: coba lagi pada aktivitas berikutnya.
+            this.lastHeartbeat = 0;
+        }
+    },
+
+    stay() {
+        this.activity();
+        this.heartbeat();
+    },
+
+    expire() {
+        this.expired = true;
+        this.warning = false;
+        clearInterval(this.timer);
+        pageProgress.start();
+        window.location.href = config.expiredUrl;
+    },
+}));
+
 document.addEventListener('click', (event) => {
     const link = event.target.closest('a[href]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
