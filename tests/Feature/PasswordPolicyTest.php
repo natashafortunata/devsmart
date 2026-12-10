@@ -29,7 +29,7 @@ class PasswordPolicyTest extends TestCase
     {
         $kacab = $this->user('kacab.jnp');
         $change = fn (string $current, string $password, ?string $confirmation = null) => $this->actingAs($kacab)
-            ->from(route('profile.edit'))
+            ->from(route('profile.password.edit'))
             ->put(route('profile.password'), ['current_password' => $current, 'password' => $password, 'password_confirmation' => $confirmation ?? $password]);
 
         $change('password', 'Ab1!')->assertSessionHasErrors(['password' => 'Kata sandi baru minimal 8 karakter.']);
@@ -41,7 +41,7 @@ class PasswordPolicyTest extends TestCase
         $change('salah', self::NEW_PASSWORD)->assertSessionHasErrors(['current_password' => 'Kata sandi saat ini salah.']);
         $this->assertTrue(Hash::check('password', $kacab->fresh()->password));
 
-        $change('password', self::NEW_PASSWORD)->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
+        $change('password', self::NEW_PASSWORD)->assertSessionHasNoErrors()->assertRedirect(route('profile.password.edit'));
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $kacab->fresh()->password));
         $this->assertNotNull($kacab->fresh()->password_changed_at);
 
@@ -60,7 +60,7 @@ class PasswordPolicyTest extends TestCase
         $notification = $kacab->fresh()->notifications()->first();
         $this->assertSame(PasswordChangedNotification::class, $notification->type);
         $this->assertSame('Kata sandi berhasil diubah', $notification->data['title']);
-        $this->actingAs($kacab)->get(route('profile.edit'))->assertSee('Kata sandi berhasil diubah');
+        $this->actingAs($kacab)->get(route('profile.password.edit'))->assertSee('Kata sandi berhasil diubah');
 
         $log = AuditLog::where('description', 'Mengganti kata sandi')->where('action', AuditAction::Update)->firstOrFail();
         $this->assertTrue($log->admin_only);
@@ -86,9 +86,9 @@ class PasswordPolicyTest extends TestCase
         auth()->logout();
 
         $this->post(route('login.store'), ['username' => 'rina.jnp', 'password' => 'sementara123'])->assertRedirect();
-        $this->get(route('dashboard'))->assertRedirect(route('profile.edit'));
-        $this->get(route('submissions.index'))->assertRedirect(route('profile.edit'));
-        $this->get(route('profile.edit'))->assertOk()->assertSee('Ganti kata sandi sementara');
+        $this->get(route('dashboard'))->assertRedirect(route('profile.password.edit'));
+        $this->get(route('submissions.index'))->assertRedirect(route('profile.password.edit'));
+        $this->get(route('profile.password.edit'))->assertOk()->assertSee('Ganti kata sandi sementara');
 
         $this->put(route('profile.password'), [
             'current_password' => 'sementara123', 'password' => self::NEW_PASSWORD, 'password_confirmation' => self::NEW_PASSWORD,

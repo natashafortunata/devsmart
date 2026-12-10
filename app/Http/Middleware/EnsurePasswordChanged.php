@@ -16,7 +16,7 @@ class EnsurePasswordChanged
      *
      * @var array<int, string>
      */
-    private const ALLOWED_ROUTES = ['profile.edit', 'profile.password', 'logout', 'login', 'login.store'];
+    private const ALLOWED_ROUTES = ['profile.edit', 'profile.password.edit', 'profile.password', 'logout', 'login', 'login.store', 'session.heartbeat', 'session.expired'];
 
     /**
      * @param  Closure(Request): (Response)  $next
@@ -31,6 +31,6 @@ class EnsurePasswordChanged
 
         abort_if($request->expectsJson(), 403, 'Ganti kata sandi sementara terlebih dahulu.');
 
-        return redirect()->route('profile.edit');
+        return redirect()->route('profile.password.edit');
     }
 }

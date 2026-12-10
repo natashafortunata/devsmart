@@ -35,7 +35,7 @@ class PasswordChangedNotification extends Notification
                 ? 'Kata sandi akun Anda direset Admin pada '.$when.'. Ganti kata sandi sementara tersebut saat masuk berikutnya.'
                 : 'Kata sandi akun Anda diubah pada '.$when.($this->ipAddress ? ' dari alamat IP '.$this->ipAddress : '').'. Jika bukan Anda, segera hubungi Admin.',
             'kind' => 'warning',
-            'url' => route('profile.edit'),
+            'url' => route('profile.password.edit'),
         ];
     }
 }

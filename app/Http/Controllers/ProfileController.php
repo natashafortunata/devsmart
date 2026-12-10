@@ -9,17 +9,40 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * Pengaturan akun milik pengguna sendiri: menu Profil (nama dan tanda tangan tersimpan) dan menu Kata Sandi.
+ */
 class ProfileController extends Controller
 {
+    public const TAB_PROFILE = 'profil';
+
+    public const TAB_PASSWORD = 'kata-sandi';
+
     public function edit(Request $request, SignatureService $signatures): View
     {
-        $user = $request->user()->load('company', 'branch', 'area');
+        return $this->settings($request, $signatures, self::TAB_PROFILE);
+    }
 
-        return view('profile', [
-            'user' => $user,
-            'signatureImage' => $signatures->userSignatureDataUri($user),
-            'personalWords' => StrongPassword::personalWords($user),
-        ]);
+    public function editPassword(Request $request, SignatureService $signatures): View
+    {
+        return $this->settings($request, $signatures, self::TAB_PASSWORD);
+    }
+
+    /**
+     * Mengubah nama sendiri; tersimpan ke data pengguna (sama dengan Master Pengguna) dan tercatat di Log Audit.
+     */
+    public function update(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+        ], [
+            'name.required' => 'Nama wajib diisi.',
+            'name.max' => 'Nama maksimal 255 karakter.',
+        ], ['name' => 'nama']);
+
+        $request->user()->update(['name' => $data['name']]);
+
+        return redirect()->route('profile.edit')->with('success', 'Profil berhasil disimpan.');
     }
 
     /**
@@ -45,7 +68,7 @@ class ProfileController extends Controller
         ]);
         $user->notify(new PasswordChangedNotification(ipAddress: $request->ip()));
 
-        return redirect()->route('profile.edit')->with('success', 'Kata sandi berhasil diubah.');
+        return redirect()->route('profile.password.edit')->with('success', 'Kata sandi berhasil diubah.');
     }
 
     /**
@@ -59,6 +82,18 @@ class ProfileController extends Controller
 
         $signatures->storeUserSignature($request->user(), $request->file('signature_file'));
 
-        return back()->with('success', 'Tanda tangan tersimpan diperbarui.');
+        return redirect()->route('profile.edit')->with('success', 'Tanda tangan tersimpan diperbarui.');
+    }
+
+    private function settings(Request $request, SignatureService $signatures, string $tab): View
+    {
+        $user = $request->user()->load('company', 'branch', 'area');
+
+        return view('profile', [
+            'tab' => $tab,
+            'user' => $user,
+            'signatureImage' => $tab === self::TAB_PROFILE ? $signatures->userSignatureDataUri($user) : null,
+            'personalWords' => StrongPassword::personalWords($user),
+        ]);
     }
 }
