@@ -10,24 +10,30 @@
         ['label' => 'Persetujuan', 'route' => 'approvals.index', 'active' => 'approvals.*', 'icon' => 'M9 12l2 2 4-4M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z', 'badge' => $pendingCount, 'show' => $user->can('menu', 'persetujuan')],
         ['label' => 'Arsip', 'route' => 'archive.index', 'active' => 'archive.*', 'show' => $user->can('menu', 'arsip'), 'icon' => 'M4 7h16M5 7l1 12h12l1-12M9 11h6'],
     ];
-    $masterMenu = [
-        ['label' => 'Perusahaan', 'route' => 'master.companies.index', 'params' => [], 'active' => 'master.companies.*', 'can' => $user->can('menu', 'perusahaan')],
-        ['label' => 'Area', 'route' => 'master.areas.index', 'params' => [], 'active' => 'master.areas.*', 'can' => $user->can('menu', 'area')],
-        ['label' => 'Cabang', 'route' => 'master.branches.index', 'params' => [], 'active' => 'master.branches.*', 'can' => $user->can('menu', 'cabang')],
-        ['label' => 'Pengguna', 'route' => 'master.users.index', 'params' => [], 'active' => 'master.users.*', 'can' => $user->can('menu', 'pengguna')],
-        ['label' => 'Master Peranan', 'route' => 'master.roles.index', 'params' => [], 'active' => 'master.roles.*', 'can' => $user->isAdmin()],
-        ['label' => 'Produk Gadai', 'route' => 'master.products.index', 'params' => [], 'active' => 'master.products.*', 'can' => $user->can('menu', 'produk')],
-        ['label' => 'Kategori Jaminan', 'route' => 'master.categories.index', 'params' => [], 'active' => 'master.categories.*', 'can' => $user->can('menu', 'kategori_jaminan')],
-        ['label' => 'Master Pinjaman','route' => 'master.deviation.index', 'params' => ['type' => 'pinjaman'], 'active' => 'master/deviasi/pinjaman*', 'can' => $user->can('menu', 'pinjaman')],
-        ['label' => 'Master Sewa', 'route' => 'master.deviation.index', 'params' => ['type' => 'sewa'], 'active' => 'master/deviasi/sewa*', 'can' => $user->can('menu', 'sewa')],
-        ['label' => 'Master LTV', 'route' => 'master.deviation.index', 'params' => ['type' => 'ltv'], 'active' => 'master/deviasi/ltv*', 'can' => $user->can('menu', 'ltv')],
-        ['label' => 'Master Biaya Admin', 'route' => 'master.admin-fees.index', 'params' => [], 'active' => 'master.admin-fees.*', 'can' => $user->can('menu', 'biaya_admin')],
-        ['label' => 'Master STLE','route' => 'master.stle.index', 'params' => [], 'active' => 'master.stle.*', 'can' => $user->can('menu', 'stle')],
-        ['label' => 'Delegasi', 'route' => 'master.delegations.index', 'params' => [], 'active' => 'master.delegations.*', 'can' => $user->can('menu', 'delegasi')],
-        ['label' => 'Log Audit', 'route' => 'master.audit.index', 'params' => [], 'active' => 'master.audit.*', 'can' => $user->can('menu', 'log_audit')],
-        ['label' => 'Pengaturan Sistem', 'route' => 'master.settings.index', 'params' => [], 'active' => 'master.settings.*', 'can' => $user->isAdmin()],
+    // Kelompok Master: data acuan. Kelompok Admin: pengelolaan pengguna, akses, pengawasan, dan pengaturan.
+    // Judul kelompok sudah menyebut "Master", jadi label menunya tanpa kata "Master".
+    $menuGroups = [
+        'Master' => [
+            ['label' => 'Perusahaan', 'route' => 'master.companies.index', 'params' => [], 'active' => 'master.companies.*', 'can' => $user->can('menu', 'perusahaan')],
+            ['label' => 'Area', 'route' => 'master.areas.index', 'params' => [], 'active' => 'master.areas.*', 'can' => $user->can('menu', 'area')],
+            ['label' => 'Cabang', 'route' => 'master.branches.index', 'params' => [], 'active' => 'master.branches.*', 'can' => $user->can('menu', 'cabang')],
+            ['label' => 'Produk Gadai', 'route' => 'master.products.index', 'params' => [], 'active' => 'master.products.*', 'can' => $user->can('menu', 'produk')],
+            ['label' => 'Kategori Jaminan', 'route' => 'master.categories.index', 'params' => [], 'active' => 'master.categories.*', 'can' => $user->can('menu', 'kategori_jaminan')],
+            ['label' => 'Pinjaman', 'route' => 'master.deviation.index', 'params' => ['type' => 'pinjaman'], 'active' => 'master/deviasi/pinjaman*', 'can' => $user->can('menu', 'pinjaman')],
+            ['label' => 'Sewa', 'route' => 'master.deviation.index', 'params' => ['type' => 'sewa'], 'active' => 'master/deviasi/sewa*', 'can' => $user->can('menu', 'sewa')],
+            ['label' => 'LTV', 'route' => 'master.deviation.index', 'params' => ['type' => 'ltv'], 'active' => 'master/deviasi/ltv*', 'can' => $user->can('menu', 'ltv')],
+            ['label' => 'Biaya Admin', 'route' => 'master.admin-fees.index', 'params' => [], 'active' => 'master.admin-fees.*', 'can' => $user->can('menu', 'biaya_admin')],
+            ['label' => 'STLE', 'route' => 'master.stle.index', 'params' => [], 'active' => 'master.stle.*', 'can' => $user->can('menu', 'stle')],
+        ],
+        ($user->isAdmin() ? 'Admin' : 'Pengawasan') => [
+            ['label' => 'Pengguna', 'route' => 'master.users.index', 'params' => [], 'active' => 'master.users.*', 'can' => $user->can('menu', 'pengguna')],
+            ['label' => 'Peranan', 'route' => 'master.roles.index', 'params' => [], 'active' => 'master.roles.*', 'can' => $user->isAdmin()],
+            ['label' => 'Delegasi', 'route' => 'master.delegations.index', 'params' => [], 'active' => 'master.delegations.*', 'can' => $user->can('menu', 'delegasi')],
+            ['label' => 'Log Audit', 'route' => 'master.audit.index', 'params' => [], 'active' => 'master.audit.*', 'can' => $user->can('menu', 'log_audit')],
+            ['label' => 'Pengaturan Sistem', 'route' => 'master.settings.index', 'params' => [], 'active' => 'master.settings.*', 'can' => $user->isAdmin()],
+        ],
     ];
-    $masterMenu = array_values(array_filter($masterMenu, fn ($item) => $item['can']));
+    $menuGroups = array_filter(array_map(fn ($items) => array_values(array_filter($items, fn ($item) => $item['can'])), $menuGroups));
     $idleTimeoutMinutes = \App\Models\AppSetting::idleTimeoutMinutes();
 @endphp
 <!DOCTYPE html>
@@ -67,16 +73,16 @@
                 </a>
             @endforeach
 
-            @if ($masterMenu !== [])
-                <p class="px-3 pt-6 pb-2 text-[11px] font-semibold tracking-widest text-brand-300 uppercase">{{ $user->isAdmin() ? 'Master & Admin' : 'Master & Pengawasan' }}</p>
-                @foreach ($masterMenu as $item)
+            @foreach ($menuGroups as $groupLabel => $items)
+                <p class="px-3 pt-6 pb-2 text-[11px] font-semibold tracking-widest text-brand-300 uppercase">{{ $groupLabel }}</p>
+                @foreach ($items as $item)
                     @php $isActive = str_contains($item['active'], '/') ? request()->is($item['active']) : request()->routeIs($item['active']); @endphp
                     <a href="{{ route($item['route'], $item['params']) }}" class="nav-link py-1.5 {{ $isActive ? 'nav-link-active' : '' }}">
                         <span class="h-1.5 w-1.5 rounded-full {{ $isActive ? 'bg-gold-500' : 'bg-brand-400' }}"></span>
                         {{ $item['label'] }}
                     </a>
                 @endforeach
-            @endif
+            @endforeach
         </nav>
         <div class="border-t border-white/10 px-5 py-4 text-xs text-brand-200">
             {{ $user->company?->code ?? 'Holding / Pusat' }} · {{ $user->branch?->name ?? $user->area?->name ?? 'Seluruh cabang' }}

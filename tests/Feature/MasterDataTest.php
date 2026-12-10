@@ -288,6 +288,26 @@ class MasterDataTest extends TestCase
         $this->actingAs($gm)->get(route('archive.index'))->assertOk();
     }
 
+    public function test_sidebar_separates_master_data_from_admin_features(): void
+    {
+        $sidebar = fn (string $username) => $this->actingAs($this->user($username))->get(route('dashboard'))->assertOk();
+
+        $sidebar('admin')
+            ->assertSeeInOrder(['>Master<', 'Perusahaan', 'Area', 'Cabang', 'Produk Gadai', 'Kategori Jaminan', 'Pinjaman', 'Sewa', 'LTV', 'Biaya Admin', 'STLE', '>Admin<', 'Pengguna', 'Peranan', 'Delegasi', 'Log Audit', 'Pengaturan Sistem'], false)
+            ->assertDontSee('Master &amp; Admin', false)
+            ->assertDontSee('Master Pinjaman')
+            ->assertDontSee('Master Peranan');
+
+        // Pengawas tanpa fitur Admin: kelompok kedua bernama Pengawasan, tanpa Peranan dan Pengaturan Sistem.
+        $sidebar('audit')
+            ->assertSeeInOrder(['>Master<', 'STLE', '>Pengawasan<', 'Pengguna', 'Delegasi', 'Log Audit'], false)
+            ->assertDontSee('>Admin<', false)
+            ->assertDontSee('Pengaturan Sistem');
+
+        // Pengguna tanpa menu master sama sekali tidak melihat kedua kelompok.
+        $sidebar('teller.jnp')->assertDontSee('>Master<', false)->assertDontSee('>Pengawasan<', false);
+    }
+
     public function test_internal_audit_sees_everything_but_cannot_change_or_transact(): void
     {
         $audit = $this->user('audit');
