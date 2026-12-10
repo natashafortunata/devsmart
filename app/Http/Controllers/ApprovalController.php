@@ -7,18 +7,33 @@ use App\Services\ApprovalRouter;
 use App\Services\SubmissionWorkflow;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ApprovalController extends Controller
 {
     public function __construct(private SubmissionWorkflow $workflow) {}
 
-    public function index(Request $request, ApprovalRouter $router): View
+    public function index(Request $request, ApprovalRouter $router): Response
     {
         // pendingFor() sudah memuat cabang, perusahaan, pembuat, dan pengaju setiap pengajuan.
         $steps = $router->pendingFor($request->user());
 
-        return view('approvals.index', compact('steps'));
+        return Inertia::render('Approvals/Index', [
+            'steps' => $steps->map(fn (ApprovalStep $step) => [
+                'id' => $step->id,
+                'href' => route('submissions.show', $step->submission),
+                'role' => $step->roleLabel(),
+                'submitted' => $step->submission->submitted_at?->diffForHumans(),
+                'number' => $step->submission->number,
+                'customer' => $step->submission->customer_name,
+                'deviations' => $step->submission->deviationTypeEnums()->map->label()->values()->all(),
+                'branch' => $step->submission->branch->name.' ('.$step->submission->company->code.')',
+                'disbursement' => rupiah($step->submission->disbursement),
+                'ltv' => persen($step->submission->ltv_requested),
+                'submitter' => $step->submission->submitter?->name,
+            ])->values()->all(),
+        ]);
     }
 
     public function approve(Request $request, ApprovalStep $step): RedirectResponse

@@ -8,20 +8,35 @@ use App\Models\AuditLog;
 use App\Support\XlsxWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AuditLogController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $filters = $this->filters($request);
 
-        return view('master.audit', [
-            'logs' => $this->query($filters, $request)->with('user.roleDefinition')->paginate(50)->withQueryString(),
-            'filters' => $filters,
+        return Inertia::render('Master/Audit', [
+            'logs' => $this->query($filters, $request)->with('user.roleDefinition')->paginate(50)->withQueryString()->through(fn (AuditLog $log) => [
+                'id' => $log->id,
+                'description' => $log->description ?? '-',
+                'adminOnly' => (bool) $log->admin_only,
+                'subject' => $log->subjectLabel(),
+                'request' => $log->url ? $log->method.' '.$log->url : null,
+                'username' => $log->username ?? 'Sistem',
+                'user' => $log->user ? $log->user->name.' · '.$log->user->roleLabel() : null,
+                'action' => ['label' => $log->action->label(), 'classes' => $log->action->badgeClass()],
+                'oldValues' => AuditLog::valueLines($log->old_values),
+                'newValues' => AuditLog::valueLines($log->new_values),
+                'ip' => $log->ip_address ?? '-',
+                'time' => tanggal($log->created_at),
+            ]),
+            'filters' => array_map(fn ($value) => (string) $value, $filters),
             'period' => $this->periodLabel($filters),
-            'actions' => AuditAction::cases(),
+            'actions' => collect(AuditAction::cases())->map(fn (AuditAction $action) => ['value' => $action->value, 'label' => $action->label()])->all(),
+            'exportUrl' => route('master.audit.export', ['from' => $filters['from'] ?? '', 'to' => $filters['to'] ?? ''] + $request->except(['from', 'to', 'page'])),
         ]);
     }
 

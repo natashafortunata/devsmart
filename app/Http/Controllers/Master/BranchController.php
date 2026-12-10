@@ -12,11 +12,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class BranchController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $branches = Branch::with(['company', 'area'])
             ->when($request->query('company_id'), fn (Builder $query, string $companyId) => $query->where('company_id', $companyId))
@@ -26,10 +27,31 @@ class BranchController extends Controller
             ->orderBy('code')
             ->paginate(25)->withQueryString();
 
-        return view('master.branches', [
-            'branches' => $branches,
-            'companies' => Company::ordered()->get(),
-            'areas' => Area::with('company')->orderBy('code')->get(),
+        return Inertia::render('Master/Branches', [
+            'branches' => $branches->through(fn (Branch $branch) => [
+                'id' => $branch->id,
+                'code' => $branch->code,
+                'name' => $branch->name,
+                'areaId' => (string) $branch->area_id,
+                'area' => $branch->area->name,
+                'company' => $branch->company->code,
+                'address' => $branch->address,
+                'updateUrl' => route('master.branches.update', $branch),
+            ]),
+            'companies' => Company::ordered()->get()->map(fn (Company $company) => ['id' => (string) $company->id, 'code' => $company->code])->all(),
+            'areas' => Area::with('company')->orderBy('code')->get()->map(fn (Area $area) => [
+                'id' => (string) $area->id,
+                'companyId' => (string) $area->company_id,
+                'label' => $area->company->code.' · '.$area->name,
+                'fullLabel' => $area->company->code.' · '.$area->name.($area->code ? ' ('.$area->code.')' : ''),
+            ])->all(),
+            'filters' => [
+                'company_id' => (string) $request->query('company_id', ''),
+                'area_id' => (string) $request->query('area_id', ''),
+                'q' => (string) $request->query('q', ''),
+            ],
+            'canEdit' => $request->user()->can('menu', ['cabang', 'edit']),
+            'storeUrl' => route('master.branches.store'),
         ]);
     }
 

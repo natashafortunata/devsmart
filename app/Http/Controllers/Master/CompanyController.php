@@ -4,17 +4,31 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Support\InertiaProps;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CompanyController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): Response
     {
-        return view('master.companies', ['companies' => Company::withCount(['branches', 'areas'])->with('signingDirectors')->ordered()->get()]);
+        return Inertia::render('Master/Companies', [
+            'companies' => Company::withCount(['branches', 'areas'])->with('signingDirectors')->ordered()->get()->map(fn (Company $company) => InertiaProps::company($company) + [
+                'erpCode' => $company->erp_code,
+                'address' => $company->address,
+                'areasCount' => $company->areas_count,
+                'branchesCount' => $company->branches_count,
+                'directorHasAccess' => (bool) $company->director_has_access,
+                'directors' => $company->signingDirectors->map(fn ($director) => $director->name.' · '.($director->position ?: 'Direktur PT'))->all(),
+                'updateUrl' => route('master.companies.update', $company),
+            ])->all(),
+            'canEdit' => $request->user()->can('menu', ['perusahaan', 'edit']),
+            'storeUrl' => route('master.companies.store'),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

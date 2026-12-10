@@ -7,7 +7,8 @@ use App\Rules\StrongPassword;
 use App\Services\SignatureService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Halaman Pengaturan akun milik pengguna sendiri: menu Profil (nama), Tanda Tangan (tanda tangan tersimpan), dan Kata Sandi.
@@ -20,17 +21,17 @@ class ProfileController extends Controller
 
     public const TAB_PASSWORD = 'kata-sandi';
 
-    public function edit(Request $request, SignatureService $signatures): View
+    public function edit(Request $request, SignatureService $signatures): Response
     {
         return $this->settings($request, $signatures, self::TAB_PROFILE);
     }
 
-    public function editSignature(Request $request, SignatureService $signatures): View
+    public function editSignature(Request $request, SignatureService $signatures): Response
     {
         return $this->settings($request, $signatures, self::TAB_SIGNATURE);
     }
 
-    public function editPassword(Request $request, SignatureService $signatures): View
+    public function editPassword(Request $request, SignatureService $signatures): Response
     {
         return $this->settings($request, $signatures, self::TAB_PASSWORD);
     }
@@ -92,15 +93,29 @@ class ProfileController extends Controller
         return redirect()->route('profile.signature.edit')->with('success', 'Tanda tangan tersimpan diperbarui.');
     }
 
-    private function settings(Request $request, SignatureService $signatures, string $tab): View
+    private function settings(Request $request, SignatureService $signatures, string $tab): Response
     {
         $user = $request->user()->load('company', 'branch', 'area');
 
-        return view('profile', [
+        return Inertia::render('Profile', [
             'tab' => $tab,
-            'user' => $user,
+            'user' => [
+                'name' => $user->name,
+                'username' => $user->username,
+                'initials' => $user->initials(),
+                'mustChangePassword' => (bool) $user->must_change_password,
+                'passwordChangedAt' => $user->password_changed_at ? tanggal($user->password_changed_at) : null,
+                'details' => [
+                    ['label' => 'Peran', 'value' => $user->roleLabel()],
+                    ['label' => 'Jabatan', 'value' => $user->positionLabel()],
+                    ['label' => 'Perusahaan', 'value' => $user->company?->name ?? 'Holding / Pusat'],
+                    ['label' => 'Area', 'value' => $user->area?->name ?? '-'],
+                    ['label' => 'Cabang', 'value' => $user->branch?->name ?? '-'],
+                ],
+            ],
             'signatureImage' => $tab === self::TAB_SIGNATURE ? $signatures->userSignatureDataUri($user) : null,
             'personalWords' => StrongPassword::personalWords($user),
+            'minLength' => StrongPassword::MIN_LENGTH,
         ]);
     }
 }

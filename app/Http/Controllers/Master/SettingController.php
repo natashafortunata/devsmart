@@ -7,16 +7,17 @@ use App\Models\AppSetting;
 use App\Services\IdleSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Pengaturan Sistem (khusus Admin), mis. batas waktu sesi idle.
  */
 class SettingController extends Controller
 {
-    public function index(): View
+    public function index(): Response
     {
-        return view('master.settings', [
+        return Inertia::render('Master/Settings', [
             'idleTimeoutMinutes' => AppSetting::idleTimeoutMinutes(),
             'minIdleTimeoutMinutes' => AppSetting::MIN_IDLE_TIMEOUT_MINUTES,
             'maxIdleTimeoutMinutes' => AppSetting::maxIdleTimeoutMinutes(),

@@ -4,14 +4,23 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Notifications\DatabaseNotification;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class NotificationController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
-        return view('notifications.index', [
-            'notifications' => $request->user()->notifications()->paginate(20),
+        return Inertia::render('Notifications/Index', [
+            'notifications' => $request->user()->notifications()->paginate(20)->through(fn (DatabaseNotification $notification) => [
+                'id' => $notification->id,
+                'href' => route('notifications.open', $notification->id),
+                'title' => $notification->data['title'] ?? 'Notifikasi',
+                'message' => $notification->data['message'] ?? '',
+                'time' => $notification->created_at->translatedFormat('d M Y H:i'),
+                'read' => $notification->read_at !== null,
+            ]),
         ]);
     }
 

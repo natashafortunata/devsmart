@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class IdleTimeoutTest extends TestCase
@@ -29,8 +30,7 @@ class IdleTimeoutTest extends TestCase
 
         $this->actingAs($admin)->get(route('master.settings.index'))
             ->assertOk()
-            ->assertSee('Batas waktu sesi idle')
-            ->assertSee('value="5"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('Master/Settings')->where('idleTimeoutMinutes', 5));
 
         $this->actingAs($admin)->from(route('master.settings.index'))
             ->put(route('master.settings.update'), ['idle_timeout_minutes' => 0])
@@ -66,9 +66,11 @@ class IdleTimeoutTest extends TestCase
     {
         $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.index'))
             ->assertOk()
-            ->assertSee('data-idle-timeout', false)
-            ->assertSee('Sesi akan berakhir')
-            ->assertSee('Tetap masuk');
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('idle.timeoutMinutes', 5)
+                ->where('idle.timeoutSeconds', 300)
+                ->where('idle.heartbeatUrl', route('session.heartbeat'))
+                ->where('idle.expiredUrl', route('session.expired')));
     }
 
     public function test_idle_user_is_sent_back_to_login_on_any_menu(): void

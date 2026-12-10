@@ -10,6 +10,7 @@ use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProfileSettingsTest extends TestCase
@@ -27,34 +28,16 @@ class ProfileSettingsTest extends TestCase
     {
         $kacab = $this->user('kacab.jnp');
 
-        // Menu akun di pojok kanan atas bernama Pengaturan.
-        $this->actingAs($kacab)->get(route('dashboard'))
-            ->assertSee('>Pengaturan</a>', false)
-            ->assertDontSee('Profil &amp; kata sandi', false);
+        // Halaman Pengaturan memakai satu komponen dengan tiga menu: Profil, Tanda Tangan, dan Kata Sandi.
+        $tab = fn (string $route, string $tab) => $this->actingAs($kacab)->get(route($route))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Profile')->where('tab', $tab)->where('user.username', 'kacab.jnp'));
 
-        $menus = ['aria-label="Menu pengaturan"', 'href="'.route('profile.edit').'"', 'Profil', 'href="'.route('profile.signature.edit').'"', 'Tanda Tangan', 'href="'.route('profile.password.edit').'"', 'Kata Sandi'];
+        $tab('profile.edit', 'profil');
+        $tab('profile.signature.edit', 'tanda-tangan')->assertInertia(fn (Assert $page) => $page->where('signatureImage', null));
+        $tab('profile.password.edit', 'kata-sandi');
 
-        $this->actingAs($kacab)->get(route('profile.edit'))
-            ->assertOk()
-            ->assertSee('Kelola profil dan pengaturan akun Anda')
-            ->assertSeeInOrder($menus, false)
-            ->assertSeeInOrder(['Informasi profil', 'name="name"', 'Username', 'Simpan'], false)
-            ->assertDontSee('name="signature_file"', false)
-            ->assertDontSee('Ubah kata sandi');
-
-        $this->actingAs($kacab)->get(route('profile.signature.edit'))
-            ->assertOk()
-            ->assertSeeInOrder($menus, false)
-            ->assertSeeInOrder(['Tanda tangan', 'Belum ada tanda tangan tersimpan', 'name="signature_file"', 'Simpan tanda tangan'], false)
-            ->assertDontSee('Informasi profil')
-            ->assertDontSee('Ubah kata sandi');
-
-        $this->actingAs($kacab)->get(route('profile.password.edit'))
-            ->assertOk()
-            ->assertSeeInOrder($menus, false)
-            ->assertSeeInOrder(['Ubah kata sandi', 'Kata sandi saat ini', 'Kata sandi baru', 'Ulangi kata sandi baru'])
-            ->assertDontSee('Informasi profil')
-            ->assertDontSee('name="signature_file"', false);
+        // Menu akun di pojok kanan atas bernama Pengaturan dan mengarah ke halaman tersebut.
+        $this->assertMatchesRegularExpression('#href="/profil"[^>]*>\s*Pengaturan#', (string) file_get_contents(resource_path('js/Layouts/AppLayout.jsx')));
     }
 
     public function test_signature_upload_returns_to_signature_menu(): void
@@ -70,8 +53,8 @@ class ProfileSettingsTest extends TestCase
 
         $this->assertNotNull($kacab->fresh()->signature_path);
         $this->actingAs($kacab)->get(route('profile.signature.edit'))
-            ->assertSee('alt="Tanda tangan tersimpan"', false)
-            ->assertSee('Ganti tanda tangan');
+            ->assertInertia(fn (Assert $page) => $page->where('tab', 'tanda-tangan')
+                ->where('signatureImage', fn (?string $image) => str_starts_with((string) $image, 'data:image/')));
     }
 
     public function test_user_changes_own_name_which_is_saved_to_the_user_record(): void
@@ -93,7 +76,7 @@ class ProfileSettingsTest extends TestCase
         $this->assertSame('kacab.jnp', $kacab->username);
         $this->assertSame('kepala_cabang', $kacab->role->value);
 
-        $this->actingAs($kacab)->get(route('profile.edit'))->assertSee('value="Suharto Wibowo"', false);
+        $this->actingAs($kacab)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('user.name', 'Suharto Wibowo'));
         $this->actingAs($this->user('admin'))->get(route('master.users.index'))->assertSee('Suharto Wibowo');
 
         $log = AuditLog::where('description', 'Mengubah nama di menu Profil')->where('action', AuditAction::Update)->firstOrFail();
@@ -111,8 +94,9 @@ class ProfileSettingsTest extends TestCase
         $this->actingAs($kacab)->put(route('profile.update'), ['name' => 'Nama Baru'])->assertRedirect(route('profile.password.edit'));
         $this->assertSame($name, $kacab->fresh()->name);
 
-        $this->actingAs($kacab)->get(route('profile.edit'))->assertOk()->assertSee(route('profile.password.edit'), false);
-        $this->actingAs($kacab)->get(route('profile.password.edit'))->assertOk()->assertSee('Ganti kata sandi sementara');
+        $this->actingAs($kacab)->get(route('profile.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('user.mustChangePassword', true));
+        $this->actingAs($kacab)->get(route('profile.password.edit'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('tab', 'kata-sandi')->where('user.mustChangePassword', true));
     }
 
     private function user(string $username): User

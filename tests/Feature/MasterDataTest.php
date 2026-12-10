@@ -20,6 +20,7 @@ use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class MasterDataTest extends TestCase
@@ -78,7 +79,8 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->get(route('master.areas.index'))->assertOk()->assertSee('GHTS Jeneponto')
             ->assertSeeInOrder(['Area Bandung Raya', 'Area Jatura', 'Area GTAM Sumenep', 'Area GHTS Makassar', 'Area GHTS Jeneponto']);
         $this->actingAs($admin)->get(route('master.companies.index'))
-            ->assertSeeInOrder(['GCDA · A01', 'GTAM · A02', 'GCTA · A03', 'GCAM · A04', 'GJRM · A05', 'GHTS · C01'])
+            ->assertInertia(fn (Assert $page) => $page->component('Master/Companies')->where('companies', fn ($companies) => collect($companies)
+                ->map(fn (array $company) => $company['code'].' · '.$company['erpCode'])->all() === ['GCDA · A01', 'GTAM · A02', 'GCTA · A03', 'GCAM · A04', 'GJRM · A05', 'GHTS · C01']))
             ->assertDontSee('ERP');
         $this->actingAs($admin)->post(route('master.areas.store'), ['company_id' => $company->id, 'code' => '099', 'name' => 'Area Uji'])->assertSessionHasNoErrors();
         $area = Area::where('code', '099')->firstOrFail();
@@ -124,7 +126,9 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->post(route('master.categories.store'), ['name' => 'LM Galeri 24', 'sort_order' => 8, 'is_precious_metal' => '1'])->assertSessionHasNoErrors();
         $this->assertTrue(CollateralCategory::where('name', 'LM Galeri 24')->value('is_precious_metal'));
         $this->assertSame(3, CollateralCategory::where('name', 'like', 'LM %')->where('sort_order', '<=', 3)->where('is_precious_metal', true)->count());
-        $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()->assertSee('LM · 24 karat');
+        $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('preciousMetalKarat', 24)
+                ->where('categories', fn ($categories) => collect($categories)->firstWhere('name', 'LM Galeri 24')['isPreciousMetal'] === true));
 
         $this->actingAs($admin)->get(route('master.products.index'))->assertOk()->assertSeeInOrder(['ELK', 'GSY', 'OPB', 'OPH', 'REG']);
         $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()->assertSee('Perhiasan emas putih');
@@ -144,7 +148,7 @@ class MasterDataTest extends TestCase
         $this->assertModelMissing($product);
         $this->assertModelMissing($category);
 
-        $this->actingAs($this->user('audit'))->get(route('master.products.index'))->assertOk()->assertSee('Mode lihat saja');
+        $this->actingAs($this->user('audit'))->get(route('master.products.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
         $this->actingAs($this->user('audit'))->post(route('master.products.store'), ['code' => 'X1', 'name' => 'X'])->assertForbidden();
     }
 
@@ -167,7 +171,7 @@ class MasterDataTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame(55_000.0, AdminFee::normalFor($company->id, $regular->id, 10_000_000));
 
-        $this->actingAs($this->user('audit'))->get(route('master.admin-fees.index'))->assertOk()->assertSee('Mode lihat saja');
+        $this->actingAs($this->user('audit'))->get(route('master.admin-fees.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
         $this->actingAs($this->user('audit'))->delete(route('master.admin-fees.destroy', $tier))->assertForbidden();
     }
 
@@ -179,18 +183,22 @@ class MasterDataTest extends TestCase
         // Daftar tidak lagi memuat formulir per baris (ringan), hanya tombol yang memuat formulir saat dibuka.
         $list = $this->actingAs($admin)->get(route('master.users.index'))->assertOk();
         $this->assertStringNotContainsString('name="secondary_role"', $list->getContent());
-        $list->assertSee('\/pengguna\/'.$director->id.'\/ubah', false);
+        $list->assertSee(route('master.users.edit', $director));
 
         $this->actingAs($admin)->get(route('master.users.edit', $director))->assertOk()
-            ->assertSee('Jabatan tambahan')->assertSee('value="'.$director->username.'"', false)->assertSee('Akun aktif');
-        $this->actingAs($admin)->get(route('master.users.create'))->assertOk()->assertSee(route('master.users.store'), false);
+            ->assertJsonPath('action', route('master.users.update', $director))
+            ->assertJsonPath('user.username', $director->username)
+            ->assertJsonPath('user.is_active', true);
+        $this->actingAs($admin)->get(route('master.users.create'))->assertOk()
+            ->assertJsonPath('action', route('master.users.store'))
+            ->assertJsonPath('user', null);
 
         $this->actingAs($this->user('audit'))->get(route('master.users.edit', $director))->assertForbidden();
     }
 
     public function test_login_uses_username_and_counts_wrong_passwords(): void
     {
-        $this->get(route('login'))->assertOk()->assertSee('Akun dikunci setelah 3 kali salah kata sandi.')->assertDontSee('email');
+        $this->get(route('login'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Auth/Login')->where('maxFailedAttempts', 3))->assertDontSee('email');
 
         $attempt = fn (string $password) => $this->from(route('login'))->post(route('login.store'), ['username' => 'teller.jnp', 'password' => $password]);
 
@@ -232,7 +240,8 @@ class MasterDataTest extends TestCase
 
         $this->actingAs($aom)->get(route('approvals.index'))->assertOk();
         $this->actingAs($this->user('admin'))->get(route('approvals.index'))->assertOk();
-        $this->actingAs($this->user('admin'))->get(route('master.users.create'))->assertOk()->assertSee('data-area="'.$area->id.'"', false);
+        $form = $this->actingAs($this->user('admin'))->get(route('master.users.create'))->assertOk();
+        $this->assertContains((string) $area->id, array_column($form->json('areas'), 'id'));
         $this->actingAs($aom)->get(route('submissions.create'))->assertForbidden();
     }
 
@@ -240,7 +249,8 @@ class MasterDataTest extends TestCase
     {
         $admin = $this->user('admin');
 
-        $this->actingAs($admin)->get(route('master.roles.index'))->assertOk()->assertSee('Otomatis');
+        $this->actingAs($admin)->get(route('master.roles.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Master/Roles')->has('directors.digital')->has('directors.wet'));
         $this->actingAs($admin)->post(route('master.roles.positions.store'), [
             'name' => 'Direktur PT', 'rank' => 2, 'roles' => ['gm_sd'],
         ])->assertSessionHasErrors('name');
@@ -253,16 +263,18 @@ class MasterDataTest extends TestCase
         $admin = $this->user('admin');
 
         $this->actingAs($admin)->get(route('master.roles.index'))
-            ->assertSeeInOrder(['Tanpa akses SMART, tanda tangan basah di lembar 1:', 'GHTS']);
+            ->assertInertia(fn (Assert $page) => $page->where('directors.wet', fn (string $codes) => str_contains($codes, 'GHTS')));
 
         Company::query()->update(['director_has_access' => true]);
 
         $this->actingAs($admin)->get(route('master.roles.index'))
-            ->assertDontSee('Tanpa akses SMART, tanda tangan basah')
-            ->assertSee('Semua Direktur PT memakai akun SMART')
-            ->assertSeeInOrder(['Belum ada akun Direktur PT:', 'GHTS']);
+            ->assertInertia(fn (Assert $page) => $page->where('directors.wet', '')
+                ->where('directors.withoutAccount', fn (string $codes) => str_contains($codes, 'GHTS')));
 
-        $this->actingAs($admin)->get(route('master.companies.index'))->assertSee('Belum ada akun Direktur PT');
+        // Perusahaan dengan Direktur berakses SMART tetapi belum punya akun ditandai di Master Perusahaan.
+        $this->actingAs($admin)->get(route('master.companies.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('companies', fn ($companies) => collect($companies)
+                ->contains(fn (array $company) => $company['directorHasAccess'] && $company['directors'] === [])));
     }
 
     public function test_master_edit_permission_follows_master_peranan(): void
@@ -277,8 +289,8 @@ class MasterDataTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertSame('edit', MenuPermission::where('menu', 'sewa')->where('role', 'gm_sd')->value('access'));
-        $this->actingAs($gm)->get(route('master.deviation.index', 'sewa'))->assertOk()->assertSee('+ Baris');
-        $this->actingAs($gm)->get(route('master.stle.index'))->assertOk()->assertSee('Mode lihat saja');
+        $this->actingAs($gm)->get(route('master.deviation.index', 'sewa'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', true));
+        $this->actingAs($gm)->get(route('master.stle.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
         $this->actingAs($gm)->post(route('master.stle.store'), ['company_id' => 1, 'value' => 2_200_000, 'effective_from' => now()->toDateString()])->assertForbidden();
         $this->actingAs($gm)->get(route('master.deviation.index', 'ltv'))->assertForbidden();
         $this->actingAs($gm)->get(route('master.roles.index'))->assertForbidden();
@@ -290,22 +302,24 @@ class MasterDataTest extends TestCase
 
     public function test_sidebar_separates_master_data_from_admin_features(): void
     {
-        $sidebar = fn (string $username) => $this->actingAs($this->user($username))->get(route('dashboard'))->assertOk();
+        // Kelompok menu samping beserta isinya, mis. ['Master' => ['Perusahaan', ...], 'Admin' => [...]].
+        $sidebar = fn (string $username) => collect($this->actingAs($this->user($username))->get(route('dashboard'))->assertOk()->inertiaProps('nav.groups'))
+            ->mapWithKeys(fn (array $group) => [$group['label'] => array_column($group['items'], 'label')])
+            ->all();
 
-        $sidebar('admin')
-            ->assertSeeInOrder(['>Master<', 'Perusahaan', 'Area', 'Cabang', 'Produk Gadai', 'Kategori Jaminan', 'Pinjaman', 'Sewa', 'LTV', 'Biaya Admin', 'STLE', '>Admin<', 'Pengguna', 'Peranan', 'Delegasi', 'Log Audit', 'Pengaturan Sistem'], false)
-            ->assertDontSee('Master &amp; Admin', false)
-            ->assertDontSee('Master Pinjaman')
-            ->assertDontSee('Master Peranan');
+        $this->assertSame([
+            'Master' => ['Perusahaan', 'Area', 'Cabang', 'Produk Gadai', 'Kategori Jaminan', 'Pinjaman', 'Sewa', 'LTV', 'Biaya Admin', 'STLE'],
+            'Admin' => ['Pengguna', 'Peranan', 'Delegasi', 'Log Audit', 'Pengaturan Sistem'],
+        ], $sidebar('admin'));
 
         // Pengawas tanpa fitur Admin: kelompok kedua bernama Pengawasan, tanpa Peranan dan Pengaturan Sistem.
-        $sidebar('audit')
-            ->assertSeeInOrder(['>Master<', 'STLE', '>Pengawasan<', 'Pengguna', 'Delegasi', 'Log Audit'], false)
-            ->assertDontSee('>Admin<', false)
-            ->assertDontSee('Pengaturan Sistem');
+        $audit = $sidebar('audit');
+        $this->assertSame(['Master', 'Pengawasan'], array_keys($audit));
+        $this->assertSame('STLE', last($audit['Master']));
+        $this->assertSame(['Pengguna', 'Delegasi', 'Log Audit'], $audit['Pengawasan']);
 
         // Pengguna tanpa menu master sama sekali tidak melihat kedua kelompok.
-        $sidebar('teller.jnp')->assertDontSee('>Master<', false)->assertDontSee('>Pengawasan<', false);
+        $this->assertSame([], $sidebar('teller.jnp'));
     }
 
     public function test_internal_audit_sees_everything_but_cannot_change_or_transact(): void
@@ -316,11 +330,12 @@ class MasterDataTest extends TestCase
             $this->actingAs($audit)->get(route($route))->assertOk();
         }
         foreach (['pinjaman', 'sewa', 'ltv'] as $type) {
-            $this->actingAs($audit)->get(route('master.deviation.index', $type))->assertOk()->assertDontSee('+ Baris');
+            $this->actingAs($audit)->get(route('master.deviation.index', $type))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
         }
 
-        $this->actingAs($audit)->get(route('dashboard'))->assertSee('Ringkasan seluruh perusahaan');
-        $this->actingAs($audit)->get(route('master.companies.index'))->assertSee('Mode lihat saja')->assertDontSee('Tambah perusahaan');
+        $this->actingAs($audit)->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->component('Dashboard')->has('companySummary', Company::count()));
+        $this->actingAs($audit)->get(route('master.companies.index'))->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
 
         $company = Company::where('code', 'GCDA')->first();
         $this->actingAs($audit)->put(route('master.companies.update', $company), ['code' => 'GCDA', 'name' => 'Diubah', 'logo_color' => '#000000'])->assertForbidden();
@@ -390,7 +405,7 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->get(route('master.audit.index'))->assertOk()
             ->assertSee('Mengubah data Master Cabang')->assertSee('name: Lama')->assertSee('name: Baru')->assertSee('10.0.0.8')
             ->assertDontSee('Membuka menu Arsip')
-            ->assertSee('Unduh Excel');
+            ->assertInertia(fn (Assert $page) => $page->where('exportUrl', route('master.audit.export', ['from' => now()->toDateString(), 'to' => ''])));
 
         $this->actingAs($admin)->get(route('master.audit.index', ['from' => now()->subDay()->toDateString(), 'to' => now()->subDay()->toDateString()]))->assertOk()
             ->assertSee('Membuka menu Arsip')->assertDontSee('Mengubah data Master Cabang');
@@ -445,8 +460,8 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->get(route('master.audit.index', ['from' => '', 'to' => '']))->assertOk()
             ->assertSee('Log tiga hari lalu')->assertSee('Log kemarin')->assertSee('Log hari ini')
             ->assertSee('semua tanggal')
-            ->assertSee('VIEW')->assertDontSee('>READ<', false)
-            ->assertSee('name="from"', false)->assertSee('name="to"', false);
+            ->assertSee('VIEW')->assertDontSee('READ')
+            ->assertInertia(fn (Assert $page) => $page->where('filters.from', '')->where('filters.to', ''));
 
         $this->actingAs($admin)->get(route('master.audit.export', ['from' => $threeDaysAgo, 'to' => $yesterday]))
             ->assertOk()->assertDownload('log-audit-'.str_replace('-', '', $threeDaysAgo).'-'.str_replace('-', '', $yesterday).'.xlsx');

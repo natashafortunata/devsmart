@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureMenuAccess;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureSingleDevice;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutIdleUser;
 use App\Http\Middleware\RecordUserActivity;
 use Illuminate\Foundation\Application;
@@ -28,7 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Pengguna yang idle melewati batas di Pengaturan Sistem dikeluarkan lebih dulu.
         // Kata sandi sementara wajib diganti dulu (dicek sebelum pencatatan agar menu yang dialihkan tidak tercatat).
         // Satu akun satu perangkat: perangkat lama dikeluarkan bila akun masuk di perangkat lain.
-        $middleware->web(append: [LogoutIdleUser::class, EnsureSingleDevice::class, EnsurePasswordChanged::class, RecordUserActivity::class]);
+        // HandleInertiaRequests: data bersama untuk halaman React (Inertia).
+        $middleware->web(append: [LogoutIdleUser::class, EnsureSingleDevice::class, EnsurePasswordChanged::class, RecordUserActivity::class, HandleInertiaRequests::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })

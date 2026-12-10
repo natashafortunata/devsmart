@@ -6,7 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\CollateralCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Master Kategori Barang Jaminan: kategori yang dapat dipilih untuk setiap barang jaminan
@@ -14,10 +15,27 @@ use Illuminate\View\View;
  */
 class CollateralCategoryController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): Response
     {
-        return view('master.categories', [
-            'categories' => CollateralCategory::withCount(['ltvLimits', 'submissionCollaterals'])->orderBy('sort_order')->orderBy('id')->get(),
+        $categories = CollateralCategory::withCount(['ltvLimits', 'submissionCollaterals'])->orderBy('sort_order')->orderBy('id')->get();
+
+        return Inertia::render('Master/Categories', [
+            'categories' => $categories->map(fn (CollateralCategory $category) => [
+                'id' => $category->id,
+                'sortOrder' => $category->sort_order,
+                'name' => $category->name,
+                'isPreciousMetal' => (bool) $category->is_precious_metal,
+                'isActive' => (bool) $category->is_active,
+                'ltvCount' => $category->ltv_limits_count,
+                'ltvUrl' => route('master.deviation.index', 'ltv').'#grup-'.$category->id,
+                'usedCount' => $category->submission_collaterals_count,
+                'updateUrl' => route('master.categories.update', $category),
+                'destroyUrl' => route('master.categories.destroy', $category),
+            ])->all(),
+            'nextOrder' => ($categories->max('sort_order') ?? 0) + 1,
+            'preciousMetalKarat' => CollateralCategory::PRECIOUS_METAL_KARAT,
+            'canEdit' => $request->user()->can('menu', ['kategori_jaminan', 'edit']),
+            'storeUrl' => route('master.categories.store'),
         ]);
     }
 

@@ -7,6 +7,8 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\Constraints\SeeInOrder;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
@@ -34,21 +36,28 @@ class MobileLayoutTest extends TestCase
 
     public function test_main_grids_use_a_single_shrinkable_column_on_phones(): void
     {
+        // Tata letak ada di komponen React; halaman yang dirender server memakai komponen tersebut.
         $kacab = $this->user('kacab.jnp');
+        $this->actingAs($kacab)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->component('Dashboard'));
+        $this->actingAs($kacab)->get(route('submissions.create'))->assertInertia(fn (Assert $page) => $page->component('Submissions/Form'));
+        $this->actingAs($this->user('admin'))->get(route('master.roles.index'))->assertInertia(fn (Assert $page) => $page->component('Master/Roles'));
 
-        $this->actingAs($kacab)->get(route('dashboard'))->assertSee('grid grid-cols-1 gap-6 xl:grid-cols-3', false);
-        $this->actingAs($kacab)->get(route('submissions.create'))->assertSee('grid grid-cols-1 gap-6 xl:grid-cols-3', false);
-        $this->actingAs($this->user('admin'))->get(route('master.roles.index'))->assertSee('grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex', false);
+        $this->assertStringContainsString('grid grid-cols-1 gap-6 xl:grid-cols-3', $this->page('Dashboard'));
+        $this->assertStringContainsString('grid grid-cols-1 gap-6 xl:grid-cols-3', $this->page('Submissions/Form'));
+        $this->assertStringContainsString('grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex', $this->page('Master/Roles'));
     }
 
     public function test_submission_and_archive_lists_have_card_view_for_phones(): void
     {
         $kacab = $this->user('kacab.jnp');
 
-        $this->actingAs($kacab)->get(route('submissions.index'))
-            ->assertSeeInOrder(['sm:hidden', 'Belum ada pengajuan di sini.', 'hidden overflow-hidden sm:block', '<table'], false);
-        $this->actingAs($kacab)->get(route('archive.index'))
-            ->assertSeeInOrder(['sm:hidden', 'Tidak ada arsip yang cocok dengan pencarian.', 'hidden overflow-hidden sm:block', '<table'], false);
+        $this->actingAs($kacab)->get(route('submissions.index'))->assertInertia(fn (Assert $page) => $page->component('Submissions/Index'));
+        $this->actingAs($kacab)->get(route('archive.index'))->assertInertia(fn (Assert $page) => $page->component('Archive/Index'));
+
+        // Ponsel: daftar kartu (sm:hidden); layar lebar: tabel (hidden sm:block).
+        $cards = new SeeInOrder($this->page('Submissions/Index'));
+        $this->assertThat(['Belum ada pengajuan di sini.', 'overflow-hidden sm:hidden', 'hidden overflow-hidden sm:block', '<table'], $cards);
+        $this->assertThat(['overflow-hidden sm:hidden', 'hidden overflow-hidden sm:block', '<table'], new SeeInOrder($this->page('Archive/Index')));
     }
 
     public function test_company_logo_url_follows_the_address_used_by_the_device(): void
@@ -60,11 +69,16 @@ class MobileLayoutTest extends TestCase
         // Emulator Android membuka laptop lewat 10.0.2.2; logo tidak boleh menunjuk ke localhost (APP_URL).
         $this->actingAs($admin)->get('http://10.0.2.2:8000/')
             ->assertOk()
-            ->assertSee('src="http://10.0.2.2:8000/storage/logos/ghts.png"', false)
+            ->assertSee('http://10.0.2.2:8000/storage/logos/ghts.png')
             ->assertDontSee(config('app.url').'/storage/logos/ghts.png', false);
 
         $this->actingAs($admin)->get('http://192.168.1.20:8000/master/perusahaan')
             ->assertSee('http://192.168.1.20:8000/storage/logos/ghts.png', false);
+    }
+
+    private function page(string $component): string
+    {
+        return (string) file_get_contents(resource_path('js/Pages/'.$component.'.jsx'));
     }
 
     private function user(string $username): User

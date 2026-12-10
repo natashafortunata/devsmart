@@ -2,6 +2,13 @@
 
 **System for Management, Approval, Records & Tracking** — aplikasi web untuk pengajuan deviasi transaksi gadai (Deviasi LTV, Limit Transaksi, Rate, Biaya Administrasi, dan One Obligor), dibangun dari *Dokumentasi Analisis Sistem SMART*.
 
+## Teknologi
+
+- **Backend**: Laravel 13 (PHP 8.4) dan PostgreSQL. Seluruh aturan bisnis, validasi, hak akses, rute approval, PDF, dan log audit tetap di Laravel.
+- **Frontend**: React 19 lewat [Inertia.js](https://inertiajs.com) (`inertiajs/inertia-laravel` + `@inertiajs/react`), Tailwind CSS v4, dibundel Vite. Controller mengirim data halaman sebagai props (`Inertia::render('Folder/Halaman', [...])`), dan React merender halamannya tanpa API terpisah.
+- Struktur frontend: `resources/js/Pages` (satu file per halaman, mis. `Submissions/Show.jsx`), `resources/js/Layouts/AppLayout.jsx` (sidebar, jam, notifikasi, batas waktu idle), `resources/js/Components` (dialog, tanda tangan, SBG, komponen master), dan `resources/js/lib` (format Rupiah/persen, kirim formulir, cek kata sandi). Data bersama (pengguna, menu, notifikasi, pengaturan idle) diisi `app/Http/Middleware/HandleInertiaRequests.php`.
+- Blade hanya tersisa untuk kerangka halaman (`resources/views/app.blade.php`) dan PDF pengajuan (`resources/views/pdf/submission.blade.php`).
+
 ## Fitur
 
 - **Pengajuan**: draf oleh Teller/Kepala Cabang, evaluasi deviasi langsung dari master, lampiran wajib (foto barang jaminan, KTP, formulir gadai, dan **Validasi Taksasi**), alasan bertingkat.
@@ -166,13 +173,15 @@ php artisan db:seed --class=DemoUserSeeder
 php artisan test
 ```
 
+Halaman dirender React, jadi tes memeriksa props yang dikirim server: `assertInertia(...)` untuk komponen dan nilai props, sedangkan `assertSee`/`assertDontSee` mencari di isi props halaman (lihat `tests/PageResponse.php`). Setelah mengubah file di `resources/js`, jalankan `npm run build` (atau `npm run dev` saat pengembangan).
+
 ## Demo statis (GitHub Pages)
 
 Folder `docs/` berisi demo interaktif SMART tanpa server. Halaman-halamannya dirender dari tampilan SMART yang asli dengan data contoh: nama orang dan nasabah fiktif, tanpa data dari database lokal. Pengunjung memilih peran (Kasir, Kepala Cabang, Area Manager, Direktur Utama, Internal Control & Audit, Administrator) lalu bisa membuka menu, detail pengajuan, dan popup seperti Isi Nomor SBG. Tombol simpan hanya menampilkan pesan "data tidak disimpan", sedangkan unduhan PDF, lampiran, dan halaman yang butuh server diarahkan ke halaman "Tidak tersedia di demo".
 
 Mengaktifkan sekali di GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, pilih cabang `main` dan folder `/docs`, lalu **Save**. Alamatnya menjadi `https://natashafortunata.github.io/devsmart/`.
 
-Membuat ulang demo setelah tampilan berubah (generator di `tests/DemoSite`, tidak ikut `php artisan test`; memakai SQLite di memori sehingga database lokal tidak tersentuh):
+Catatan: demo di `docs/` masih versi tampilan Blade sebelum pindah ke React; generatornya belum disesuaikan dengan halaman React. Membuat ulang demo setelah tampilan berubah (generator di `tests/DemoSite`, tidak ikut `php artisan test`; memakai SQLite di memori sehingga database lokal tidak tersentuh):
 
 ```bash
 npm run build

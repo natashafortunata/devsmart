@@ -10,11 +10,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AreaController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $areas = Area::with('company')
             ->withCount('branches')
@@ -24,10 +25,25 @@ class AreaController extends Controller
             ->orderBy('code')->orderBy('name')
             ->paginate(25)->withQueryString();
 
-        return view('master.areas', [
-            'areas' => $areas,
-            'companies' => Company::ordered()->get(),
-            'managers' => User::where('role', 'area_manager')->whereNotNull('area_id')->get()->groupBy('area_id'),
+        $managers = User::where('role', 'area_manager')->whereNotNull('area_id')->get()->groupBy('area_id');
+
+        return Inertia::render('Master/Areas', [
+            'areas' => $areas->through(fn (Area $area) => [
+                'id' => $area->id,
+                'code' => $area->code,
+                'name' => $area->name,
+                'companyId' => (string) $area->company_id,
+                'company' => $area->company->code,
+                'branchesCount' => $area->branches_count,
+                'branchesUrl' => route('master.branches.index', ['area_id' => $area->id]),
+                'managers' => ($managers[$area->id] ?? collect())->pluck('name')->implode(', ') ?: '-',
+                'updateUrl' => route('master.areas.update', $area),
+                'destroyUrl' => route('master.areas.destroy', $area),
+            ]),
+            'companies' => Company::ordered()->get()->map(fn (Company $company) => ['id' => (string) $company->id, 'label' => $company->code.' · '.$company->name])->all(),
+            'filters' => ['company_id' => (string) $request->query('company_id', ''), 'q' => (string) $request->query('q', '')],
+            'canEdit' => $request->user()->can('menu', ['area', 'edit']),
+            'storeUrl' => route('master.areas.store'),
         ]);
     }
 

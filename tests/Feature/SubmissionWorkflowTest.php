@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class SubmissionWorkflowTest extends TestCase
@@ -57,8 +58,7 @@ class SubmissionWorkflowTest extends TestCase
         // Tanpa tanda tangan tersimpan: tidak dapat menyetujui, percobaan kata sandi tidak terpakai.
         $areaManager->forceFill(['signature_path' => null])->save();
         $this->actingAs($areaManager)->get(route('submissions.show', $submission))
-            ->assertSee('Belum ada tanda tangan tersimpan')
-            ->assertDontSee('Gambar tanda tangan di sini');
+            ->assertInertia(fn (Assert $page) => $page->where('signature.stored', null)->where('actionableStep.approveUrl', route('approvals.approve', $step)));
         $this->actingAs($areaManager)
             ->post(route('approvals.approve', $step), ['password' => 'password', 'signature_source' => 'draw', 'signature_data' => self::SIGNATURE])
             ->assertSessionHasErrors('signature');
@@ -71,7 +71,7 @@ class SubmissionWorkflowTest extends TestCase
             ->assertSessionHasNoErrors();
         $storedPath = $areaManager->fresh()->signature_path;
         Storage::assertExists($storedPath);
-        $this->actingAs($areaManager)->get(route('submissions.show', $submission))->assertSee('Tanda tangan tersimpan di profil Anda');
+        $this->actingAs($areaManager)->get(route('submissions.show', $submission))->assertInertia(fn (Assert $page) => $page->where('signature.stored', fn (?string $image) => str_starts_with((string) $image, 'data:image/')));
 
         $this->approveCurrentStep($submission, 'am.sulsel');
         $signature = $submission->fresh()->signatures()->where('approval_step_id', $step->id)->firstOrFail();
@@ -121,7 +121,8 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame(['columns' => 1, 'max_height' => 640], SubmissionPdf::gridFor(1));
         $this->assertSame(3, SubmissionPdf::gridFor(9)['columns']);
 
-        $this->actingAs($kacab)->get(route('submissions.show', $submission))->assertSee('(3 foto); semua dicetak dalam satu lembar lampiran.', false);
+        $this->actingAs($kacab)->get(route('submissions.show', $submission))->assertInertia(fn (Assert $page) => $page
+            ->where('submission.attachmentGroups', fn ($groups) => count(collect($groups)->firstWhere('isPhoto', true)['files']) === 3));
         $this->actingAs($kacab)->get(route('submissions.pdf', $submission))->assertOk();
     }
 
@@ -131,8 +132,7 @@ class SubmissionWorkflowTest extends TestCase
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
 
         $this->actingAs($kacab)->get(route('submissions.show', $submission))
-            ->assertSee('Gambar tanda tangan di sini')
-            ->assertSee('Tanda tangan tersimpan di profil Anda');
+            ->assertInertia(fn (Assert $page) => $page->where('canSubmit', true)->where('signature.stored', fn (?string $image) => str_starts_with((string) $image, 'data:image/')));
 
         $this->actingAs($kacab)
             ->post(route('submissions.submit', $submission), ['password' => 'password', 'signature_source' => 'stored'])
@@ -148,7 +148,8 @@ class SubmissionWorkflowTest extends TestCase
         $user = $this->user('gm.sd');
         $user->forceFill(['signature_path' => null])->save();
 
-        $this->actingAs($this->user('admin'))->get(route('master.users.index'))->assertSee('Belum ada TTD');
+        $this->actingAs($this->user('admin'))->get(route('master.users.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('users.data', fn ($users) => collect($users)->firstWhere('username', 'gm.sd')['hasSignature'] === false));
         $this->actingAs($this->user('admin'))->put(route('master.users.update', $user), [
             'name' => $user->name, 'username' => $user->username, 'role' => $user->role->value, 'position' => $user->position,
             'is_active' => 1, 'signature_file' => UploadedFile::fake()->image('ttd.png', 300, 120),
@@ -164,7 +165,8 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($user)
             ->post(route('profile.signature'), ['signature_file' => UploadedFile::fake()->image('ttd.png')->size(5121)])
             ->assertSessionHasErrors('signature_file');
-        $this->actingAs($this->user('admin'))->get(route('master.users.edit', $user))->assertSee('alt="Tanda tangan tersimpan"', false);
+        $this->actingAs($this->user('admin'))->get(route('master.users.edit', $user))
+            ->assertJsonPath('signatureImage', fn (?string $image) => str_starts_with((string) $image, 'data:image/'));
     }
 
     public function test_ltv_deviation_for_ghts_goes_through_holding_and_needs_wet_signature(): void
@@ -233,24 +235,20 @@ class SubmissionWorkflowTest extends TestCase
         foreach (['teller.jnp', 'penaksir.jnp', 'kacab.jnp', 'am.sulsel', 'aom.sulsel', 'pusat', 'audit', 'admin'] as $username) {
             $this->actingAs($this->user($username))->get(route('dashboard'))
                 ->assertOk()
-                ->assertSee('Nomor SBG belum diisi')
-                ->assertSee($submission->number);
+                ->assertInertia(fn (Assert $page) => $page->where('showSbgReminder', true)->where('needsSbg.0.number', $submission->number));
         }
 
         foreach (['dir.gcda2', 'gm.sd', 'dirut', 'dirkeu', 'dir.bo'] as $username) {
             $this->actingAs($this->user($username))->get(route('dashboard'))
                 ->assertOk()
-                ->assertDontSee('Nomor SBG belum diisi')
-                ->assertDontSee('SBG belum diisi');
+                ->assertInertia(fn (Assert $page) => $page->where('showSbgReminder', false)->where('needsSbg', []));
         }
 
         // Kepala Cabang pengaju membuka popup dari nomor pengajuan; Area Manager hanya diarahkan ke detail.
         $this->actingAs($this->user('kacab.jnp'))->get(route('dashboard'))
-            ->assertSee('$dispatch(\'open-sbg\'', false)
-            ->assertSee('Isi Nomor SBG');
+            ->assertInertia(fn (Assert $page) => $page->where('needsSbg.0.sbg.action', route('archive.sbg', $submission)));
         $this->actingAs($this->user('am.sulsel'))->get(route('dashboard'))
-            ->assertDontSee('$dispatch(\'open-sbg\'', false)
-            ->assertSee('href="'.route('submissions.show', $submission).'"', false);
+            ->assertInertia(fn (Assert $page) => $page->where('needsSbg.0.sbg', null)->where('needsSbg.0.href', route('submissions.show', $submission)));
     }
 
     public function test_sbg_number_is_filled_through_a_popup_from_archive_and_detail(): void
@@ -261,16 +259,13 @@ class SubmissionWorkflowTest extends TestCase
 
         $this->actingAs($teller)->get(route('archive.index'))
             ->assertOk()
-            ->assertSee('Isi SBG')
-            ->assertSee('$dispatch(\'open-sbg\'', false)
-            ->assertSee('Isi Nomor SBG');
+            ->assertInertia(fn (Assert $page) => $page->where('submissions.data.0.sbgNumber', null)->where('submissions.data.0.canFillSbg', true)
+                ->where('submissions.data.0.sbg.action', route('archive.sbg', $submission)));
         $this->actingAs($this->user('am.sulsel'))->get(route('archive.index'))
-            ->assertSee('SBG belum diisi')
-            ->assertDontSee('$dispatch(\'open-sbg\'', false);
+            ->assertInertia(fn (Assert $page) => $page->where('submissions.data.0.sbgNumber', null)->where('submissions.data.0.canFillSbg', false));
 
         $this->actingAs($teller)->get(route('submissions.show', $submission))
-            ->assertSee('Isi Nomor SBG')
-            ->assertDontSee('placeholder="Nomor SBG"', false);
+            ->assertInertia(fn (Assert $page) => $page->where('canUpdateSbg', true)->where('submission.sbg.action', route('archive.sbg', $submission)));
 
         // Isian kosong: kembali ke Arsip dan popup terbuka lagi dengan pesan kesalahan.
         $this->actingAs($teller)->from(route('archive.index'))->put(route('archive.sbg', $submission), [
@@ -283,8 +278,7 @@ class SubmissionWorkflowTest extends TestCase
             'sbg_action' => route('archive.sbg', $submission),
             'sbg_label' => 'DEV/TES/001',
         ])->assertOk()
-            ->assertSee('show(JSON.parse(', false)
-            ->assertSee('Nomor SBG wajib diisi.');
+            ->assertInertia(fn (Assert $page) => $page->component('Archive/Index')->where('errors.sbg_number', 'Nomor SBG wajib diisi.'));
 
         $this->actingAs($teller)->from(route('archive.index'))
             ->put(route('archive.sbg', $submission), ['sbg_number' => 'SBG-JNP-0002'])
@@ -361,7 +355,8 @@ class SubmissionWorkflowTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertSame(['Suyat', 'Direksi Baru', 'Litan'], $gcda->signingDirectors()->pluck('name')->all());
-        $this->actingAs($admin)->get(route('master.companies.index'))->assertSeeInOrder(['Direksi penandatangan', 'Suyat', 'Direksi Baru', 'Litan']);
+        $this->actingAs($admin)->get(route('master.companies.index'))->assertInertia(fn (Assert $page) => $page->where('companies', fn ($companies) => collect(collect($companies)->firstWhere('code', 'GCDA')['directors'])
+            ->map(fn (string $director) => explode(' · ', $director)[0])->all() === ['Suyat', 'Direksi Baru', 'Litan']));
 
         $submission = $this->createReadySubmission('kacab.bjs', ltv: 95);
         $this->submit($submission, 'kacab.bjs');
@@ -438,7 +433,8 @@ class SubmissionWorkflowTest extends TestCase
         ])->assertSessionHasNoErrors();
         $director->refresh();
         $this->assertSame('Direktur GCDA / GM Operasional', $director->positionsLabel());
-        $this->actingAs($admin)->get(route('master.users.index'))->assertSee('+ GM Operasional');
+        $this->actingAs($admin)->get(route('master.users.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('users.data', fn ($users) => collect($users)->firstWhere('username', 'dir.gcda')['secondary']['position'] === 'GM Operasional'));
 
         $submission = $this->createReadySubmission('kacab.jnp', ltv: 93);
         $this->submit($submission, 'kacab.jnp');
@@ -626,7 +622,7 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame('Deviasi One Obligor - Gadai baru', $submission->perihal());
 
         $this->actingAs($kacab)->get(route('submissions.show', $submission))
-            ->assertSee('Rincian pinjaman aktif nasabah (One Obligor)')
+            ->assertInertia(fn (Assert $page) => $page->where('submission.isOneObligor', true))
             ->assertSee('SBG-A-002')
             ->assertSee('14 Maret 2026');
 
@@ -696,7 +692,8 @@ class SubmissionWorkflowTest extends TestCase
         $this->submit($submission, 'kacab.jnp');
 
         $this->actingAs($this->user('am.sulsel'))->get(route('approvals.index'))->assertOk()->assertSee($submission->number);
-        $this->actingAs($this->user('am.sulsel'))->get(route('submissions.show', $submission))->assertOk()->assertSee('Setujui');
+        $this->actingAs($this->user('am.sulsel'))->get(route('submissions.show', $submission))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('actionableStep.approveUrl', fn (?string $url) => $url !== null));
         $this->actingAs($this->user('pusat'))->get(route('submissions.pdf', $submission))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->actingAs($this->user('kacab.bjs'))->get(route('submissions.show', $submission))->assertForbidden();
 
@@ -710,7 +707,8 @@ class SubmissionWorkflowTest extends TestCase
 
         $code = $submission->signatures()->first()->verification_code;
         $this->post(route('logout'));
-        $this->get(route('verify.show', $code))->assertOk()->assertSee('Tanda tangan valid');
+        $this->get(route('verify.show', $code))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Verify')->where('signature.image', fn (?string $image) => str_starts_with((string) $image, 'data:image/')));
     }
 
     private function createReadySubmission(string $username, float $ltv): Submission
@@ -755,7 +753,8 @@ class SubmissionWorkflowTest extends TestCase
         $lm = CollateralCategory::where('is_precious_metal', true)->orderBy('sort_order')->firstOrFail();
         $jewellery = CollateralCategory::where('is_precious_metal', false)->orderBy('sort_order')->firstOrFail();
 
-        $this->actingAs($user)->get(route('submissions.create'))->assertOk()->assertSee('Kategori logam mulia (LM): karatase tetap 24 karat');
+        $this->actingAs($user)->get(route('submissions.create'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('preciousMetalKarat', 24)
+            ->where('categories', fn ($categories) => collect($categories)->firstWhere('id', $lm->id)['isPreciousMetal'] === true));
 
         // Karatase yang dikirim untuk kategori LM diabaikan; perhiasan tetap memakai karatase yang diisi.
         $this->actingAs($user)->post(route('submissions.store'), [
@@ -836,7 +835,8 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame($combined, app(SubmissionWorkflow::class)->evaluate($submission)['deviations']['ltv']['level'] ?? null);
 
         $this->actingAs($user)->get(route('submissions.show', $submission))->assertOk()
-            ->assertSeeInOrder(['Barang jaminan (2)', '1 pcs LM Emasku 10 gram', '1 keping', '24/24', '10,00 / 10,00 gr', '1 pcs cincin 18K', '18/24', '3,30 / 3,10 gr']);
+            ->assertInertia(fn (Assert $page) => $page->has('submission.collaterals', 2))
+            ->assertSeeInOrder(['1 pcs LM Emasku 10 gram', '1 keping', '24/24', '10,00 / 10,00 gr', '1 pcs cincin 18K', '18/24', '3,30 / 3,10 gr']);
         $this->actingAs($user)->get(route('submissions.pdf', $submission))->assertOk();
 
         // Karat dan berat bersih wajib untuk setiap barang (dipakai rumus taksiran); karat tidak boleh melebihi karat maksimal.
@@ -926,9 +926,10 @@ class SubmissionWorkflowTest extends TestCase
 
         // Data fasilitas eksisting tidak lagi diisi (Surat Pernyataan hanya untuk Deviasi STLE yang ditunda).
         $this->actingAs($this->user('kacab.jnp'))->get(route('submissions.create'))->assertOk()
-            ->assertDontSee('Data fasilitas eksisting')->assertDontSee('existing_facility')->assertSee('4. Pinjaman aktif nasabah (One Obligor)')->assertSee('Alasan pengajuan')
-            ->assertSee('Jenis deviasi yang diajukan')->assertSee('Sewa (Rate)')->assertSee('Default LTV (%)')->assertSee('Default rate (%)')->assertSee('Ditunda')
-            ->assertSee('Pembiayaan yang diajukan (Rp)')->assertSee('Maksimal Pembiayaan (Rp)')->assertDontSee('Pencairan baru / UP');
+            ->assertInertia(fn (Assert $page) => $page->component('Submissions/Form')
+                ->missing('initial.existing_facility')->where('initial.active_loans', [])->has('initial.reasons')
+                ->where('deviationChecklist', fn ($items) => collect($items)->pluck('label')->contains('Sewa (Rate)')))
+            ->assertDontSee('Pencairan baru / UP');
 
         $this->delegateKepalaCabang('kacab.jnp', 'am.sulsel')->assertSessionHasNoErrors();
         $this->actingAs($areaManager)->get(route('submissions.create'))->assertOk()->assertSee('Cabang Jeneponto');

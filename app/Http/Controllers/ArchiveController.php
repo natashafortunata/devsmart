@@ -7,18 +7,20 @@ use App\Enums\SubmissionStatus;
 use App\Models\Branch;
 use App\Models\Submission;
 use App\Services\SubmissionWorkflow;
+use App\Support\InertiaProps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ArchiveController extends Controller
 {
     public function __construct(private SubmissionWorkflow $workflow) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $user = $request->user();
         $filters = $request->only(['q', 'sbg', 'branch_id', 'type', 'status', 'from', 'to', 'sbg_missing']);
@@ -45,11 +47,37 @@ class ArchiveController extends Controller
             ->when(! $user->role->seesAllBranches(), fn (Builder $query) => $query->whereIn('id', Submission::query()->visibleTo($user)->select('branch_id')))
             ->orderBy('name')->get();
 
-        return view('archive.index', [
-            'submissions' => $submissions,
-            'filters' => $filters,
-            'branches' => $branches,
-            'types' => DeviationType::cases(),
+        return Inertia::render('Archive/Index', [
+            'submissions' => $submissions->through(fn (Submission $submission) => [
+                'id' => $submission->id,
+                'href' => route('submissions.show', $submission),
+                'number' => $submission->number,
+                'customer' => $submission->customer_name,
+                'perihal' => $submission->perihal(),
+                'branch' => $submission->branch->name,
+                'company' => $submission->company->code,
+                'status' => InertiaProps::status($submission->status),
+                'isApproved' => $submission->status === SubmissionStatus::Disetujui,
+                'sbgNumber' => $submission->sbg_number,
+                'canFillSbg' => $submission->sbgEditableBy($user),
+                'needsSbg' => $submission->needsSbg(),
+                'sbg' => InertiaProps::sbg($submission),
+                'finished' => tanggal($submission->finished_at, false),
+                'downloads' => $submission->downloads_count,
+                'downloadUrl' => route('archive.download', $submission),
+            ]),
+            'filters' => [
+                'q' => (string) ($filters['q'] ?? ''),
+                'sbg' => (string) ($filters['sbg'] ?? ''),
+                'branch_id' => (string) ($filters['branch_id'] ?? ''),
+                'type' => (string) ($filters['type'] ?? ''),
+                'status' => (string) ($filters['status'] ?? ''),
+                'from' => (string) ($filters['from'] ?? ''),
+                'to' => (string) ($filters['to'] ?? ''),
+                'sbg_missing' => (bool) ($filters['sbg_missing'] ?? false),
+            ],
+            'branches' => $branches->map(fn (Branch $branch) => ['id' => (string) $branch->id, 'name' => $branch->name])->all(),
+            'types' => collect(DeviationType::cases())->map(fn (DeviationType $type) => ['value' => $type->value, 'label' => $type->label()])->all(),
         ]);
     }
 

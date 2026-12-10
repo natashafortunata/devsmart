@@ -10,6 +10,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PasswordPolicyTest extends TestCase
@@ -70,7 +71,8 @@ class PasswordPolicyTest extends TestCase
             || str_contains(json_encode([$entry->old_values, $entry->new_values]), '$2y$')));
 
         // Hanya Administrator yang melihat log perubahan kata sandi (termasuk saat unduh Excel).
-        $this->actingAs($this->user('admin'))->get(route('master.audit.index'))->assertSee('Mengganti kata sandi')->assertSee('Khusus Administrator');
+        $this->actingAs($this->user('admin'))->get(route('master.audit.index'))->assertSee('Mengganti kata sandi')
+            ->assertInertia(fn (Assert $page) => $page->where('logs.data', fn ($logs) => collect($logs)->contains(fn (array $log) => $log['description'] === 'Mengganti kata sandi' && $log['adminOnly'])));
         $this->actingAs($this->user('audit'))->get(route('master.audit.index'))->assertOk()->assertDontSee('Mengganti kata sandi');
     }
 
@@ -88,7 +90,7 @@ class PasswordPolicyTest extends TestCase
         $this->post(route('login.store'), ['username' => 'rina.jnp', 'password' => 'sementara123'])->assertRedirect();
         $this->get(route('dashboard'))->assertRedirect(route('profile.password.edit'));
         $this->get(route('submissions.index'))->assertRedirect(route('profile.password.edit'));
-        $this->get(route('profile.password.edit'))->assertOk()->assertSee('Ganti kata sandi sementara');
+        $this->get(route('profile.password.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('user.mustChangePassword', true));
 
         $this->put(route('profile.password'), [
             'current_password' => 'sementara123', 'password' => self::NEW_PASSWORD, 'password_confirmation' => self::NEW_PASSWORD,

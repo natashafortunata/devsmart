@@ -9,7 +9,8 @@ use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Master Biaya Administrasi (SE 018/PT. GHA-DIR/IV/2026): biaya administrasi per golongan uang pinjaman.
@@ -17,16 +18,32 @@ use Illuminate\View\View;
  */
 class AdminFeeController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $companies = Company::ordered()->get();
         $company = $companies->firstWhere('id', $request->integer('company_id')) ?? $companies->first();
 
-        return view('master.admin-fees', [
-            'companies' => $companies,
-            'company' => $company,
-            'products' => Product::orderBy('code')->get(),
-            'fees' => AdminFee::where('company_id', $company?->id)->orderBy('min_amount')->get()->groupBy('product_id'),
+        $fees = AdminFee::where('company_id', $company?->id)->orderBy('min_amount')->get()->groupBy('product_id');
+        $whole = fn ($value) => $value === null ? '' : (string) (int) round((float) $value);
+
+        return Inertia::render('Master/AdminFees', [
+            'companies' => $companies->map(fn (Company $item) => ['id' => $item->id, 'code' => $item->code, 'url' => route('master.admin-fees.index', ['company_id' => $item->id])])->all(),
+            'companyId' => $company?->id,
+            'products' => Product::orderBy('code')->get()->map(fn (Product $product) => [
+                'id' => $product->id,
+                'label' => $product->code.' · '.$product->name,
+                'isActive' => (bool) $product->is_active,
+                'rows' => ($fees[$product->id] ?? collect())->map(fn (AdminFee $row) => [
+                    'id' => $row->id,
+                    'range' => rupiah($row->min_amount).' – '.($row->max_amount === null ? 'tanpa batas' : rupiah($row->max_amount)),
+                    'fee' => rupiah($row->fee),
+                    'values' => ['min_amount' => $whole($row->min_amount), 'max_amount' => $whole($row->max_amount), 'fee' => $whole($row->fee)],
+                    'updateUrl' => route('master.admin-fees.update', $row),
+                    'destroyUrl' => route('master.admin-fees.destroy', $row),
+                ])->values()->all(),
+            ])->all(),
+            'canEdit' => $request->user()->can('menu', ['biaya_admin', 'edit']),
+            'storeUrl' => route('master.admin-fees.store'),
         ]);
     }
 

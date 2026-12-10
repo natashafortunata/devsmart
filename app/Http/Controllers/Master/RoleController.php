@@ -17,14 +17,15 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Master Peranan: daftar jabatan approval (Master Jabatan) dan hak akses ubah master deviasi.
  */
 class RoleController extends Controller
 {
-    public function index(): View
+    public function index(): Response
     {
         $positions = ApprovalPosition::orderBy('rank')->orderBy('id')->get();
         $usage = collect([LoanLimit::class, RateLimit::class, LtvLimit::class])
@@ -33,20 +34,63 @@ class RoleController extends Controller
 
         $definitions = RoleDefinition::configurable();
 
-        return view('master.roles', [
-            'positions' => $positions,
-            'usage' => $usage,
-            'approverRoles' => ApprovalPosition::approverRoleOptions(),
-            'directorCompanies' => Company::where('is_active', true)->withCount('signingDirectors as directors_count')->ordered()->get(['id', 'code', 'director_has_access'])->partition(fn (Company $company) => $company->director_has_access),
-            'roleDefinitions' => RoleDefinition::query()->withCount(['users as custom_users_count'])->ordered()->get(),
-            'systemUserCounts' => User::query()->whereNull('role_definition_id')->toBase()->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role'),
-            'baseRoles' => self::baseRoleOptions(),
-            'menus' => MenuCatalog::MENUS,
-            'roles' => $definitions,
-            'access' => $definitions->mapWithKeys(fn (RoleDefinition $definition) => [
-                $definition->code => collect(MenuCatalog::MENUS)->keys()->mapWithKeys(fn (string $menu) => [$menu => MenuPermission::accessFor($definition->base_role, $menu, $definition->code)])->all(),
-            ])->all(),
-            'required' => $definitions->mapWithKeys(fn (RoleDefinition $definition) => [$definition->code => MenuCatalog::requiredFor($definition->base_role)])->all(),
+        [$digitalDirectors, $wetDirectors] = Company::where('is_active', true)->withCount('signingDirectors as directors_count')->ordered()->get(['id', 'code', 'director_has_access'])->partition(fn (Company $company) => $company->director_has_access);
+        $systemUserCounts = User::query()->whereNull('role_definition_id')->toBase()->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role');
+        $approverRoles = ApprovalPosition::approverRoleOptions();
+
+        return Inertia::render('Master/Roles', [
+            'positions' => $positions->map(fn (ApprovalPosition $position) => [
+                'id' => $position->id,
+                'name' => $position->name,
+                'rank' => $position->rank,
+                'roles' => $position->roles ?? [],
+                'isActive' => (bool) $position->is_active,
+                'isNormal' => $position->isNormal(),
+                'summary' => $position->isNormal() ? 'Batas normal, tanpa approval' : 'Penyetuju: '.$position->roleEnums()->map->label()->implode(' & '),
+                'usage' => $usage[$position->code] ?? 0,
+                'updateUrl' => route('master.roles.positions.update', $position),
+                'destroyUrl' => route('master.roles.positions.destroy', $position),
+            ])->values()->all(),
+            'approverRoles' => collect($approverRoles)->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all(),
+            'directors' => [
+                'digital' => $digitalDirectors->pluck('code')->implode(', '),
+                'withoutAccount' => $digitalDirectors->where('directors_count', 0)->pluck('code')->implode(', '),
+                'wet' => $wetDirectors->pluck('code')->implode(', '),
+            ],
+            'roleDefinitions' => RoleDefinition::query()->withCount(['users as custom_users_count'])->ordered()->get()->map(function (RoleDefinition $definition) use ($systemUserCounts) {
+                $userCount = $definition->is_system ? ($systemUserCounts[$definition->code] ?? 0) : $definition->custom_users_count;
+
+                return [
+                    'id' => $definition->id,
+                    'name' => $definition->name,
+                    'isSystem' => (bool) $definition->is_system,
+                    'baseRole' => $definition->base_role->value,
+                    'detail' => implode(' · ', array_filter([
+                        $definition->is_system && $definition->name !== $definition->base_role->defaultLabel() ? 'Nama bawaan: '.$definition->base_role->defaultLabel() : null,
+                        $definition->is_system ? null : 'Mengikuti '.$definition->base_role->label(),
+                        $definition->base_role->behaviorSummary(),
+                        $userCount.' pengguna',
+                    ])),
+                    'userCount' => (int) $userCount,
+                    'updateUrl' => route('master.roles.update', $definition),
+                    'destroyUrl' => route('master.roles.destroy', $definition),
+                ];
+            })->all(),
+            'baseRoles' => collect(self::baseRoleOptions())->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all(),
+            'menus' => collect(MenuCatalog::MENUS)->map(fn (array $menu, string $key) => ['key' => $key, 'label' => $menu['label'], 'group' => $menu['group'], 'canEdit' => in_array(MenuCatalog::EDIT, $menu['levels'], true)])->values()->all(),
+            'adminLabel' => Role::Admin->label(),
+            'roles' => $definitions->map(fn (RoleDefinition $definition) => [
+                'code' => $definition->code,
+                'name' => $definition->name,
+                'isSystem' => (bool) $definition->is_system,
+                'baseLabel' => $definition->base_role->label(),
+                'behavior' => $definition->base_role->behaviorSummary(),
+                'access' => collect(MenuCatalog::MENUS)->keys()->mapWithKeys(fn (string $menu) => [$menu => MenuPermission::accessFor($definition->base_role, $menu, $definition->code)])->all(),
+                'required' => MenuCatalog::requiredFor($definition->base_role),
+            ])->values()->all(),
+            'permissionsUrl' => route('master.roles.permissions'),
+            'storeRoleUrl' => route('master.roles.store'),
+            'storePositionUrl' => route('master.roles.positions.store'),
         ]);
     }
 

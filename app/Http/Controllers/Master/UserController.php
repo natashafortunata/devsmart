@@ -12,16 +12,18 @@ use App\Models\User;
 use App\Notifications\PasswordChangedNotification;
 use App\Services\SignatureService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class UserController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         $users = User::with(['company', 'area', 'branch', 'roleDefinition'])
             ->when($request->query('q'), fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
@@ -33,20 +35,36 @@ class UserController extends Controller
             ->paginate(20)->withQueryString();
 
         // Formulir tambah/ubah tidak ikut dirender per baris; dimuat saat dibuka (create/edit) agar halaman ringan.
-        return view('master.users', [
-            'users' => $users,
-            'roles' => RoleDefinition::options(),
+        return Inertia::render('Master/Users', [
+            'users' => $users->through(fn (User $user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'role' => $user->roleLabel(),
+                'position' => $user->position.($user->is_alternate ? ' · pejabat alternatif' : ''),
+                'secondary' => $user->secondary_role ? ['position' => $user->secondaryPositionLabel(), 'role' => $user->secondary_role->label()] : null,
+                'scope' => ($user->company?->code ?? 'Holding').($user->area ? ' · '.$user->area->name : '').($user->branch ? ' · '.$user->branch->name : ''),
+                'isLocked' => $user->isLocked(),
+                'isActive' => (bool) $user->is_active,
+                'hasSignature' => $user->hasStoredSignature(),
+                'editUrl' => route('master.users.edit', $user),
+                'unlockUrl' => route('master.users.unlock', $user),
+            ]),
+            'roles' => collect(RoleDefinition::options())->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all(),
+            'filters' => ['q' => (string) $request->query('q', ''), 'role' => (string) $request->query('role', '')],
+            'canEdit' => $request->user()->can('menu', ['pengguna', 'edit']),
+            'createUrl' => route('master.users.create'),
         ]);
     }
 
-    public function create(): View
+    public function create(): JsonResponse
     {
-        return view('master.partials.user-form', $this->formData(null));
+        return response()->json($this->formData(null));
     }
 
-    public function edit(User $user): View
+    public function edit(User $user): JsonResponse
     {
-        return view('master.partials.user-form', $this->formData($user));
+        return response()->json($this->formData($user));
     }
 
     /**
@@ -54,14 +72,31 @@ class UserController extends Controller
      */
     private function formData(?User $user): array
     {
+        $options = fn (array $items) => collect($items)->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all();
+
         return [
-            'user' => $user,
+            'action' => $user ? route('master.users.update', $user) : route('master.users.store'),
+            'user' => $user === null ? null : [
+                'name' => $user->name,
+                'position' => (string) $user->position,
+                'username' => $user->username,
+                'role' => $user->roleCode() ?? '',
+                'company_id' => (string) ($user->company_id ?? ''),
+                'area_id' => (string) ($user->area_id ?? ''),
+                'branch_id' => (string) ($user->branch_id ?? ''),
+                'signing_order' => $user->signing_order === null ? '' : (string) $user->signing_order,
+                'is_alternate' => (bool) $user->is_alternate,
+                'is_active' => (bool) $user->is_active,
+                'secondary_role' => $user->secondary_role?->value ?? '',
+                'secondary_position' => (string) $user->secondary_position,
+            ],
             'signatureImage' => $user ? app(SignatureService::class)->userSignatureDataUri($user) : null,
-            'roles' => RoleDefinition::options(),
-            'secondaryRoles' => self::secondaryRoleOptions(),
-            'companies' => Company::ordered()->get(),
-            'areas' => Area::with('company')->orderBy('code')->get(),
-            'branches' => Branch::orderBy('code')->get(['id', 'code', 'name', 'area_id', 'company_id']),
+            'roles' => $options(RoleDefinition::options()),
+            'secondaryRoles' => $options(self::secondaryRoleOptions()),
+            'companies' => Company::ordered()->get()->map(fn (Company $company) => ['id' => (string) $company->id, 'label' => $company->code.' · '.$company->name])->all(),
+            'areas' => Area::with('company')->orderBy('code')->get()->map(fn (Area $area) => ['id' => (string) $area->id, 'companyId' => (string) $area->company_id, 'label' => $area->company->code.' · '.$area->name])->all(),
+            'branches' => Branch::orderBy('code')->get(['id', 'code', 'name', 'area_id', 'company_id'])
+                ->map(fn (Branch $branch) => ['id' => (string) $branch->id, 'areaId' => (string) $branch->area_id, 'companyId' => (string) $branch->company_id, 'label' => $branch->code.' · '.$branch->name])->all(),
         ];
     }
 

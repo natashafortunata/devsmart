@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class RoleManagementTest extends TestCase
@@ -27,8 +28,7 @@ class RoleManagementTest extends TestCase
     public function test_role_list_tab_shows_every_built_in_role(): void
     {
         $page = $this->actingAs($this->user('admin'))->get(route('master.roles.index'))->assertOk()
-            ->assertSee('Daftar peran')
-            ->assertSee(route('master.roles.store'), false);
+            ->assertInertia(fn (Assert $page) => $page->component('Master/Roles')->where('storeRoleUrl', route('master.roles.store')));
 
         foreach (Role::cases() as $role) {
             $page->assertSee($role->defaultLabel());
@@ -82,11 +82,10 @@ class RoleManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('master.roles.index'))
             ->assertSee('GM Operasional')
-            ->assertSee('mengikuti '.Role::GmSalesDistribution->label())
-            ->assertSee('name="access['.$definition->code.'][sewa]"', false);
+            ->assertInertia(fn (Assert $page) => $page->where('roles', fn ($roles) => collect($roles)->contains(fn (array $role) => $role['code'] === $definition->code
+                && ! $role['isSystem'] && $role['baseLabel'] === Role::GmSalesDistribution->label() && $role['access']['sewa'] === 'view')));
         $this->actingAs($admin)->get(route('master.users.create'))
-            ->assertSee('<option value="'.$definition->code.'"', false)
-            ->assertSee('GM Operasional (mengikuti '.Role::GmSalesDistribution->label().')');
+            ->assertJsonFragment(['value' => $definition->code, 'label' => 'GM Operasional (mengikuti '.Role::GmSalesDistribution->label().')']);
 
         // Pengguna dengan peran baru disimpan sebagai peran dasarnya dan bertaut ke peran baru.
         $this->actingAs($admin)->post(route('master.users.store'), [
@@ -96,7 +95,7 @@ class RoleManagementTest extends TestCase
         $this->assertSame(Role::GmSalesDistribution, $user->role);
         $this->assertTrue($user->roleDefinition->is($definition));
         $this->assertSame('GM Operasional', $user->roleLabel());
-        $this->actingAs($admin)->get(route('master.users.edit', $user))->assertSee('<option value="'.$definition->code.'" selected', false);
+        $this->actingAs($admin)->get(route('master.users.edit', $user))->assertJsonPath('user.role', $definition->code);
         $this->actingAs($admin)->get(route('master.users.index', ['role' => $definition->code]))->assertSee('Budi Operasional')->assertDontSee('gm.sd');
 
         // Hak akses menu peran baru terpisah dari peran dasarnya.
@@ -104,7 +103,7 @@ class RoleManagementTest extends TestCase
         $this->actingAs($admin)->put(route('master.roles.permissions'), [
             'access' => [$definition->code => ['sewa' => 'edit'], Role::GmSalesDistribution->value => ['sewa' => 'none']],
         ])->assertSessionHasNoErrors();
-        $this->actingAs($user)->get(route('master.deviation.index', 'sewa'))->assertOk()->assertSee('+ Baris');
+        $this->actingAs($user)->get(route('master.deviation.index', 'sewa'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('canEdit', true));
         $this->actingAs($this->user('gm.sd'))->get(route('master.deviation.index', 'sewa'))->assertForbidden();
 
         // Peran yang masih dipakai tidak dapat dihapus; setelah tidak dipakai, hapus beserta hak aksesnya.

@@ -6,6 +6,7 @@ use App\Enums\AttachmentType;
 use App\Enums\DeviationType;
 use App\Enums\Role;
 use App\Enums\SubmissionStatus;
+use App\Models\ApprovalStep;
 use App\Models\Branch;
 use App\Models\CollateralCategory;
 use App\Models\Company;
@@ -20,6 +21,7 @@ use App\Services\DeviationEvaluator;
 use App\Services\SignatureService;
 use App\Services\SubmissionPdf;
 use App\Services\SubmissionWorkflow;
+use App\Support\InertiaProps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\JsonResponse;
@@ -31,13 +33,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class SubmissionController extends Controller
 {
     public function __construct(private SubmissionWorkflow $workflow) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): InertiaResponse
     {
         $user = $request->user();
         $status = $request->query('status');
@@ -56,14 +59,36 @@ class SubmissionController extends Controller
 
         $counts = Submission::query()->visibleTo($user)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
-        return view('submissions.index', compact('submissions', 'status', 'counts'));
+        return Inertia::render('Submissions/Index', [
+            'submissions' => $submissions->through(fn (Submission $submission) => [
+                'id' => $submission->id,
+                'href' => route('submissions.show', $submission),
+                'number' => $submission->number ?? 'Draf #'.$submission->id,
+                'customer' => $submission->customer_name,
+                'disbursement' => rupiah($submission->disbursement),
+                'branch' => $submission->branch->name,
+                'company' => $submission->company->code,
+                'deviations' => $submission->deviationTypeEnums()->map->label()->values()->all(),
+                'status' => InertiaProps::status($submission->status),
+                'updated' => $submission->updated_at->diffForHumans(),
+            ]),
+            'status' => $status,
+            'search' => (string) $request->query('q', ''),
+            'total' => (int) $counts->sum(),
+            'filters' => collect(SubmissionStatus::cases())->map(fn (SubmissionStatus $case) => [
+                'value' => $case->value,
+                'label' => $case->label(),
+                'count' => (int) ($counts[$case->value] ?? 0),
+            ])->all(),
+            'canCreate' => $user->canCreateSubmissions(),
+        ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): InertiaResponse
     {
         $this->ensureCanCreate($request->user());
 
-        return view('submissions.form', $this->formData($request->user(), new Submission([
+        return Inertia::render('Submissions/Form', $this->formData($request->user(), new Submission([
             'transaction_type' => 'gadai_baru',
             'reasons' => [''],
         ])));
@@ -107,7 +132,7 @@ class SubmissionController extends Controller
         return redirect()->route('submissions.show', $submission)->with('success', 'Draf tersimpan. Lengkapi lampiran wajib, lalu ajukan.');
     }
 
-    public function show(Request $request, Submission $submission, ApprovalRouter $router, SignatureService $signatures): View
+    public function show(Request $request, Submission $submission, ApprovalRouter $router, SignatureService $signatures): InertiaResponse
     {
         $this->ensureCanView($request->user(), $submission);
 
@@ -120,25 +145,217 @@ class SubmissionController extends Controller
         $missing = $submission->status->isEditable() ? $this->workflow->missingRequirements($submission) : [];
         $qrCodes = $submission->signatures->mapWithKeys(fn ($signature) => [$signature->id => $signatures->qrDataUri($signatures->verificationUrl($signature))]);
 
-        return view('submissions.show', [
-            'submission' => $submission,
-            'actionableStep' => $actionableStep,
-            'evaluation' => $evaluation,
-            'missing' => $missing,
-            'canEdit' => $this->canEdit($user, $submission),
+        $canEdit = $this->canEdit($user, $submission);
+        $deviation = fn (string $key, string $label, string $normal) => isset($evaluation['deviations'][$key]) ? $label.' · '.$evaluation['deviations'][$key]['level_label'] : $normal;
+        $defaultLtv = $submission->ltv_normal !== null ? (float) $submission->ltv_normal : $evaluation['normals']['ltv'];
+        $defaultMaxFinancing = $submission->appraisal !== null && $defaultLtv !== null ? round((float) $submission->appraisal * $defaultLtv / 100, 2) : null;
+        $adminFeeNormal = $submission->admin_fee_normal ?? $evaluation['normals']['admin_fee'];
+        $adminFeeNote = $submission->admin_fee_requested === null ? '(default)'
+            : ($adminFeeNormal > 0 ? '('.number_format((float) $submission->admin_fee_requested / (float) $adminFeeNormal * 100, 0, ',', '.').'% dari normal)' : null);
+        $submitterSignature = $submission->signatures->firstWhere('action', 'mengajukan');
+        $stepLabels = [
+            ApprovalStep::STATUS_APPROVED => ['bg-emerald-500 text-white', 'Disetujui'],
+            ApprovalStep::STATUS_REJECTED => ['bg-rose-500 text-white', 'Ditolak'],
+            ApprovalStep::STATUS_RETURNED => ['bg-orange-500 text-white', 'Dikembalikan'],
+            ApprovalStep::STATUS_MANUAL => ['bg-gold-500 text-white', 'Tanda tangan basah'],
+            ApprovalStep::STATUS_WAITING => ['bg-slate-200 text-slate-600', 'Menunggu'],
+        ];
+        $level = 0;
+        $components = collect([
+            ['Pembiayaan yang diajukan', 'maks. '.rupiah($evaluation['normals']['loan_limit']), rupiah($submission->disbursement), null, $deviation('limit', 'Deviasi Limit Transaksi', 'Dalam limit Kepala Cabang')],
+            ['Total taksiran', '-', rupiah($submission->appraisal), null, 'Dihitung dari barang jaminan'],
+            ['Maksimal Pembiayaan', rupiah($defaultMaxFinancing), rupiah($submission->maxFinancing($defaultLtv)), null, 'Total taksiran × '.persen($submission->financingLtv($defaultLtv)).' ('.($submission->ltv_requested === null ? 'default LTV' : 'LTV yang diajukan').')'],
+            ['STLE', rupiah($evaluation['normals']['stle']), rupiah($submission->stle), null, 'Deviasi STLE ditunda'],
+            ['LTV', persen($submission->ltv_normal ?? $evaluation['normals']['ltv']), persen($submission->ltv_requested ?? $submission->ltv_normal ?? $evaluation['normals']['ltv']), $submission->ltv_requested === null ? '(default)' : null, $deviation('ltv', 'Deviasi LTV', 'Normal')],
+            ['Rate sewa', persen($submission->rate_normal ?? $evaluation['normals']['rate']), persen($submission->rate_requested ?? $submission->rate_normal ?? $evaluation['normals']['rate']), $submission->rate_requested === null ? '(default)' : null, $deviation('rate', 'Deviasi Rate', 'Normal')],
+            ['Biaya administrasi', rupiah($adminFeeNormal), rupiah($submission->admin_fee_requested ?? $adminFeeNormal), $adminFeeNote, $deviation('admin', 'Deviasi Biaya Administrasi', 'Normal')],
+            $submission->activeLoans->isNotEmpty() ? ['Total pinjaman aktif nasabah', 'maks. '.rupiah($evaluation['normals']['one_obligor_limit']), rupiah($submission->activeLoansTotal()), '('.$submission->activeLoans->count().' SBG)', $deviation('one_obligor', 'Deviasi One Obligor', 'Normal'), true] : null,
+        ])->filter()->map(fn (array $row) => [
+            'label' => $row[0],
+            'normal' => $row[1],
+            'requested' => $row[2],
+            'note' => $row[3],
+            'remark' => $row[4],
+            'linkToAttachments' => $row[5] ?? false,
+        ])->values()->all();
+
+        return Inertia::render('Submissions/Show', [
+            'submission' => [
+                'id' => $submission->id,
+                'title' => $submission->number ?? 'Draf #'.$submission->id,
+                'subtitle' => $submission->customer_name.' · '.$submission->branch->name.' ('.$submission->company->code.')',
+                'status' => InertiaProps::status($submission->status),
+                'isDraft' => $submission->status === SubmissionStatus::Draf,
+                'isApproved' => $submission->status === SubmissionStatus::Disetujui,
+                'isEditable' => $submission->status->isEditable(),
+                'deviations' => $submission->deviationTypeEnums()->map->label()->values()->all(),
+                'needsSbg' => $submission->needsSbg(),
+                'needsWetSignatureUpload' => $submission->needsWetSignatureUpload(),
+                'perihal' => $submission->perihal(),
+                'createdBy' => $submission->creator->name,
+                'createdAt' => tanggal($submission->created_at),
+                'submittedAt' => $submission->submitted_at ? tanggal($submission->submitted_at) : null,
+                'pdfUrl' => route('submissions.pdf', $submission),
+                'finalPdfUrl' => $submission->status->isFinal() && $submission->final_pdf_path ? route('archive.download', $submission) : null,
+                'editUrl' => route('submissions.edit', $submission),
+                'submitUrl' => route('submissions.submit', $submission),
+                'destroyUrl' => route('submissions.destroy', $submission),
+                'details' => [
+                    ['label' => 'Nasabah', 'value' => $submission->customer_name],
+                    ['label' => 'Alamat', 'value' => $submission->customer_address ?: '-'],
+                    ['label' => 'Jenis transaksi', 'value' => Submission::TRANSACTION_TYPES[$submission->transaction_type] ?? $submission->transaction_type],
+                    ['label' => 'Produk gadai', 'value' => $submission->product?->name ?? '-'],
+                    ['label' => 'Total OS nasabah', 'value' => rupiah($submission->total_outstanding)],
+                    ['label' => 'Nomor SBG', 'value' => $submission->sbg_number ?: '-'],
+                ],
+                'collaterals' => $submission->collaterals->map(fn (SubmissionCollateral $item) => [
+                    'id' => $item->id,
+                    'description' => $item->description,
+                    'quantity' => $item->quantityLabel(),
+                    'category' => $item->category->name,
+                    'karat' => $item->karatLabel(),
+                    'weight' => $item->weightLabel(),
+                    'appraisal' => rupiah($item->appraisal),
+                ])->values()->all(),
+                'stle' => rupiah($submission->stle),
+                'appraisal' => rupiah($submission->appraisal),
+                'components' => $components,
+                'existingFacility' => $submission->isPerpanjangan() && $submission->existing_facility
+                    ? collect(Submission::EXISTING_FACILITY_FIELDS)
+                        ->reject(fn (string $label, string $key) => blank($submission->existing_facility[$key] ?? null))
+                        ->map(fn (string $label, string $key) => ['label' => $label, 'value' => (string) $submission->existing_facility[$key]])
+                        ->values()->all()
+                    : [],
+                'reasons' => array_values(array_filter($submission->reasons ?? [], fn ($reason) => $reason !== null)),
+                'activeLoans' => $submission->activeLoans->map(fn ($loan) => [
+                    'id' => $loan->id,
+                    'date' => $loan->disbursed_on->translatedFormat('d F Y'),
+                    'sbg' => $loan->sbg_number,
+                    'amount' => rupiah($loan->amount),
+                ])->values()->all(),
+                'activeLoansTotal' => rupiah($submission->activeLoansTotal()),
+                'oneObligorLimit' => rupiah($evaluation['normals']['one_obligor_limit']),
+                'isOneObligor' => isset($evaluation['deviations']['one_obligor']),
+                'attachmentCount' => $submission->attachments->count(),
+                'attachmentGroups' => collect(AttachmentType::cases())
+                    ->map(function (AttachmentType $type) use ($submission, $canEdit) {
+                        $files = $submission->attachments->where('type', $type);
+                        if (! $type->isRequired() && $files->isEmpty() && ! $canEdit) {
+                            return null;
+                        }
+
+                        return [
+                            'value' => $type->value,
+                            'label' => $type->label(),
+                            'required' => $type->isRequired(),
+                            'isPhoto' => $type === AttachmentType::FotoJaminan,
+                            'files' => $files->map(fn ($file) => [
+                                'id' => $file->id,
+                                'name' => $file->original_name,
+                                'url' => route('attachments.show', $file),
+                                'destroyUrl' => route('attachments.destroy', $file),
+                            ])->values()->all(),
+                        ];
+                    })->filter()->values()->all(),
+                'attachmentTypes' => collect(AttachmentType::cases())->map(fn (AttachmentType $type) => ['value' => $type->value, 'label' => $type->label()])->all(),
+                'uploadUrl' => route('attachments.store', $submission),
+                'maxFileBytes' => AttachmentController::MAX_FILE_KB * 1024,
+                'maxRequestBytes' => AttachmentController::maxRequestBytes(),
+                'signatures' => $submission->signatures->sortBy('signed_at')->map(fn ($signature) => [
+                    'id' => $signature->id,
+                    'name' => $signature->signer_name,
+                    'position' => $signature->signer_position,
+                    'action' => ucfirst($signature->action),
+                    'signedAt' => tanggal($signature->signed_at),
+                    'qr' => $qrCodes[$signature->id] ?? null,
+                    'verifyUrl' => route('verify.show', $signature->verification_code),
+                ])->values()->all(),
+                'logs' => $submission->logs->map(fn ($log) => [
+                    'id' => $log->id,
+                    'label' => self::LOG_LABELS[$log->action] ?? $log->action,
+                    'user' => $log->user?->name ?? 'Sistem',
+                    'time' => tanggal($log->created_at),
+                    'note' => $log->note,
+                ])->values()->all(),
+                'summary' => [
+                    ['label' => 'Pembiayaan diajukan', 'value' => rupiah($submission->disbursement), 'strong' => true],
+                    ['label' => 'Level tertinggi', 'value' => $submission->routePosition?->name ?? $evaluation['level_label'], 'strong' => true],
+                    ['label' => 'Cabang', 'value' => $submission->branch->name],
+                    ['label' => 'Area', 'value' => $submission->branch->area->name],
+                ],
+                'sbgNumber' => $submission->sbg_number,
+                'sbgUpdatedBy' => $submission->sbgUpdater?->name,
+                'sbgUpdatedAt' => $submission->sbg_updated_at ? tanggal($submission->sbg_updated_at) : null,
+                'sbg' => InertiaProps::sbg($submission, false),
+                'wetSignature' => $submission->requires_wet_signature && $submission->status === SubmissionStatus::Disetujui ? [
+                    'companyCode' => $submission->company->code,
+                    'downloadUrl' => $submission->wet_signature_path ? route('archive.wet-signature.download', $submission) : null,
+                    'uploadedAt' => $submission->wet_signature_uploaded_at ? tanggal($submission->wet_signature_uploaded_at) : null,
+                    'uploadUrl' => route('archive.wet-signature', $submission),
+                ] : null,
+            ],
+            'route' => $submission->steps->isEmpty() ? null : [
+                'submitter' => [
+                    'name' => $submitterSignature?->signer_name ?? '-',
+                    'signedAt' => tanggal($submitterSignature?->signed_at),
+                ],
+                'steps' => $submission->steps->groupBy('sequence')->flatMap(function ($steps) use (&$level, $submission, $stepLabels) {
+                    $level++;
+
+                    return $steps->map(function (ApprovalStep $step) use ($level, $submission, $stepLabels) {
+                        [$style, $label] = $stepLabels[$step->status] ?? $stepLabels[ApprovalStep::STATUS_WAITING];
+                        $isCurrent = $submission->current_sequence === $step->sequence && $step->status === ApprovalStep::STATUS_WAITING;
+
+                        return [
+                            'id' => $step->id,
+                            'sheet' => $step->sheet,
+                            'level' => $level,
+                            'role' => $step->roleLabel(),
+                            'official' => $step->officialName() ?? ($step->is_wet_signature ? 'Tanpa akses SMART' : '-'),
+                            'decidedAt' => $step->decided_at ? tanggal($step->decided_at) : null,
+                            'note' => $step->note,
+                            'isWetSignature' => (bool) $step->is_wet_signature,
+                            'isCurrent' => $isCurrent,
+                            'badgeClass' => $isCurrent ? 'bg-amber-500 text-white' : $style,
+                            'badge' => $isCurrent ? 'Posisi saat ini' : $label,
+                        ];
+                    });
+                })->values()->all(),
+            ],
+            'actionableStep' => $actionableStep === null ? null : [
+                'role' => $actionableStep->roleLabel(),
+                'approveUrl' => route('approvals.approve', $actionableStep),
+                'rejectUrl' => route('approvals.reject', $actionableStep),
+                'returnUrl' => route('approvals.return', $actionableStep),
+            ],
+            'missing' => array_values($missing),
+            'canEdit' => $canEdit,
             'canSubmit' => $this->canSubmit($user, $submission),
             'canUpdateSbg' => $submission->sbgEditableBy($user),
-            'qrCodes' => $qrCodes,
-            'attachmentTypes' => AttachmentType::cases(),
-            'route' => $submission->steps->isNotEmpty() ? $submission->steps->groupBy('sequence') : collect(),
+            'isTeller' => $user->role === Role::Teller,
+            'isAdmin' => $user->isAdmin(),
+            'signature' => InertiaProps::signature($user),
         ]);
     }
 
-    public function edit(Request $request, Submission $submission): View
+    /**
+     * Label aktivitas pada tab Riwayat.
+     *
+     * @var array<string, string>
+     */
+    private const LOG_LABELS = [
+        'draf_dibuat' => 'Draf dibuat', 'draf_diubah' => 'Draf diubah', 'diajukan' => 'Diajukan', 'diajukan_ulang' => 'Diajukan ulang',
+        'disetujui' => 'Disetujui', 'ditolak' => 'Ditolak', 'dikembalikan' => 'Dikembalikan untuk revisi', 'dibatalkan' => 'Dibatalkan',
+        'selesai' => 'Selesai disetujui', 'arsip_diunduh' => 'Arsip diunduh', 'sbg_diperbarui' => 'Nomor SBG diperbarui',
+        'tanda_tangan_basah_diunggah' => 'Scan tanda tangan basah diunggah',
+        'pdf_dibuat_ulang' => 'PDF final dibuat ulang (format terbaru)',
+    ];
+
+    public function edit(Request $request, Submission $submission): InertiaResponse
     {
         abort_unless($this->canEdit($request->user(), $submission), 403, 'Pengajuan ini tidak dapat diubah.');
 
-        return view('submissions.form', $this->formData($request->user(), $submission));
+        return Inertia::render('Submissions/Form', $this->formData($request->user(), $submission));
     }
 
     public function update(Request $request, Submission $submission): RedirectResponse
@@ -384,13 +601,63 @@ class SubmissionController extends Controller
             ? Branch::with('company')->whereKey($submission->branch_id)->get()
             : Branch::with('company')->whereIn('id', $user->draftingBranchIds())->orderBy('code')->get();
 
+        $isEdit = $submission->exists;
+        $maxKarat = (int) config('smart.max_karat');
+        $whole = fn ($value) => $value === null || $value === '' ? '' : (string) (int) round((float) $value);
+
         return [
-            'submission' => $submission,
-            'products' => Product::where('is_active', true)->orWhere('id', $submission->product_id)->orderBy('code')->get(),
-            'categories' => CollateralCategory::where('is_active', true)->orWhereIn('id', $currentCategoryIds)->orderBy('sort_order')->orderBy('id')->get(),
-            'branches' => $branches,
+            'isEdit' => $isEdit,
+            'action' => $isEdit ? route('submissions.update', $submission) : route('submissions.store'),
+            'cancelUrl' => $isEdit ? route('submissions.show', $submission) : route('submissions.index'),
+            'evaluateUrl' => route('submissions.evaluate'),
+            'initial' => [
+                'branch_id' => (string) ($submission->branch_id ?? $branches->first()?->id ?? ''),
+                'customer_name' => (string) $submission->customer_name,
+                'customer_address' => (string) $submission->customer_address,
+                'transaction_type' => $submission->transaction_type ?? 'gadai_baru',
+                'product_id' => (string) ($submission->product_id ?? ''),
+                'disbursement' => $whole($submission->disbursement),
+                'total_outstanding' => $whole($submission->total_outstanding),
+                'ltv_requested' => $submission->ltv_requested !== null ? (string) (float) $submission->ltv_requested : '',
+                'rate_requested' => $submission->rate_requested !== null ? (string) (float) $submission->rate_requested : '',
+                'admin_fee_requested' => $whole($submission->admin_fee_requested),
+                'deviation_types' => array_values($submission->deviation_types ?? []),
+                'reasons' => array_values($submission->reasons ?: ['']),
+                'collaterals' => $isEdit ? $submission->collaterals->map(fn ($item) => [
+                    'collateral_category_id' => (string) $item->collateral_category_id,
+                    'description' => $item->description,
+                    'quantity' => $item->quantity ?: 1,
+                    'unit' => $item->unit ?: 'pcs',
+                    'karat' => $item->karat,
+                    'max_karat' => $item->max_karat ?: $maxKarat,
+                    'gross_weight' => $item->gross_weight !== null ? (float) $item->gross_weight : '',
+                    'net_weight' => $item->net_weight !== null ? (float) $item->net_weight : '',
+                ])->values()->all() : [],
+                'active_loans' => $isEdit ? $submission->activeLoans->map(fn ($loan) => [
+                    'disbursed_on' => $loan->disbursed_on?->format('Y-m-d'),
+                    'sbg_number' => $loan->sbg_number,
+                    'amount' => $whole($loan->amount),
+                ])->values()->all() : [],
+            ],
+            'branches' => $branches->map(fn (Branch $branch) => ['id' => (string) $branch->id, 'name' => $branch->name])->all(),
+            'showBranch' => $branches->count() > 1 || ! $user->role->isBranchUser(),
+            'products' => Product::where('is_active', true)->orWhere('id', $submission->product_id)->orderBy('code')->get()
+                ->map(fn (Product $product) => ['id' => (string) $product->id, 'name' => $product->name])->all(),
+            'categories' => CollateralCategory::where('is_active', true)->orWhereIn('id', $currentCategoryIds)->orderBy('sort_order')->orderBy('id')->get()
+                ->map(fn (CollateralCategory $category) => ['id' => (string) $category->id, 'name' => $category->name, 'isPreciousMetal' => (bool) $category->is_precious_metal])->all(),
+            'units' => SubmissionCollateral::UNITS,
+            'deviationChecklist' => collect(DeviationType::checklist())->map(fn (DeviationType $type) => [
+                'value' => $type->value,
+                'label' => $type->shortLabel(),
+                'hint' => $type->hint(),
+            ])->all(),
+            'transactionTypes' => collect(Submission::TRANSACTION_TYPES)->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all(),
             // STLE normal per cabang (mengikuti perusahaannya) untuk menghitung taksiran langsung di formulir.
             'stleByBranch' => $branches->mapWithKeys(fn (Branch $branch) => [$branch->id => $branch->company->currentStle()])->all(),
+            'maxKarat' => $maxKarat,
+            'preciousMetalKarat' => CollateralCategory::PRECIOUS_METAL_KARAT,
+            'oneObligorLimit' => (int) config('smart.one_obligor_limit'),
+            'today' => now()->toDateString(),
         ];
     }
 

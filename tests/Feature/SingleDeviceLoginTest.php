@@ -10,6 +10,7 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
@@ -53,8 +54,8 @@ class SingleDeviceLoginTest extends TestCase
         $this->assertGuest();
 
         $this->get(route('login'))->assertOk()
-            ->assertSee('Tidak dapat mengakses di 2 perangkat')
-            ->assertSee('SMART tidak dapat diakses di 2 perangkat sekaligus');
+            ->assertInertia(fn (Assert $page) => $page->component('Auth/Login')
+                ->where('flash.deviceConflict', fn (?string $message) => str_contains((string) $message, 'SMART tidak dapat diakses di 2 perangkat sekaligus')));
         $this->assertDatabaseHas('audit_logs', [
             'user_id' => $user->id,
             'action' => AuditAction::Logout->value,
@@ -78,7 +79,7 @@ class SingleDeviceLoginTest extends TestCase
             ->assertUnauthorized()
             ->assertJson(['reason' => 'other_device', 'redirect' => route('login')]);
         $this->assertGuest();
-        $this->get(route('login'))->assertSee('Tidak dapat mengakses di 2 perangkat');
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('flash.deviceConflict', fn (?string $message) => $message !== null));
     }
 
     public function test_heartbeat_from_the_old_device_is_rejected_with_the_device_reason(): void
@@ -111,7 +112,7 @@ class SingleDeviceLoginTest extends TestCase
         $this->post(route('logout'))->assertRedirect(route('login'));
 
         $this->assertNull($this->user('kacab.jnp')->active_device_token);
-        $this->get(route('login'))->assertOk()->assertDontSee('Tidak dapat mengakses di 2 perangkat');
+        $this->get(route('login'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('flash.deviceConflict', null));
     }
 
     public function test_session_from_before_this_feature_adopts_the_device_when_none_is_active(): void

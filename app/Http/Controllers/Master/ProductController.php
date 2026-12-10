@@ -8,7 +8,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Master Produk Gadai: produk yang dapat dipilih di formulir pengajuan dan diatur batasnya
@@ -16,10 +17,24 @@ use Illuminate\View\View;
  */
 class ProductController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): Response
     {
-        return view('master.products', [
-            'products' => Product::withCount(['loanLimits', 'rateLimits', 'submissions'])->orderBy('code')->get(),
+        return Inertia::render('Master/Products', [
+            'products' => Product::withCount(['loanLimits', 'rateLimits', 'submissions'])->orderBy('code')->get()->map(fn (Product $product) => [
+                'id' => $product->id,
+                'code' => $product->code,
+                'name' => $product->name,
+                'isActive' => (bool) $product->is_active,
+                'loanCount' => $product->loan_limits_count,
+                'loanUrl' => route('master.deviation.index', 'pinjaman').'#grup-'.$product->id,
+                'rateCount' => $product->rate_limits_count,
+                'rateUrl' => route('master.deviation.index', 'sewa').'#grup-'.$product->id,
+                'submissionsCount' => $product->submissions_count,
+                'updateUrl' => route('master.products.update', $product),
+                'destroyUrl' => route('master.products.destroy', $product),
+            ])->all(),
+            'canEdit' => $request->user()->can('menu', ['produk', 'edit']),
+            'storeUrl' => route('master.products.store'),
         ]);
     }
 

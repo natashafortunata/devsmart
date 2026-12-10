@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 /**
  * Master Pinjaman, Master Sewa, dan Master LTV: batas normal dan rentang deviasi per jabatan (Master Jabatan).
@@ -30,7 +31,7 @@ class DeviationMasterController extends Controller
         'ltv' => ['title' => 'Master LTV', 'subtitle' => 'LTV (Deviasi LTV) per kategori barang jaminan, dua angka di belakang koma', 'model' => LtvLimit::class, 'group' => 'collateral_category_id', 'min' => 'min_ltv', 'max' => 'max_ltv', 'unit' => '%'],
     ];
 
-    public function index(Request $request, string $type): View
+    public function index(Request $request, string $type): Response
     {
         $config = self::TYPES[$type];
         $companies = Company::ordered()->get();
@@ -45,15 +46,35 @@ class DeviationMasterController extends Controller
             ->sortBy(fn (Model $row) => $positions[$row->level]->rank ?? 99)
             ->groupBy($config['group']);
 
-        return view('master.deviation', [
+        $isRupiah = $config['unit'] === 'Rp';
+        $display = fn ($value) => $isRupiah ? rupiah($value) : persen($value);
+        $raw = fn ($value) => $value === null ? '' : ($isRupiah ? (string) (int) round((float) $value) : (string) (float) $value);
+
+        return Inertia::render('Master/Deviation', [
             'type' => $type,
-            'config' => $config,
-            'companies' => $companies,
-            'company' => $company,
-            'groups' => $groups,
-            'rows' => $rows,
-            'positions' => $positions,
-            'levels' => $positions->where('is_active', true)->mapWithKeys(fn (ApprovalPosition $position) => [$position->code => $position->name.($position->isNormal() ? ' (normal)' : '')])->all(),
+            'config' => ['title' => $config['title'], 'subtitle' => $config['subtitle'], 'group' => $config['group'], 'min' => $config['min'], 'max' => $config['max'], 'isRupiah' => $isRupiah],
+            'companies' => $companies->map(fn (Company $item) => ['id' => $item->id, 'code' => $item->code, 'url' => route('master.deviation.index', ['type' => $type, 'company_id' => $item->id])])->all(),
+            'companyId' => $company->id,
+            'groups' => $groups->map(fn (array $group) => $group + [
+                'rows' => ($rows[$group['id']] ?? collect())->map(function (Model $row) use ($config, $positions, $display, $raw, $type) {
+                    $position = $positions[$row->level] ?? null;
+
+                    return [
+                        'id' => $row->id,
+                        'level' => $row->level,
+                        'position' => ($position?->name ?? $row->level).($position?->isNormal() ? ' (normal)' : ''),
+                        'isNormal' => (bool) $position?->isNormal(),
+                        'min' => $display($row->{$config['min']}),
+                        'max' => $row->{$config['max']} === null ? 'tanpa batas' : $display($row->{$config['max']}),
+                        'values' => ['min' => $raw($row->{$config['min']}), 'max' => $raw($row->{$config['max']})],
+                        'updateUrl' => route('master.deviation.update', [$type, $row->id]),
+                        'destroyUrl' => route('master.deviation.destroy', [$type, $row->id]),
+                    ];
+                })->values()->all(),
+            ])->values()->all(),
+            'levels' => $positions->where('is_active', true)->map(fn (ApprovalPosition $position) => ['value' => $position->code, 'label' => $position->name.($position->isNormal() ? ' (normal)' : '')])->values()->all(),
+            'canEdit' => $request->user()->can('menu', [$type, 'edit']),
+            'storeUrl' => route('master.deviation.store', $type),
         ]);
     }
 
