@@ -166,6 +166,8 @@ export default function SubmissionForm(props) {
     const activeLoanErrors = errorsWithPrefix('active_loans');
     const deviationErrors = errorsWithPrefix('deviation_types');
     const required = <span className="text-rose-500">*</span>;
+    // Minimal satu butir alasan wajib diisi; bila semua butir kosong, browser menahan simpan draf dan menandai butir pertama.
+    const hasReason = data.reasons.some((reason) => (reason ?? '').trim() !== '');
     const readOnlyClass = (item) => (isPreciousMetal(item) ? 'bg-slate-50 text-slate-500' : '');
 
     return (
@@ -180,7 +182,7 @@ export default function SubmissionForm(props) {
                                 {showBranch && (
                                     <div className="sm:col-span-2">
                                         <label className="form-label" htmlFor="branch_id">
-                                            Cabang
+                                            Cabang {!isEdit && required}
                                         </label>
                                         <select id="branch_id" className="form-input" value={data.branch_id} onChange={(event) => set('branch_id', event.target.value)} disabled={isEdit}>
                                             {branches.map((branch) => (
@@ -402,7 +404,7 @@ export default function SubmissionForm(props) {
                                     ))}
                                 </div>
                                 <div className="sm:col-span-2">
-                                    <span className="form-label">Jenis transaksi</span>
+                                    <span className="form-label">Jenis transaksi {required}</span>
                                     <div className="grid grid-cols-2 gap-3">
                                         {transactionTypes.map((type) => (
                                             <label
@@ -501,9 +503,9 @@ export default function SubmissionForm(props) {
                                             </div>
                                             <div>
                                                 <label className="form-label" htmlFor="admin_fee_requested">
-                                                    Biaya administrasi yang diajukan (Rp)
+                                                    Biaya administrasi yang diajukan (Rp) {required}
                                                 </label>
-                                                <RupiahInput id="admin_fee_requested" value={data.admin_fee_requested} onChange={(value) => set('admin_fee_requested', value)} placeholder="Di bawah biaya normal" />
+                                                <RupiahInput id="admin_fee_requested" value={data.admin_fee_requested} onChange={(value) => set('admin_fee_requested', value)} placeholder="Di bawah biaya normal" required />
                                                 {evaluation?.normals?.admin_fee ? (
                                                     <div className="mt-2 flex flex-wrap gap-2">
                                                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => set('admin_fee_requested', String(Math.round(evaluation.normals.admin_fee / 2)))}>
@@ -561,28 +563,28 @@ export default function SubmissionForm(props) {
                                         <div className="mt-4 space-y-3">
                                             <div className="hidden grid-cols-12 gap-3 px-1 text-xs font-semibold text-slate-500 sm:grid">
                                                 <span className="col-span-1">No</span>
-                                                <span className="col-span-3">Tanggal pencairan</span>
-                                                <span className="col-span-4">Nomor SBG</span>
-                                                <span className="col-span-3">Nominal pinjaman (Rp)</span>
+                                                <span className="col-span-3">Tanggal pencairan {required}</span>
+                                                <span className="col-span-4">Nomor SBG {required}</span>
+                                                <span className="col-span-3">Nominal pinjaman (Rp) {required}</span>
                                             </div>
                                             {activeLoans.map((loan, index) => (
                                                 <div key={loan.key} className="grid gap-3 rounded-2xl border border-slate-200 p-3 sm:grid-cols-12 sm:items-center sm:rounded-none sm:border-0 sm:p-0">
                                                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 sm:col-span-1">{index + 1}</span>
                                                     <div className="sm:col-span-3">
                                                         <label className="form-label sm:sr-only" htmlFor={`active_loan_date_${index}`}>
-                                                            Tanggal pencairan
+                                                            Tanggal pencairan {required}
                                                         </label>
                                                         <input data-active-loan-date type="date" max={today} id={`active_loan_date_${index}`} value={loan.disbursed_on ?? ''} onChange={(event) => updateLoan(index, 'disbursed_on', event.target.value)} className="form-input" required />
                                                     </div>
                                                     <div className="sm:col-span-4">
                                                         <label className="form-label sm:sr-only" htmlFor={`active_loan_sbg_${index}`}>
-                                                            Nomor SBG
+                                                            Nomor SBG {required}
                                                         </label>
                                                         <input maxLength={50} id={`active_loan_sbg_${index}`} value={loan.sbg_number ?? ''} onChange={(event) => updateLoan(index, 'sbg_number', event.target.value)} placeholder="Nomor SBG" className="form-input" required />
                                                     </div>
                                                     <div className="sm:col-span-3">
                                                         <label className="form-label sm:sr-only" htmlFor={`active_loan_amount_${index}`}>
-                                                            Nominal pinjaman (Rp)
+                                                            Nominal pinjaman (Rp) {required}
                                                         </label>
                                                         <input inputMode="numeric" autoComplete="off" id={`active_loan_amount_${index}`} value={formatNumber(loan.amount)} onChange={(event) => updateLoan(index, 'amount', digitsOnly(event.target.value))} placeholder="mis. 150.000.000" className="form-input text-right" required />
                                                     </div>
@@ -609,7 +611,7 @@ export default function SubmissionForm(props) {
                         {/* Alasan */}
                         <section className="card p-5 sm:p-6">
                             <div className="flex items-center justify-between">
-                                <h2 className="text-base font-semibold text-slate-900">{isSelected('one_obligor') ? 5 : 4}. Alasan pengajuan</h2>
+                                <h2 className="text-base font-semibold text-slate-900">{isSelected('one_obligor') ? 5 : 4}. Alasan pengajuan {required}</h2>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -621,12 +623,12 @@ export default function SubmissionForm(props) {
                                     + Tambah butir
                                 </button>
                             </div>
-                            <p className="mt-1 text-xs text-slate-500">Minimal satu butir. Sub-butir (a, b, c) dapat ditulis di dalam butir yang sama.</p>
+                            <p className="mt-1 text-xs text-slate-500">Wajib diisi minimal satu butir. Sub-butir (a, b, c) dapat ditulis di dalam butir yang sama.</p>
                             <div className="mt-4 space-y-3">
                                 {data.reasons.map((reason, index) => (
                                     <div key={index} className="flex gap-3">
                                         <span className="mt-2.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">{index + 1}</span>
-                                        <textarea data-reason value={reason ?? ''} onChange={(event) => set('reasons', data.reasons.map((item, position) => (position === index ? event.target.value : item)))} rows={2} className="form-input" placeholder="Tulis alasan" />
+                                        <textarea data-reason value={reason ?? ''} onChange={(event) => set('reasons', data.reasons.map((item, position) => (position === index ? event.target.value : item)))} rows={2} className="form-input" placeholder="Tulis alasan" required={!hasReason} aria-required="true" />
                                         <button
                                             type="button"
                                             onClick={() => {

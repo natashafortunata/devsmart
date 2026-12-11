@@ -22,6 +22,7 @@ use App\Services\SignatureService;
 use App\Services\SubmissionPdf;
 use App\Services\SubmissionWorkflow;
 use App\Support\InertiaProps;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\JsonResponse;
@@ -485,7 +486,12 @@ class SubmissionController extends Controller
             'active_loans.*.disbursed_on' => ['required', 'date', 'before_or_equal:today'],
             'active_loans.*.sbg_number' => ['required', 'string', 'max:50', 'distinct'],
             'active_loans.*.amount' => ['required', 'numeric', 'min:1'],
-            'reasons' => ['required', 'array', 'min:1'],
+            // Minimal satu butir alasan berisi teks; butir kosong dibuang saat disimpan.
+            'reasons' => ['required', 'array', 'min:1', function (string $attribute, mixed $value, Closure $fail): void {
+                if (collect((array) $value)->filter(fn (mixed $reason) => is_string($reason) && trim($reason) !== '')->isEmpty()) {
+                    $fail('Alasan pengajuan wajib diisi minimal satu butir.');
+                }
+            }],
             'reasons.*' => ['nullable', 'string', 'max:2000'],
         ], [
             'collaterals.required' => 'Isi minimal satu barang jaminan.',
@@ -494,6 +500,7 @@ class SubmissionController extends Controller
             'rate_requested.required' => 'Rate sewa yang diminta wajib diisi karena Deviasi Sewa (Rate) dicentang.',
             'admin_fee_requested.required' => 'Biaya administrasi yang diajukan wajib diisi karena Deviasi Biaya Administrasi dicentang.',
             'active_loans.required' => 'Rinci minimal satu pinjaman aktif nasabah karena Deviasi One Obligor dicentang.',
+            'reasons.required' => 'Alasan pengajuan wajib diisi minimal satu butir.',
         ], [
             'customer_name' => 'nama nasabah',
             'deviation_types' => 'jenis deviasi',

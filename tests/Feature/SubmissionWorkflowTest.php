@@ -354,6 +354,39 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($this->user('admin'))->get(route('archive.export'))->assertOk()->assertDownload('arsip-semua.xlsx');
     }
 
+    public function test_draft_cannot_be_saved_without_a_reason(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+        $payload = [
+            'transaction_type' => 'perpanjangan',
+            'product_id' => Product::where('code', 'REG')->value('id'),
+            'collaterals' => [[
+                'collateral_category_id' => CollateralCategory::where('sort_order', 5)->value('id'),
+                'karat' => 21,
+                'quantity' => 1,
+                'unit' => 'pcs',
+                'gross_weight' => 8.51,
+                'net_weight' => 8.21,
+                'description' => '1 pcs kalung 21K',
+            ]],
+            'customer_name' => 'NASABAH TANPA ALASAN',
+            'disbursement' => 5_000_000,
+            'deviation_types' => ['ltv'],
+            'ltv_requested' => 95,
+        ];
+
+        foreach ([[], [''], ['', '   '], [null]] as $reasons) {
+            $this->actingAs($kacab)->from(route('submissions.create'))->post(route('submissions.store'), $payload + ['reasons' => $reasons])
+                ->assertRedirect(route('submissions.create'))
+                ->assertSessionHasErrors(['reasons' => 'Alasan pengajuan wajib diisi minimal satu butir.']);
+        }
+        $this->assertSame(0, Submission::where('customer_name', 'NASABAH TANPA ALASAN')->count());
+
+        // Butir kosong di samping butir yang terisi tetap boleh; yang kosong dibuang.
+        $this->actingAs($kacab)->post(route('submissions.store'), $payload + ['reasons' => ['', 'Nasabah lama.']])->assertSessionHasNoErrors();
+        $this->assertSame(['Nasabah lama.'], Submission::where('customer_name', 'NASABAH TANPA ALASAN')->sole()->reasons);
+    }
+
     public function test_both_gcda_directors_sign_digitally_on_sheet_one(): void
     {
         $submission = $this->createReadySubmission('kacab.bjs', ltv: 95);
