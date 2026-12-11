@@ -57,7 +57,7 @@ class MobileLayoutTest extends TestCase
         // Ponsel: daftar kartu (sm:hidden); layar lebar: tabel (hidden sm:block).
         $cards = new SeeInOrder($this->page('Submissions/Index'));
         $this->assertThat(['Belum ada pengajuan di sini.', 'overflow-hidden sm:hidden', 'hidden overflow-hidden sm:block', '<table'], $cards);
-        $this->assertThat(['overflow-hidden sm:hidden', 'hidden overflow-hidden sm:block', '<table'], new SeeInOrder($this->page('Archive/Index')));
+        $this->assertThat(['divide-slate-100 sm:hidden', 'hidden overflow-x-auto sm:block', '<table'], new SeeInOrder($this->page('Archive/Index')));
     }
 
     public function test_company_logo_url_follows_the_address_used_by_the_device(): void

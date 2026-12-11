@@ -67,7 +67,7 @@ class BuildDemoSiteTest extends TestCase
     /**
      * Halaman yang tidak dirender (unduhan, keluar, endpoint latar belakang).
      */
-    private const SKIPPED = '#^/(logout|sesi/|verifikasi/|lampiran/|notifikasi/|arsip/\d+/(unduh|tanda-tangan-basah)|pengajuan/\d+/pdf|master/log-audit/excel)#';
+    private const SKIPPED = '#^/(logout|sesi/|verifikasi/|lampiran/|notifikasi/|arsip/excel|arsip/\d+/(unduh|tanda-tangan-basah)|pengajuan/\d+/pdf|master/log-audit/excel)#';
 
     private const MAX_PAGES_PER_ROLE = 90;
 

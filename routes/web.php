@@ -74,6 +74,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('menu:arsip')->group(function () {
         Route::get('/arsip', [ArchiveController::class, 'index'])->name('archive.index');
+        Route::get('/arsip/excel', [ArchiveController::class, 'export'])->name('archive.export');
         Route::get('/arsip/{submission}/unduh', [ArchiveController::class, 'download'])->name('archive.download');
         Route::get('/arsip/{submission}/tanda-tangan-basah', [ArchiveController::class, 'downloadWetSignature'])->name('archive.wet-signature.download');
     });

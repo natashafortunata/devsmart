@@ -289,6 +289,61 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($this->user('am.sulsel'))->put(route('archive.sbg', $submission), ['sbg_number' => 'X'])->assertForbidden();
     }
 
+    public function test_archive_filters_by_submission_date_number_scope_and_sbg_and_exports_excel(): void
+    {
+        $approved = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+        $approved->forceFill(['status' => SubmissionStatus::Disetujui, 'number' => 'DEV/2612/TES/001', 'submitted_at' => '2026-12-01 10:15:00', 'finished_at' => '2026-12-02 09:00:00', 'sbg_number' => 'SBG-JNP-0142'])->save();
+        $rejected = $this->createReadySubmission('kacab.jnp', ltv: 89.5);
+        $rejected->forceFill(['status' => SubmissionStatus::Ditolak, 'number' => 'DEV/2611/TES/002', 'submitted_at' => '2026-11-01 08:00:00', 'finished_at' => '2026-11-03 08:00:00'])->save();
+        $teller = $this->user('teller.jnp');
+        $jeneponto = $teller->branch;
+
+        // User satu cabang hanya melihat cabang itu, area, dan PT-nya di pilihan filter.
+        $this->actingAs($teller)->get(route('archive.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Archive/Index')
+                ->has('companies', 1)->where('companies.0.name', $jeneponto->company->name)
+                ->has('areas', 1)->where('areas.0.name', $jeneponto->area->name)
+                ->has('branches', 1)->where('branches.0.id', (string) $jeneponto->id)
+                ->has('submissions.data', 2)
+                ->where('submissions.data.0.number', 'DEV/2612/TES/001')
+                ->where('submissions.data.0.submitted', '01-12-2026 10:15:00')
+                ->where('submissions.data.0.finished', '02-12-2026 09:00:00')
+                ->where('submissions.data.0.company', $jeneponto->company->name)
+                ->where('submissions.data.0.area', $jeneponto->area->name)
+                ->where('submissions.data.0.branch', $jeneponto->name)
+                ->where('exportUrl', route('archive.export')));
+
+        // Area Manager hanya melihat cabang di areanya; Admin melihat semua PT.
+        $this->actingAs($this->user('am.sulsel'))->get(route('archive.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('areas', 1)->where('areas.0.id', (string) $jeneponto->area_id)
+                ->where('branches', fn ($branches) => collect($branches)->every(fn (array $branch) => $branch['areaId'] === (string) $jeneponto->area_id)));
+        $this->actingAs($this->user('admin'))->get(route('archive.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('companies', fn ($companies) => count($companies) > 1));
+
+        $filtered = fn (array $query) => $this->actingAs($teller)->get(route('archive.index', $query));
+        $filtered(['from' => '2026-11-15'])->assertInertia(fn (Assert $page) => $page->has('submissions.data', 1)->where('submissions.data.0.number', 'DEV/2612/TES/001')
+            ->where('exportUrl', route('archive.export', ['from' => '2026-11-15'])));
+        $filtered(['from' => '2026-11-30', 'to' => '2026-10-01'])->assertInertia(fn (Assert $page) => $page->has('submissions.data', 1)->where('submissions.data.0.number', 'DEV/2611/TES/002')
+            ->where('filters.from', '2026-10-01')->where('filters.to', '2026-11-30'));
+        $filtered(['number' => 'tes/002'])->assertInertia(fn (Assert $page) => $page->has('submissions.data', 1)->where('submissions.data.0.number', 'DEV/2611/TES/002'));
+        $filtered(['sbg' => 'jnp-0142'])->assertInertia(fn (Assert $page) => $page->has('submissions.data', 1)->where('submissions.data.0.number', 'DEV/2612/TES/001'));
+        $filtered(['company_id' => $jeneponto->company_id, 'area_id' => $jeneponto->area_id, 'branch_id' => $jeneponto->id])->assertInertia(fn (Assert $page) => $page->has('submissions.data', 2));
+        $filtered(['branch_id' => $jeneponto->id + 1000])->assertInertia(fn (Assert $page) => $page->has('submissions.data', 0));
+
+        $response = $this->actingAs($teller)->get(route('archive.export', ['from' => '2026-11-15']));
+        $response->assertOk()->assertDownload('arsip-20261115-dst.xlsx');
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($response->getFile()->getPathname()));
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        foreach (['Tanggal Pengajuan', 'Nama PT', 'Nama Area', 'Nama Cabang', 'Nomor Pengajuan', 'Nama Nasabah', 'Tanggal Selesai', 'Nomor SBG', 'Jumlah Unduhan', 'DEV/2612/TES/001', '01-12-2026 10:15:00', 'SBG-JNP-0142', $jeneponto->name] as $text) {
+            $this->assertStringContainsString($text, $sheet);
+        }
+        $this->assertStringNotContainsString('DEV/2611/TES/002', $sheet);
+
+        $this->actingAs($this->user('admin'))->get(route('archive.export'))->assertOk()->assertDownload('arsip-semua.xlsx');
+    }
+
     public function test_both_gcda_directors_sign_digitally_on_sheet_one(): void
     {
         $submission = $this->createReadySubmission('kacab.bjs', ltv: 95);

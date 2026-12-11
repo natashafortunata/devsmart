@@ -58,6 +58,7 @@ class ActivityDescription
         'approvals.approve' => 'Menyetujui Pengajuan',
         'approvals.reject' => 'Menolak Pengajuan',
         'approvals.return' => 'Mengembalikan Pengajuan untuk revisi',
+        'archive.export' => 'Mengunduh Excel Arsip',
         'archive.download' => 'Mengunduh PDF final Arsip',
         'archive.sbg' => 'Mengisi nomor SBG Arsip',
         'archive.wet-signature' => 'Mengunggah tanda tangan basah Direktur PT',

@@ -2,18 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\DeviationType;
 use App\Enums\SubmissionStatus;
+use App\Models\Area;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Submission;
+use App\Models\User;
 use App\Services\SubmissionWorkflow;
 use App\Support\InertiaProps;
+use App\Support\XlsxWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ArchiveController extends Controller
@@ -23,29 +27,12 @@ class ArchiveController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $filters = $request->only(['q', 'sbg', 'branch_id', 'type', 'status', 'from', 'to', 'sbg_missing']);
+        $filters = $this->filters($request);
+        $scope = $this->scopeOptions($user);
 
-        $submissions = Submission::query()
-            ->visibleTo($user)
-            ->whereIn('status', [SubmissionStatus::Disetujui, SubmissionStatus::Ditolak])
-            ->with(['branch', 'company'])
-            ->withCount('downloads')
-            ->when($filters['q'] ?? null, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
-                ->where('number', 'like', "%{$term}%")->orWhere('customer_name', 'like', "%{$term}%")))
-            ->when($filters['sbg'] ?? null, fn (Builder $query, string $sbg) => $query->where('sbg_number', 'like', "%{$sbg}%"))
-            ->when($filters['sbg_missing'] ?? null, fn (Builder $query) => $query->where('status', SubmissionStatus::Disetujui)->whereNull('sbg_number'))
-            ->when($filters['branch_id'] ?? null, fn (Builder $query, string $branchId) => $query->where('branch_id', $branchId))
-            ->when($filters['type'] ?? null, fn (Builder $query, string $type) => $query->whereJsonContains('deviation_types', $type))
-            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
-            ->when($filters['from'] ?? null, fn (Builder $query, string $from) => $query->whereDate('finished_at', '>=', $from))
-            ->when($filters['to'] ?? null, fn (Builder $query, string $to) => $query->whereDate('finished_at', '<=', $to))
-            ->latest('finished_at')
+        $submissions = $this->query($user, $filters)
             ->paginate(15)
             ->withQueryString();
-
-        $branches = Branch::query()
-            ->when(! $user->role->seesAllBranches(), fn (Builder $query) => $query->whereIn('id', Submission::query()->visibleTo($user)->select('branch_id')))
-            ->orderBy('name')->get();
 
         return Inertia::render('Archive/Index', [
             'submissions' => $submissions->through(fn (Submission $submission) => [
@@ -54,31 +41,150 @@ class ArchiveController extends Controller
                 'number' => $submission->number,
                 'customer' => $submission->customer_name,
                 'perihal' => $submission->perihal(),
+                'company' => $submission->company->name,
+                'area' => $submission->branch->area?->name ?? '-',
                 'branch' => $submission->branch->name,
-                'company' => $submission->company->code,
                 'status' => InertiaProps::status($submission->status),
                 'isApproved' => $submission->status === SubmissionStatus::Disetujui,
                 'sbgNumber' => $submission->sbg_number,
                 'canFillSbg' => $submission->sbgEditableBy($user),
                 'needsSbg' => $submission->needsSbg(),
                 'sbg' => InertiaProps::sbg($submission),
-                'finished' => tanggal($submission->finished_at, false),
+                'submitted' => tanggal($submission->submitted_at),
+                'finished' => tanggal($submission->finished_at),
                 'downloads' => $submission->downloads_count,
                 'downloadUrl' => route('archive.download', $submission),
             ]),
-            'filters' => [
-                'q' => (string) ($filters['q'] ?? ''),
-                'sbg' => (string) ($filters['sbg'] ?? ''),
-                'branch_id' => (string) ($filters['branch_id'] ?? ''),
-                'type' => (string) ($filters['type'] ?? ''),
-                'status' => (string) ($filters['status'] ?? ''),
-                'from' => (string) ($filters['from'] ?? ''),
-                'to' => (string) ($filters['to'] ?? ''),
-                'sbg_missing' => (bool) ($filters['sbg_missing'] ?? false),
-            ],
-            'branches' => $branches->map(fn (Branch $branch) => ['id' => (string) $branch->id, 'name' => $branch->name])->all(),
-            'types' => collect(DeviationType::cases())->map(fn (DeviationType $type) => ['value' => $type->value, 'label' => $type->label()])->all(),
+            'filters' => array_map(fn ($value) => (string) $value, $filters),
+            'companies' => $scope['companies'],
+            'areas' => $scope['areas'],
+            'branches' => $scope['branches'],
+            'exportUrl' => route('archive.export', array_filter($filters, fn ($value) => $value !== null)),
         ]);
+    }
+
+    /**
+     * Excel daftar arsip sesuai filter yang sedang dipakai (semua halaman, bukan hanya halaman yang tampil).
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        $filters = $this->filters($request);
+        $path = tempnam(sys_get_temp_dir(), 'arsip').'.xlsx';
+        $number = 0;
+
+        $rows = (function () use ($request, $filters, &$number) {
+            foreach ($this->query($request->user(), $filters)->lazy(500) as $submission) {
+                yield [
+                    ++$number,
+                    $submission->submitted_at?->format('d-m-Y H:i:s') ?? '',
+                    $submission->company->name,
+                    $submission->branch->area?->name ?? '',
+                    $submission->branch->name,
+                    $submission->number,
+                    $submission->customer_name,
+                    $submission->finished_at?->format('d-m-Y H:i:s') ?? '',
+                    $submission->sbg_number ?? '',
+                    $submission->downloads_count,
+                ];
+            }
+        })();
+
+        XlsxWriter::write(
+            $path,
+            'Arsip',
+            ['No', 'Tanggal Pengajuan', 'Nama PT', 'Nama Area', 'Nama Cabang', 'Nomor Pengajuan', 'Nama Nasabah', 'Tanggal Selesai', 'Nomor SBG', 'Jumlah Unduhan'],
+            $rows,
+            [6, 20, 34, 22, 26, 24, 30, 20, 24, 10],
+        );
+
+        $suffix = match (true) {
+            $filters['from'] !== null && $filters['to'] !== null && $filters['from'] !== $filters['to'] => str_replace('-', '', $filters['from']).'-'.str_replace('-', '', $filters['to']),
+            $filters['from'] !== null => str_replace('-', '', $filters['from']).($filters['to'] === null ? '-dst' : ''),
+            $filters['to'] !== null => 'sd-'.str_replace('-', '', $filters['to']),
+            default => 'semua',
+        };
+
+        return response()->download($path, "arsip-{$suffix}.xlsx", [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend();
+    }
+
+    /**
+     * Pengajuan selesai (disetujui atau ditolak) dalam cakupan pengguna, disaring dan diurutkan dari tanggal pengajuan terbaru.
+     *
+     * @param  array{from: ?string, to: ?string, number: ?string, company_id: ?string, area_id: ?string, branch_id: ?string, sbg: ?string}  $filters
+     * @return Builder<Submission>
+     */
+    private function query(User $user, array $filters): Builder
+    {
+        return Submission::query()
+            ->visibleTo($user)
+            ->whereIn('status', [SubmissionStatus::Disetujui, SubmissionStatus::Ditolak])
+            ->with(['branch.area', 'company'])
+            ->withCount('downloads')
+            ->when($filters['from'], fn (Builder $query, string $from) => $query->whereDate('submitted_at', '>=', $from))
+            ->when($filters['to'], fn (Builder $query, string $to) => $query->whereDate('submitted_at', '<=', $to))
+            ->when($filters['number'], fn (Builder $query, string $number) => $query->whereLike('number', "%{$number}%"))
+            ->when($filters['company_id'], fn (Builder $query, string $companyId) => $query->where('company_id', $companyId))
+            ->when($filters['area_id'], fn (Builder $query, string $areaId) => $query->whereIn('branch_id', Branch::query()->where('area_id', $areaId)->select('id')))
+            ->when($filters['branch_id'], fn (Builder $query, string $branchId) => $query->where('branch_id', $branchId))
+            ->when($filters['sbg'], fn (Builder $query, string $sbg) => $query->whereLike('sbg_number', "%{$sbg}%"))
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Filter arsip: rentang tanggal pengajuan, nomor pengajuan, PT, area, cabang, dan nomor SBG. Tanggal "s/d" yang lebih
+     * awal dari tanggal mulai ditukar otomatis.
+     *
+     * @return array{from: ?string, to: ?string, number: ?string, company_id: ?string, area_id: ?string, branch_id: ?string, sbg: ?string}
+     */
+    private function filters(Request $request): array
+    {
+        $data = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'number' => ['nullable', 'string', 'max:100'],
+            'company_id' => ['nullable', 'integer'],
+            'area_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer'],
+            'sbg' => ['nullable', 'string', 'max:100'],
+        ], [
+            'from.date_format' => 'Tanggal mulai tidak valid.',
+            'to.date_format' => 'Tanggal sampai dengan tidak valid.',
+        ]);
+
+        if (isset($data['from'], $data['to']) && $data['to'] < $data['from']) {
+            [$data['from'], $data['to']] = [$data['to'], $data['from']];
+        }
+
+        return collect(['from', 'to', 'number', 'company_id', 'area_id', 'branch_id', 'sbg'])
+            ->mapWithKeys(fn (string $key) => [$key => isset($data[$key]) && $data[$key] !== '' ? (string) $data[$key] : null])
+            ->all();
+    }
+
+    /**
+     * Pilihan PT, area, dan cabang untuk filter, terbatas pada cakupan akses pengguna: user dengan satu cabang hanya melihat
+     * cabang itu (beserta area dan PT-nya), Area Manager hanya areanya.
+     *
+     * @return array{companies: array<int, array{id: string, name: string}>, areas: array<int, array{id: string, companyId: string, name: string}>, branches: array<int, array{id: string, companyId: string, areaId: string, name: string}>}
+     */
+    private function scopeOptions(User $user): array
+    {
+        $branches = Branch::query()->visibleTo($user)->orderBy('name')->get(['id', 'company_id', 'area_id', 'name']);
+
+        return [
+            'companies' => Company::query()->whereIn('id', $branches->pluck('company_id')->unique())->orderBy('name')->get(['id', 'name'])
+                ->map(fn (Company $company) => ['id' => (string) $company->id, 'name' => $company->name])->all(),
+            'areas' => Area::query()->whereIn('id', $branches->pluck('area_id')->filter()->unique())->orderBy('name')->get(['id', 'company_id', 'name'])
+                ->map(fn (Area $area) => ['id' => (string) $area->id, 'companyId' => (string) $area->company_id, 'name' => $area->name])->all(),
+            'branches' => $branches->map(fn (Branch $branch) => [
+                'id' => (string) $branch->id,
+                'companyId' => (string) $branch->company_id,
+                'areaId' => (string) $branch->area_id,
+                'name' => $branch->name,
+            ])->all(),
+        ];
     }
 
     public function download(Request $request, Submission $submission): StreamedResponse
