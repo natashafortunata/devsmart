@@ -307,10 +307,9 @@ class SubmissionWorkflowTest extends TestCase
                 ->has('submissions.data', 2)
                 ->where('submissions.data.0.number', 'DEV/2612/TES/001')
                 ->where('submissions.data.0.submitted', '01-12-2026 10:15:00')
-                ->where('submissions.data.0.finished', '02-12-2026 09:00:00')
-                ->where('submissions.data.0.company', $jeneponto->company->name)
-                ->where('submissions.data.0.area', $jeneponto->area->name)
                 ->where('submissions.data.0.branch', $jeneponto->name)
+                // Tabel layar hanya menampilkan cabang; PT, area, dan tanggal selesai cukup di Excel.
+                ->missing('submissions.data.0.company')->missing('submissions.data.0.area')->missing('submissions.data.0.finished')
                 ->where('exportUrl', route('archive.export')));
 
         // Area Manager hanya melihat cabang di areanya; Admin melihat semua PT.
@@ -336,7 +335,7 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertTrue($zip->open($response->getFile()->getPathname()));
         $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
         $zip->close();
-        foreach (['Tanggal Pengajuan', 'Nama PT', 'Nama Area', 'Nama Cabang', 'Nomor Pengajuan', 'Nama Nasabah', 'Tanggal Selesai', 'Nomor SBG', 'Jumlah Unduhan', 'DEV/2612/TES/001', '01-12-2026 10:15:00', 'SBG-JNP-0142', $jeneponto->name] as $text) {
+        foreach (['Tanggal Pengajuan', 'Nama PT', 'Nama Area', 'Nama Cabang', 'Nomor Pengajuan', 'Nama Nasabah', 'Tanggal Selesai', 'Nomor SBG', 'Jumlah Unduhan', 'DEV/2612/TES/001', '01-12-2026 10:15:00', '02-12-2026 09:00:00', 'SBG-JNP-0142', $jeneponto->name, $jeneponto->company->name, $jeneponto->area->name] as $text) {
             $this->assertStringContainsString($text, $sheet);
         }
         $this->assertStringNotContainsString('DEV/2611/TES/002', $sheet);

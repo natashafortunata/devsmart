@@ -153,11 +153,9 @@ export default function ArchiveIndex({ submissions, filters, companies, areas, b
                                 {!submission.isApproved && <StatusBadge status={submission.status} />}
                             </div>
                             <p className="mt-1 font-medium text-slate-800">{submission.customer}</p>
+                            <p className="text-xs text-slate-500">{submission.branch}</p>
                             <p className="text-xs text-slate-500">
-                                {submission.company} · {submission.area} · {submission.branch}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                                Diajukan {submission.submitted} · selesai {submission.finished} · {submission.downloads} unduhan
+                                Diajukan {submission.submitted} · {submission.downloads} unduhan
                             </p>
                             <div className="mt-2 flex items-center justify-between gap-3">
                                 <SbgCell submission={submission} empty={null} />
@@ -174,12 +172,9 @@ export default function ArchiveIndex({ submissions, filters, companies, areas, b
                         <thead>
                             <tr>
                                 <th>Tanggal pengajuan</th>
-                                <th>Nama PT</th>
-                                <th>Nama area</th>
                                 <th>Nama cabang</th>
                                 <th>Nomor pengajuan</th>
                                 <th>Nama nasabah</th>
-                                <th>Tanggal selesai</th>
                                 <th>Nomor SBG</th>
                                 <th>Jumlah unduhan</th>
                                 <th />
@@ -188,7 +183,7 @@ export default function ArchiveIndex({ submissions, filters, companies, areas, b
                         <tbody className="divide-y divide-slate-100">
                             {submissions.data.length === 0 && (
                                 <tr>
-                                    <td colSpan={10} className="py-14 text-center text-sm text-slate-500">
+                                    <td colSpan={7} className="py-14 text-center text-sm text-slate-500">
                                         Tidak ada arsip yang cocok dengan filter.
                                     </td>
                                 </tr>
@@ -196,8 +191,6 @@ export default function ArchiveIndex({ submissions, filters, companies, areas, b
                             {submissions.data.map((submission) => (
                                 <tr key={submission.id} className="hover:bg-slate-50">
                                     <td className="text-xs whitespace-nowrap text-slate-600">{submission.submitted}</td>
-                                    <td className="min-w-40">{submission.company}</td>
-                                    <td className="whitespace-nowrap">{submission.area}</td>
                                     <td className="whitespace-nowrap">{submission.branch}</td>
                                     <td className="font-semibold whitespace-nowrap">
                                         <NumberLink submission={submission} className="text-brand-700 hover:underline" />
@@ -211,7 +204,6 @@ export default function ArchiveIndex({ submissions, filters, companies, areas, b
                                         {submission.customer}
                                         <p className="text-xs text-slate-500">{submission.perihal}</p>
                                     </td>
-                                    <td className="text-xs whitespace-nowrap text-slate-600">{submission.finished}</td>
                                     <td className="whitespace-nowrap">
                                         <SbgCell submission={submission} empty={<span className="text-xs text-slate-400">-</span>} />
                                     </td>
