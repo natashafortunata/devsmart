@@ -297,17 +297,19 @@ class SubmissionWorkflowTest extends TestCase
         $rejected->forceFill(['status' => SubmissionStatus::Ditolak, 'number' => 'DEV/2611/TES/002', 'submitted_at' => '2026-11-01 08:00:00', 'finished_at' => '2026-11-03 08:00:00'])->save();
         $teller = $this->user('teller.jnp');
         $jeneponto = $teller->branch;
+        $jeneponto->update(['name' => 'Cabang Jeneponto']);
+        $jeneponto->area->update(['name' => 'Area GHTS Jeneponto']);
 
         // User satu cabang hanya melihat cabang itu, area, dan PT-nya di pilihan filter.
         $this->actingAs($teller)->get(route('archive.index'))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Archive/Index')
                 ->has('companies', 1)->where('companies.0.name', $jeneponto->company->name)
-                ->has('areas', 1)->where('areas.0.name', $jeneponto->area->name)
+                ->has('areas', 1)->where('areas.0.name', 'GHTS Jeneponto')
                 ->has('branches', 1)->where('branches.0.id', (string) $jeneponto->id)
                 ->has('submissions.data', 2)
                 ->where('submissions.data.0.number', 'DEV/2612/TES/001')
                 ->where('submissions.data.0.submitted', '01-12-2026 10:15:00')
-                ->where('submissions.data.0.branch', $jeneponto->name)
+                ->where('submissions.data.0.branch', 'Jeneponto')->where('branches.0.name', 'Jeneponto')
                 // Tabel layar hanya menampilkan cabang; PT, area, dan tanggal selesai cukup di Excel.
                 ->missing('submissions.data.0.company')->missing('submissions.data.0.area')->missing('submissions.data.0.finished')
                 ->where('exportUrl', route('archive.export')));
@@ -335,10 +337,13 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertTrue($zip->open($response->getFile()->getPathname()));
         $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
         $zip->close();
-        foreach (['Tanggal Pengajuan', 'Nama PT', 'Nama Area', 'Nama Cabang', 'Nomor Pengajuan', 'Nama Nasabah', 'Tanggal Selesai', 'Nomor SBG', 'Jumlah Unduhan', 'DEV/2612/TES/001', '01-12-2026 10:15:00', '02-12-2026 09:00:00', 'SBG-JNP-0142', $jeneponto->name, $jeneponto->company->name, $jeneponto->area->name] as $text) {
+        foreach (['Tanggal Pengajuan', 'Nama PT', 'Nama Area', 'Nama Cabang', 'Nomor Pengajuan', 'Nama Nasabah', 'Tanggal Selesai', 'Nomor SBG', 'Jumlah Unduhan', 'DEV/2612/TES/001', '01-12-2026 10:15:00', '02-12-2026 09:00:00', 'SBG-JNP-0142', 'Jeneponto', 'GHTS Jeneponto', $jeneponto->company->name] as $text) {
             $this->assertStringContainsString($text, $sheet);
         }
         $this->assertStringNotContainsString('DEV/2611/TES/002', $sheet);
+        // Kata "Area" dan "Cabang" tidak diulang di isi kolom Nama Area dan Nama Cabang.
+        $this->assertStringNotContainsString('Cabang Jeneponto', $sheet);
+        $this->assertStringNotContainsString('Area GHTS Jeneponto', $sheet);
 
         $this->actingAs($this->user('admin'))->get(route('archive.export'))->assertOk()->assertDownload('arsip-semua.xlsx');
     }

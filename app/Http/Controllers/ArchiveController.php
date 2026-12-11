@@ -41,7 +41,7 @@ class ArchiveController extends Controller
                 'number' => $submission->number,
                 'customer' => $submission->customer_name,
                 'perihal' => $submission->perihal(),
-                'branch' => $submission->branch->name,
+                'branch' => self::shortName($submission->branch->name),
                 'status' => InertiaProps::status($submission->status),
                 'isApproved' => $submission->status === SubmissionStatus::Disetujui,
                 'sbgNumber' => $submission->sbg_number,
@@ -75,8 +75,8 @@ class ArchiveController extends Controller
                     ++$number,
                     $submission->submitted_at?->format('d-m-Y H:i:s') ?? '',
                     $submission->company->name,
-                    $submission->branch->area?->name ?? '',
-                    $submission->branch->name,
+                    self::shortName($submission->branch->area?->name ?? ''),
+                    self::shortName($submission->branch->name),
                     $submission->number,
                     $submission->customer_name,
                     $submission->finished_at?->format('d-m-Y H:i:s') ?? '',
@@ -174,14 +174,23 @@ class ArchiveController extends Controller
             'companies' => Company::query()->whereIn('id', $branches->pluck('company_id')->unique())->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Company $company) => ['id' => (string) $company->id, 'name' => $company->name])->all(),
             'areas' => Area::query()->whereIn('id', $branches->pluck('area_id')->filter()->unique())->orderBy('name')->get(['id', 'company_id', 'name'])
-                ->map(fn (Area $area) => ['id' => (string) $area->id, 'companyId' => (string) $area->company_id, 'name' => $area->name])->all(),
+                ->map(fn (Area $area) => ['id' => (string) $area->id, 'companyId' => (string) $area->company_id, 'name' => self::shortName($area->name)])->all(),
             'branches' => $branches->map(fn (Branch $branch) => [
                 'id' => (string) $branch->id,
                 'companyId' => (string) $branch->company_id,
                 'areaId' => (string) $branch->area_id,
-                'name' => $branch->name,
+                'name' => self::shortName($branch->name),
             ])->all(),
         ];
+    }
+
+    /**
+     * Nama area/cabang tanpa awalan "Area" atau "Cabang" (mis. "Cabang Jeneponto" menjadi "Jeneponto"), karena judul kolom
+     * sudah menyebutkannya.
+     */
+    private static function shortName(string $name): string
+    {
+        return preg_replace('/^(area|cabang)\s+/i', '', trim($name)) ?: $name;
     }
 
     public function download(Request $request, Submission $submission): StreamedResponse
