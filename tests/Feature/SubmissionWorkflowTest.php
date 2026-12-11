@@ -331,6 +331,12 @@ class SubmissionWorkflowTest extends TestCase
         $filtered(['company_id' => $jeneponto->company_id, 'area_id' => $jeneponto->area_id, 'branch_id' => $jeneponto->id])->assertInertia(fn (Assert $page) => $page->has('submissions.data', 2));
         $filtered(['branch_id' => $jeneponto->id + 1000])->assertInertia(fn (Assert $page) => $page->has('submissions.data', 0));
 
+        // Tanggal setelah hari ini tidak dapat dipilih (max di kalender) dan ditolak server.
+        $filtered([])->assertInertia(fn (Assert $page) => $page->where('today', today()->toDateString()));
+        $this->actingAs($teller)->from(route('archive.index'))->get(route('archive.index', ['to' => today()->addDay()->toDateString()]))
+            ->assertRedirect(route('archive.index'))->assertSessionHasErrors(['to' => 'Tanggal sampai dengan tidak boleh melewati hari ini.']);
+        $this->actingAs($teller)->get(route('archive.export', ['from' => today()->addDay()->toDateString()]))->assertSessionHasErrors('from');
+
         $response = $this->actingAs($teller)->get(route('archive.export', ['from' => '2026-11-15']));
         $response->assertOk()->assertDownload('arsip-20261115-dst.xlsx');
         $zip = new \ZipArchive;

@@ -56,6 +56,7 @@ class ArchiveController extends Controller
             'companies' => $scope['companies'],
             'areas' => $scope['areas'],
             'branches' => $scope['branches'],
+            'today' => today()->toDateString(),
             'exportUrl' => route('archive.export', array_filter($filters, fn ($value) => $value !== null)),
         ]);
     }
@@ -139,8 +140,8 @@ class ArchiveController extends Controller
     private function filters(Request $request): array
     {
         $data = $request->validate([
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d'],
+            'from' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'number' => ['nullable', 'string', 'max:100'],
             'company_id' => ['nullable', 'integer'],
             'area_id' => ['nullable', 'integer'],
@@ -149,6 +150,8 @@ class ArchiveController extends Controller
         ], [
             'from.date_format' => 'Tanggal mulai tidak valid.',
             'to.date_format' => 'Tanggal sampai dengan tidak valid.',
+            'from.before_or_equal' => 'Tanggal mulai tidak boleh melewati hari ini.',
+            'to.before_or_equal' => 'Tanggal sampai dengan tidak boleh melewati hari ini.',
         ]);
 
         if (isset($data['from'], $data['to']) && $data['to'] < $data['from']) {

@@ -1,1 +1,0 @@
-import{t as e}from"./app-aS_RVg71.js";var t=e();function n({active:e}){return e?(0,t.jsx)(`span`,{className:`badge bg-emerald-50 text-emerald-700 ring-emerald-300`,children:`Aktif`}):(0,t.jsx)(`span`,{className:`badge bg-slate-100 text-slate-500 ring-slate-300`,children:`Nonaktif`})}export{n as t};

@@ -36,6 +36,7 @@ class AuditLogController extends Controller
             'filters' => array_map(fn ($value) => (string) $value, $filters),
             'period' => $this->periodLabel($filters),
             'actions' => collect(AuditAction::cases())->map(fn (AuditAction $action) => ['value' => $action->value, 'label' => $action->label()])->all(),
+            'today' => today()->toDateString(),
             'exportUrl' => route('master.audit.export', ['from' => $filters['from'] ?? '', 'to' => $filters['to'] ?? ''] + $request->except(['from', 'to', 'page'])),
         ]);
     }
@@ -94,14 +95,16 @@ class AuditLogController extends Controller
     private function filters(Request $request): array
     {
         $data = $request->validate([
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d'],
+            'from' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'username' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:255'],
             'action' => ['nullable', 'in:'.implode(',', array_column(AuditAction::cases(), 'value'))],
         ], [
             'from.date_format' => 'Tanggal mulai tidak valid.',
             'to.date_format' => 'Tanggal sampai dengan tidak valid.',
+            'from.before_or_equal' => 'Tanggal mulai tidak boleh melewati hari ini.',
+            'to.before_or_equal' => 'Tanggal sampai dengan tidak boleh melewati hari ini.',
         ]);
 
         // Tanggal "s/d" yang lebih awal dari tanggal mulai ditukar otomatis.

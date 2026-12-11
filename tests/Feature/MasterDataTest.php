@@ -405,7 +405,9 @@ class MasterDataTest extends TestCase
         $this->actingAs($admin)->get(route('master.audit.index'))->assertOk()
             ->assertSee('Mengubah data Master Cabang')->assertSee('name: Lama')->assertSee('name: Baru')->assertSee('10.0.0.8')
             ->assertDontSee('Membuka menu Arsip')
-            ->assertInertia(fn (Assert $page) => $page->where('exportUrl', route('master.audit.export', ['from' => now()->toDateString(), 'to' => ''])));
+            ->assertInertia(fn (Assert $page) => $page->where('exportUrl', route('master.audit.export', ['from' => now()->toDateString(), 'to' => '']))->where('today', today()->toDateString()));
+        $this->actingAs($admin)->from(route('master.audit.index'))->get(route('master.audit.index', ['from' => today()->addDay()->toDateString(), 'to' => '']))
+            ->assertRedirect(route('master.audit.index'))->assertSessionHasErrors(['from' => 'Tanggal mulai tidak boleh melewati hari ini.']);
 
         $this->actingAs($admin)->get(route('master.audit.index', ['from' => now()->subDay()->toDateString(), 'to' => now()->subDay()->toDateString()]))->assertOk()
             ->assertSee('Membuka menu Arsip')->assertDontSee('Mengubah data Master Cabang');

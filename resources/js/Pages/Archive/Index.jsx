@@ -61,7 +61,7 @@ function ScopeSelect({ label, value, onChange, options, allLabel }) {
     );
 }
 
-export default function ArchiveIndex({ submissions, filters, companies, areas, branches, exportUrl }) {
+export default function ArchiveIndex({ submissions, filters, companies, areas, branches, today, exportUrl }) {
     const { errors } = usePage().props;
     const [form, setForm] = useState(filters);
     const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -101,9 +101,9 @@ export default function ArchiveIndex({ submissions, filters, companies, areas, b
                         <span className="form-label sm:mb-0 sm:pt-2.5">Tanggal pengajuan</span>
                         <div>
                             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                                <input type="date" value={form.from} onChange={set('from')} aria-label="Tanggal pengajuan mulai" className="form-input sm:w-48" />
+                                <input type="date" max={today} value={form.from} onChange={set('from')} aria-label="Tanggal pengajuan mulai" className="form-input sm:w-48" />
                                 <span className="text-sm text-slate-500">s/d</span>
-                                <input type="date" value={form.to} onChange={set('to')} aria-label="Tanggal pengajuan sampai dengan" className="form-input sm:w-48" />
+                                <input type="date" max={today} value={form.to} onChange={set('to')} aria-label="Tanggal pengajuan sampai dengan" className="form-input sm:w-48" />
                             </div>
                             {errors.from && <p className="mt-1 text-xs font-medium text-rose-600">{errors.from}</p>}
                             {errors.to && <p className="mt-1 text-xs font-medium text-rose-600">{errors.to}</p>}
