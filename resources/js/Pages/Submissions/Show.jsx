@@ -485,42 +485,11 @@ export default function SubmissionShow({ submission, route, actionableStep, miss
                 {isTeller && submission.isEditable && <p className="mt-4 rounded-2xl bg-brand-50 p-3 text-sm text-brand-800">Teller hanya dapat membuat dan mengubah draf. Kepala Cabang yang memeriksa dan mengajukan.</p>}
             </div>
 
-            {/* Panel keputusan approver */}
+            {/* Approver membaca isi pengajuan dulu; tombol keputusan sengaja diletakkan di bagian bawah halaman. */}
             {actionableStep && (
-                <div className="card mt-6 border-amber-300 bg-amber-50/60 p-5 sm:p-6">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                        <div>
-                            <p className="text-sm font-semibold text-amber-800">Menunggu keputusan Anda sebagai {actionableStep.role}</p>
-                            <p className="mt-1 text-sm text-slate-600">Setujui dengan tanda tangan tersimpan dan kata sandi. Kembalikan untuk revisi dan Tolak tidak memerlukan kata sandi.</p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            <NoteModal
-                                action={actionableStep.returnUrl}
-                                title="Kembalikan untuk revisi"
-                                button="Kembalikan"
-                                buttonClass="btn btn-warning"
-                                label="Catatan revisi untuk cabang"
-                                description="Pengajuan kembali ke Kepala Cabang. Setelah diajukan ulang, approval dimulai lagi dari level 1."
-                            />
-                            <NoteModal action={actionableStep.rejectUrl} title="Tolak pengajuan" button="Tolak" buttonClass="btn btn-danger" label="Alasan penolakan" description="Penolakan menghentikan pengajuan dan langsung diarsipkan." />
-                            <SignatureModal
-                                action={actionableStep.approveUrl}
-                                title="Setujui pengajuan"
-                                button="Setujui"
-                                buttonClass="btn btn-success"
-                                signature={signature}
-                                description="Tanda tangan tersimpan di profil Anda, barcode/QR, dan timestamp dicetak pada kolom persetujuan."
-                            >
-                                <div>
-                                    <label className="form-label" htmlFor="approval-note">
-                                        Catatan persetujuan (opsional)
-                                    </label>
-                                    <textarea id="approval-note" name="note" rows={2} className="form-input" />
-                                </div>
-                            </SignatureModal>
-                        </div>
-                    </div>
-                </div>
+                <p className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/60 px-4 py-3 text-sm text-amber-800">
+                    Pengajuan ini menunggu keputusan Anda sebagai {actionableStep.role}. Baca detail, lampiran, dan rute approval terlebih dahulu; tombol <strong>Setujui</strong>, <strong>Kembalikan</strong>, dan <strong>Tolak</strong> ada di bagian bawah halaman.
+                </p>
             )}
 
             {route && <RouteCard route={route} />}
@@ -576,6 +545,44 @@ export default function SubmissionShow({ submission, route, actionableStep, miss
                     {submission.wetSignature && <WetSignatureCard wet={submission.wetSignature} isAdmin={isAdmin} />}
                 </div>
             </div>
+
+            {/* Panel keputusan approver: di bawah isi pengajuan agar dibaca terlebih dahulu. */}
+            {actionableStep && (
+                <div className="card mt-6 border-amber-300 bg-amber-50/60 p-5 sm:p-6">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                        <div>
+                            <p className="text-sm font-semibold text-amber-800">Menunggu keputusan Anda sebagai {actionableStep.role}</p>
+                            <p className="mt-1 text-sm text-slate-600">Setujui dengan tanda tangan tersimpan dan kata sandi. Kembalikan untuk revisi dan Tolak tidak memerlukan kata sandi.</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <NoteModal
+                                action={actionableStep.returnUrl}
+                                title="Kembalikan untuk revisi"
+                                button="Kembalikan"
+                                buttonClass="btn btn-warning"
+                                label="Catatan revisi untuk cabang"
+                                description="Pengajuan kembali ke Kepala Cabang. Setelah diajukan ulang, approval dimulai lagi dari level 1."
+                            />
+                            <NoteModal action={actionableStep.rejectUrl} title="Tolak pengajuan" button="Tolak" buttonClass="btn btn-danger" label="Alasan penolakan" description="Penolakan menghentikan pengajuan dan langsung diarsipkan." />
+                            <SignatureModal
+                                action={actionableStep.approveUrl}
+                                title="Setujui pengajuan"
+                                button="Setujui"
+                                buttonClass="btn btn-success"
+                                signature={signature}
+                                description="Tanda tangan tersimpan di profil Anda, barcode/QR, dan timestamp dicetak pada kolom persetujuan."
+                            >
+                                <div>
+                                    <label className="form-label" htmlFor="approval-note">
+                                        Catatan persetujuan (opsional)
+                                    </label>
+                                    <textarea id="approval-note" name="note" rows={2} className="form-input" />
+                                </div>
+                            </SignatureModal>
+                        </div>
+                    </div>
+                </div>
+            )}
         </AppLayout>
     );
 }

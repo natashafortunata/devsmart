@@ -76,6 +76,23 @@ class MobileLayoutTest extends TestCase
             ->assertSee('http://192.168.1.20:8000/storage/logos/ghts.png', false);
     }
 
+    public function test_approver_decision_buttons_come_after_the_submission_content(): void
+    {
+        // Approver membaca isi pengajuan (tab detail, lampiran, tanda tangan, riwayat, ringkasan) sebelum tombol keputusan.
+        $this->assertThat([
+            'menunggu keputusan Anda sebagai',
+            '<RouteCard route={route} />',
+            "{tab === 'detail' && <DetailTab",
+            "{tab === 'riwayat' && <HistoryTab",
+            'Ringkasan',
+            'Panel keputusan approver',
+            'action={actionableStep.returnUrl}',
+            'action={actionableStep.rejectUrl}',
+            'action={actionableStep.approveUrl}',
+            '</AppLayout>',
+        ], new SeeInOrder($this->page('Submissions/Show')));
+    }
+
     private function page(string $component): string
     {
         return (string) file_get_contents(resource_path('js/Pages/'.$component.'.jsx'));
