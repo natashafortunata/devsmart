@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Master Kategori Barang Jaminan. Batas LTV per kategori diatur di Master LTV.
  */
-#[Fillable(['name', 'requires_karat', 'is_precious_metal', 'sort_order', 'is_active'])]
+#[Fillable(['name', 'requires_karat', 'is_precious_metal', 'karat_from', 'karat_to', 'sort_order', 'is_active'])]
 class CollateralCategory extends Model
 {
     use RecordsAudit;
@@ -26,8 +26,26 @@ class CollateralCategory extends Model
         return [
             'requires_karat' => 'boolean',
             'is_precious_metal' => 'boolean',
+            'karat_from' => 'integer',
+            'karat_to' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Rentang karatase yang boleh diinput untuk kategori ini: logam mulia selalu 24; selain itu batas kategori, bawaan 1 sampai karat maksimal.
+     *
+     * @return array{0: int, 1: int}
+     */
+    public function karatRange(): array
+    {
+        $maxKarat = (int) config('smart.max_karat');
+
+        if ($this->is_precious_metal) {
+            return [self::PRECIOUS_METAL_KARAT, self::PRECIOUS_METAL_KARAT];
+        }
+
+        return [$this->karat_from ?: 1, min($this->karat_to ?: $maxKarat, $maxKarat)];
     }
 
     /**

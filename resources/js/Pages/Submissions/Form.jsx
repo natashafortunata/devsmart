@@ -17,7 +17,17 @@ export default function SubmissionForm(props) {
 
     const preciousMetalIds = useMemo(() => categories.filter((category) => category.isPreciousMetal).map((category) => category.id), [categories]);
     const isPreciousMetal = (item) => preciousMetalIds.includes(String(item.collateral_category_id));
-    const applyCategoryKarat = (item) => (isPreciousMetal(item) ? { ...item, karat: preciousMetalKarat, max_karat: preciousMetalKarat } : item);
+    // Rentang karatase per kategori (Master Kategori): LM tetap 24; perhiasan non produk Hartadinata 16-23 karat 16-24, di bawah 16 karat 6-16; lainnya 1-24.
+    const karatRange = (item) => categories.find((category) => category.id === String(item.collateral_category_id))?.karatRange ?? [1, maxKarat];
+    // Karat maksimal selalu bawaan (24) dan tidak dapat diubah; karatase di luar rentang kategori baru dikosongkan.
+    const applyCategoryKarat = (item) => {
+        if (isPreciousMetal(item)) {
+            return { ...item, karat: preciousMetalKarat, max_karat: maxKarat };
+        }
+        const [from, to] = karatRange(item);
+        const karat = Number(item.karat);
+        return { ...item, max_karat: maxKarat, karat: item.karat !== '' && (karat < from || karat > to) ? '' : item.karat };
+    };
     const blankCollateral = () => ({ collateral_category_id: '', description: '', quantity: 1, unit: 'pcs', karat: '', max_karat: maxKarat, gross_weight: '', net_weight: '' });
 
     const [data, setData] = useState(() => ({ ...initial }));
@@ -294,13 +304,14 @@ export default function SubmissionForm(props) {
                                                 </label>
                                                 <input
                                                     type="number"
-                                                    min="1"
-                                                    max={item.max_karat || maxKarat}
+                                                    min={karatRange(item)[0]}
+                                                    max={karatRange(item)[1]}
                                                     step="1"
                                                     id={`collateral_karat_${index}`}
                                                     value={item.karat}
                                                     onChange={(event) => updateCollateral(index, 'karat', event.target.value)}
-                                                    placeholder="mis. 21"
+                                                    placeholder={`${karatRange(item)[0]}–${karatRange(item)[1]}`}
+                                                    title={`Karatase ${karatRange(item)[0]} sampai ${karatRange(item)[1]} karat`}
                                                     className={cx('form-input', readOnlyClass(item))}
                                                     readOnly={isPreciousMetal(item)}
                                                     required
@@ -310,7 +321,7 @@ export default function SubmissionForm(props) {
                                                 <label className="form-label" htmlFor={`collateral_max_karat_${index}`}>
                                                     Karat maks.
                                                 </label>
-                                                <input type="number" min="1" max="99" step="1" id={`collateral_max_karat_${index}`} value={item.max_karat} onChange={(event) => updateCollateral(index, 'max_karat', event.target.value)} className={cx('form-input', readOnlyClass(item))} readOnly={isPreciousMetal(item)} />
+                                                <input type="number" id={`collateral_max_karat_${index}`} value={maxKarat} className="form-input bg-slate-50 text-slate-500" disabled title={`Karat maksimal tetap ${maxKarat} karat`} />
                                             </div>
                                             <div className="sm:col-span-2">
                                                 <label className="form-label" htmlFor={`collateral_gross_${index}`}>
@@ -345,7 +356,7 @@ export default function SubmissionForm(props) {
                                     Total taksiran <span className="font-semibold text-slate-900">{formatRupiah(totalAppraisal)}</span>
                                 </span>
                             </div>
-                            <p className="mt-2 text-xs text-slate-500">Rumus: (karat / karat maksimal) × STLE × berat bersih. Karat maksimal bawaan {maxKarat} karat. Total taksiran = jumlah taksiran semua barang.</p>
+                            <p className="mt-2 text-xs text-slate-500">Rumus: (karat / karat maksimal) × STLE × berat bersih. Karat maksimal tetap {maxKarat} karat. Karatase dibatasi sesuai kategori (rentangnya tertera di kolom Karatase). Total taksiran = jumlah taksiran semua barang.</p>
                             {!stle && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">STLE perusahaan ini belum diatur di Master STLE, sehingga taksiran belum dapat dihitung. Hubungi Admin.</p>}
                             {errors.stle && <p className="form-error">{errors.stle}</p>}
                         </section>

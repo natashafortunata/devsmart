@@ -354,6 +354,57 @@ class SubmissionWorkflowTest extends TestCase
         $this->actingAs($this->user('admin'))->get(route('archive.export'))->assertOk()->assertDownload('arsip-semua.xlsx');
     }
 
+    public function test_karat_is_limited_by_collateral_category_and_max_karat_is_fixed(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+        $category = fn (int $order) => CollateralCategory::where('sort_order', $order)->value('id');
+        $payload = fn (int $categoryId, int|string $karat, int $maxKarat = 24) => [
+            'transaction_type' => 'perpanjangan',
+            'product_id' => Product::where('code', 'REG')->value('id'),
+            'collaterals' => [[
+                'collateral_category_id' => $categoryId,
+                'karat' => $karat,
+                'max_karat' => $maxKarat,
+                'quantity' => 1,
+                'unit' => 'pcs',
+                'gross_weight' => 8.51,
+                'net_weight' => 8.21,
+                'description' => 'Gelang',
+            ]],
+            'customer_name' => 'NASABAH KARAT',
+            'disbursement' => 5_000_000,
+            'deviation_types' => ['ltv'],
+            'ltv_requested' => 95,
+            'reasons' => ['Nasabah lama.'],
+        ];
+
+        $this->actingAs($kacab)->get(route('submissions.create'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('categories.0.karatRange', [24, 24])
+                ->where('categories.3.karatRange', [1, 24])
+                ->where('categories.4.karatRange', [16, 24])
+                ->where('categories.5.karatRange', [6, 16]));
+
+        // Perhiasan non produk Hartadinata 16-23 karat: 16-24; di bawah 16 karat: 6-16; lainnya maksimal 24.
+        foreach ([[5, 15, '16 sampai 24'], [5, 25, null], [6, 17, '6 sampai 16'], [6, 5, '6 sampai 16'], [4, 25, null]] as [$order, $karat, $range]) {
+            $response = $this->actingAs($kacab)->from(route('submissions.create'))->post(route('submissions.store'), $payload($category($order), $karat))
+                ->assertRedirect(route('submissions.create'))
+                ->assertSessionHasErrors('collaterals.0.karat');
+            if ($range !== null) {
+                $response->assertSessionHasErrors(['collaterals.0.karat' => "Karatase barang jaminan ke-1 untuk kategori ini harus {$range} karat."]);
+            }
+        }
+        $this->assertSame(0, Submission::where('customer_name', 'NASABAH KARAT')->count());
+
+        // Batas rentang diterima; karat maksimal yang dikirim selain 24 tetap disimpan 24.
+        foreach ([[5, 16], [5, 24], [6, 6], [6, 16]] as [$order, $karat]) {
+            $this->actingAs($kacab)->post(route('submissions.store'), $payload($category($order), $karat, 22))->assertSessionHasNoErrors();
+        }
+        $saved = Submission::where('customer_name', 'NASABAH KARAT')->with('collaterals')->get()->flatMap->collaterals;
+        $this->assertCount(4, $saved);
+        $this->assertSame([24], $saved->pluck('max_karat')->map(fn ($value) => (int) $value)->unique()->values()->all());
+    }
+
     public function test_draft_cannot_be_saved_without_a_reason(): void
     {
         $kacab = $this->user('kacab.jnp');

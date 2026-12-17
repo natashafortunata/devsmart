@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CollateralCategory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,6 +26,9 @@ class CollateralCategoryController extends Controller
                 'sortOrder' => $category->sort_order,
                 'name' => $category->name,
                 'isPreciousMetal' => (bool) $category->is_precious_metal,
+                'karatFrom' => $category->karat_from,
+                'karatTo' => $category->karat_to,
+                'karatRange' => $category->karatRange(),
                 'isActive' => (bool) $category->is_active,
                 'ltvCount' => $category->ltv_limits_count,
                 'ltvUrl' => route('master.deviation.index', 'ltv').'#grup-'.$category->id,
@@ -34,6 +38,7 @@ class CollateralCategoryController extends Controller
             ])->all(),
             'nextOrder' => ($categories->max('sort_order') ?? 0) + 1,
             'preciousMetalKarat' => CollateralCategory::PRECIOUS_METAL_KARAT,
+            'maxKarat' => (int) config('smart.max_karat'),
             'canEdit' => $request->user()->can('menu', ['kategori_jaminan', 'edit']),
             'storeUrl' => route('master.categories.store'),
         ]);
@@ -65,14 +70,29 @@ class CollateralCategoryController extends Controller
 
     /**
      * Karat diisi untuk setiap barang (dipakai rumus taksiran), kecuali kategori logam mulia yang karatasenya tetap 24 karat.
+     * Batas karatase (mulai dan sampai) membatasi input karatase di formulir; kosong berarti 1 sampai karat maksimal.
      *
-     * @return array{name: string, sort_order: int, is_precious_metal: bool}
+     * @return array{name: string, sort_order: int, karat_from: ?int, karat_to: ?int, is_precious_metal: bool}
      */
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sort_order' => ['required', 'integer', 'min:1', 'max:999'],
-        ], [], ['name' => 'nama kategori', 'sort_order' => 'nomor urut']) + ['is_precious_metal' => $request->boolean('is_precious_metal')];
+            'karat_from' => ['nullable', 'integer', 'min:1', 'max:'.config('smart.max_karat')],
+            'karat_to' => ['nullable', 'integer', 'min:1', 'max:'.config('smart.max_karat')],
+        ], [], ['name' => 'nama kategori', 'sort_order' => 'nomor urut', 'karat_from' => 'karatase mulai', 'karat_to' => 'karatase sampai']);
+
+        if (filled($data['karat_from'] ?? null) && filled($data['karat_to'] ?? null) && (int) $data['karat_to'] < (int) $data['karat_from']) {
+            throw ValidationException::withMessages(['karat_to' => 'Karatase sampai tidak boleh lebih kecil dari karatase mulai.']);
+        }
+
+        return [
+            'name' => $data['name'],
+            'sort_order' => (int) $data['sort_order'],
+            'karat_from' => filled($data['karat_from'] ?? null) ? (int) $data['karat_from'] : null,
+            'karat_to' => filled($data['karat_to'] ?? null) ? (int) $data['karat_to'] : null,
+            'is_precious_metal' => $request->boolean('is_precious_metal'),
+        ];
     }
 }

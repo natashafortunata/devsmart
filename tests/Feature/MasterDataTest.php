@@ -130,6 +130,20 @@ class MasterDataTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('preciousMetalKarat', 24)
                 ->where('categories', fn ($categories) => collect($categories)->firstWhere('name', 'LM Galeri 24')['isPreciousMetal'] === true));
 
+        // Batas karatase per kategori: kosong = 1-24; "sampai" tidak boleh lebih kecil dari "mulai" atau melebihi 24.
+        $this->assertSame([1, 24], $category->karatRange());
+        $this->assertSame([16, 24], CollateralCategory::where('sort_order', 5)->sole()->karatRange());
+        $this->assertSame([6, 16], CollateralCategory::where('sort_order', 6)->sole()->karatRange());
+        $this->actingAs($admin)->put(route('master.categories.update', $category), ['name' => 'Perhiasan emas putih', 'sort_order' => 7, 'karat_from' => 18, 'karat_to' => 10, 'is_active' => '1'])
+            ->assertSessionHasErrors(['karat_to' => 'Karatase sampai tidak boleh lebih kecil dari karatase mulai.']);
+        $this->actingAs($admin)->put(route('master.categories.update', $category), ['name' => 'Perhiasan emas putih', 'sort_order' => 7, 'karat_to' => 25, 'is_active' => '1'])
+            ->assertSessionHasErrors('karat_to');
+        $this->actingAs($admin)->put(route('master.categories.update', $category), ['name' => 'Perhiasan emas putih', 'sort_order' => 7, 'karat_from' => 10, 'karat_to' => 22, 'is_active' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame([10, 22], $category->fresh()->karatRange());
+        $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('maxKarat', 24)
+                ->where('categories', fn ($categories) => collect($categories)->firstWhere('name', 'Perhiasan emas putih')['karatRange'] === [10, 22]));
+
         $this->actingAs($admin)->get(route('master.products.index'))->assertOk()->assertSeeInOrder(['ELK', 'GSY', 'OPB', 'OPH', 'REG']);
         $this->actingAs($admin)->get(route('master.categories.index'))->assertOk()->assertSee('Perhiasan emas putih');
         $this->actingAs($admin)->get(route('master.deviation.index', 'pinjaman'))->assertSee('GSY · Gadai Syariah');

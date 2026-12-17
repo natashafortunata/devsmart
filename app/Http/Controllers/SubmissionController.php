@@ -469,7 +469,7 @@ class SubmissionController extends Controller
             'collaterals.*.description' => ['required', 'string', 'max:500'],
             'collaterals.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
             'collaterals.*.unit' => ['required', 'string', 'max:20'],
-            'collaterals.*.karat' => ['required', 'integer', 'min:1', 'max:99'],
+            'collaterals.*.karat' => ['required', 'integer', 'min:1', 'max:'.config('smart.max_karat')],
             'collaterals.*.max_karat' => ['nullable', 'integer', 'min:1', 'max:99'],
             'collaterals.*.gross_weight' => ['required', 'numeric', 'min:0.01', 'max:99999'],
             'collaterals.*.net_weight' => ['required', 'numeric', 'min:0.01', 'max:99999', 'lte:collaterals.*.gross_weight'],
@@ -520,22 +520,24 @@ class SubmissionController extends Controller
             'active_loans.*.amount' => 'nominal pinjaman aktif',
         ]);
 
-        // Kategori logam mulia (LM): karatase dan karat maksimal selalu 24, apa pun yang dikirim formulir.
-        $preciousMetalIds = CollateralCategory::where('is_precious_metal', true)->pluck('id')->all();
+        // Karat maksimal selalu 24 (tidak dapat diubah). Karatase dibatasi rentang kategori:
+        // logam mulia tetap 24, perhiasan non produk Hartadinata 16-23 karat 16-24, di bawah 16 karat 6-16, lainnya 1-24.
+        $categories = CollateralCategory::whereIn('id', collect($data['collaterals'])->pluck('collateral_category_id'))->get()->keyBy('id');
+        $karatOutOfRange = [];
         foreach ($data['collaterals'] as $index => $item) {
-            if (in_array((int) $item['collateral_category_id'], $preciousMetalIds, true)) {
+            $category = $categories->get((int) $item['collateral_category_id']);
+            [$karatFrom, $karatTo] = $category?->karatRange() ?? [1, (int) config('smart.max_karat')];
+            $data['collaterals'][$index]['max_karat'] = (int) config('smart.max_karat');
+
+            if ($category?->is_precious_metal) {
                 $data['collaterals'][$index]['karat'] = CollateralCategory::PRECIOUS_METAL_KARAT;
-                $data['collaterals'][$index]['max_karat'] = CollateralCategory::PRECIOUS_METAL_KARAT;
+            } elseif ((int) $item['karat'] < $karatFrom || (int) $item['karat'] > $karatTo) {
+                $karatOutOfRange["collaterals.{$index}.karat"] = 'Karatase barang jaminan ke-'.($index + 1)." untuk kategori ini harus {$karatFrom} sampai {$karatTo} karat.";
             }
         }
 
-        $karatAboveMax = collect($data['collaterals'])
-            ->filter(fn (array $item) => (int) $item['karat'] > (int) ($item['max_karat'] ?? config('smart.max_karat')))
-            ->keys()
-            ->mapWithKeys(fn (int|string $index) => ["collaterals.{$index}.karat" => 'Karat barang jaminan ke-'.((int) $index + 1).' tidak boleh melebihi karat maksimal.']);
-
-        if ($karatAboveMax->isNotEmpty()) {
-            throw ValidationException::withMessages($karatAboveMax->all());
+        if ($karatOutOfRange !== []) {
+            throw ValidationException::withMessages($karatOutOfRange);
         }
 
         // LTV dan rate yang tidak diisi (atau 0) memakai nilai normal di master deviasi.
@@ -651,7 +653,7 @@ class SubmissionController extends Controller
             'products' => Product::where('is_active', true)->orWhere('id', $submission->product_id)->orderBy('code')->get()
                 ->map(fn (Product $product) => ['id' => (string) $product->id, 'name' => $product->name])->all(),
             'categories' => CollateralCategory::where('is_active', true)->orWhereIn('id', $currentCategoryIds)->orderBy('sort_order')->orderBy('id')->get()
-                ->map(fn (CollateralCategory $category) => ['id' => (string) $category->id, 'name' => $category->name, 'isPreciousMetal' => (bool) $category->is_precious_metal])->all(),
+                ->map(fn (CollateralCategory $category) => ['id' => (string) $category->id, 'name' => $category->name, 'isPreciousMetal' => (bool) $category->is_precious_metal, 'karatRange' => $category->karatRange()])->all(),
             'units' => SubmissionCollateral::UNITS,
             'deviationChecklist' => collect(DeviationType::checklist())->map(fn (DeviationType $type) => [
                 'value' => $type->value,
