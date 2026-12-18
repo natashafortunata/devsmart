@@ -322,7 +322,7 @@ class MasterDataTest extends TestCase
             ->all();
 
         $this->assertSame([
-            'Master' => ['Perusahaan', 'Area', 'Cabang', 'Produk Gadai', 'Kategori Jaminan', 'Pinjaman', 'Sewa', 'LTV', 'Biaya Admin', 'STLE'],
+            'Master' => ['Perusahaan', 'Area', 'Cabang', 'Produk Gadai', 'Kategori Jaminan', 'Pinjaman', 'Sewa', 'LTV', 'Biaya Admin', 'STLE', 'HPS'],
             'Admin' => ['Pengguna', 'Peranan', 'Delegasi', 'Log Audit', 'Pengaturan Sistem'],
         ], $sidebar('admin'));
 

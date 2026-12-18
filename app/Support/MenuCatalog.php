@@ -36,6 +36,7 @@ class MenuCatalog
         'ltv' => ['label' => 'Master LTV', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
         'biaya_admin' => ['label' => 'Master Biaya Administrasi', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
         'stle' => ['label' => 'Master STLE', 'group' => 'Master deviasi', 'levels' => [self::VIEW, self::EDIT]],
+        'hps' => ['label' => 'Master HPS (Handphone & Laptop)', 'group' => 'Produk & jaminan', 'levels' => [self::VIEW, self::EDIT]],
         'delegasi' => ['label' => 'Delegasi', 'group' => 'Pengawasan', 'levels' => [self::VIEW, self::EDIT]],
         'log_audit' => ['label' => 'Log Audit', 'group' => 'Pengawasan', 'levels' => [self::VIEW]],
     ];

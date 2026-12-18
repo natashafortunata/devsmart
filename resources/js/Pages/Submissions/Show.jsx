@@ -88,7 +88,10 @@ function DetailTab({ submission, setTab }) {
                             {submission.collaterals.map((item, index) => (
                                 <tr key={item.id}>
                                     <td>{index + 1}</td>
-                                    <td className="font-medium text-slate-800">{item.description}</td>
+                                    <td className="font-medium text-slate-800">
+                                        {item.description}
+                                        {item.hpsPrice && <p className="text-xs font-normal text-slate-500">Harga HPS saat pengajuan {item.hpsPrice} per unit</p>}
+                                    </td>
                                     <td className="whitespace-nowrap">{item.quantity}</td>
                                     <td className="text-xs">{item.category}</td>
                                     <td>{item.karat}</td>

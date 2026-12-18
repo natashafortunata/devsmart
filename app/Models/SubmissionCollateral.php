@@ -9,8 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Satu barang jaminan dalam pengajuan; satu SBG boleh berisi beberapa barang jaminan (Surat Edaran 031).
  * Taksiran barang = (karat / karat maksimal) x STLE x berat bersih.
+ * Barang kategori HPS (Handphone/Laptop): taksiran = harga HPS saat pengajuan x jumlah.
  */
-#[Fillable(['submission_id', 'collateral_category_id', 'description', 'quantity', 'unit', 'karat', 'max_karat', 'gross_weight', 'net_weight', 'appraisal', 'sort_order'])]
+#[Fillable(['submission_id', 'collateral_category_id', 'market_price_id', 'unit_price', 'description', 'quantity', 'unit', 'karat', 'max_karat', 'gross_weight', 'net_weight', 'appraisal', 'sort_order'])]
 class SubmissionCollateral extends Model
 {
     /**
@@ -30,6 +31,7 @@ class SubmissionCollateral extends Model
             'gross_weight' => 'decimal:2',
             'net_weight' => 'decimal:2',
             'appraisal' => 'decimal:2',
+            'unit_price' => 'decimal:2',
         ];
     }
 
@@ -46,6 +48,10 @@ class SubmissionCollateral extends Model
      */
     public function weightLabel(): string
     {
+        if ($this->gross_weight === null && $this->net_weight === null) {
+            return '-';
+        }
+
         $format = fn ($value) => $value !== null ? number_format((float) $value, 2, ',', '.') : '-';
 
         return $format($this->gross_weight).' / '.$format($this->net_weight).' gr';
@@ -73,6 +79,14 @@ class SubmissionCollateral extends Model
     public function submission(): BelongsTo
     {
         return $this->belongsTo(Submission::class);
+    }
+
+    /**
+     * @return BelongsTo<MarketPrice, $this>
+     */
+    public function marketPrice(): BelongsTo
+    {
+        return $this->belongsTo(MarketPrice::class);
     }
 
     /**

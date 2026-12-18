@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\HpsType;
 use App\Models\Concerns\RecordsAudit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Master Kategori Barang Jaminan. Batas LTV per kategori diatur di Master LTV.
  */
-#[Fillable(['name', 'requires_karat', 'is_precious_metal', 'karat_from', 'karat_to', 'sort_order', 'is_active'])]
+#[Fillable(['name', 'requires_karat', 'is_precious_metal', 'karat_from', 'karat_to', 'hps_type', 'sort_order', 'is_active'])]
 class CollateralCategory extends Model
 {
     use RecordsAudit;
@@ -28,8 +29,17 @@ class CollateralCategory extends Model
             'is_precious_metal' => 'boolean',
             'karat_from' => 'integer',
             'karat_to' => 'integer',
+            'hps_type' => HpsType::class,
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Kategori elektronik (Handphone/Laptop) ditaksir dari Master HPS, tanpa uraian, karatase, dan berat.
+     */
+    public function usesHps(): bool
+    {
+        return $this->hps_type !== null;
     }
 
     /**

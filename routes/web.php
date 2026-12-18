@@ -13,6 +13,7 @@ use App\Http\Controllers\Master\CollateralCategoryController;
 use App\Http\Controllers\Master\CompanyController;
 use App\Http\Controllers\Master\DelegationController;
 use App\Http\Controllers\Master\DeviationMasterController;
+use App\Http\Controllers\Master\HpsController;
 use App\Http\Controllers\Master\ProductController;
 use App\Http\Controllers\Master\RoleController;
 use App\Http\Controllers\Master\SettingController;
@@ -113,6 +114,12 @@ Route::middleware('auth')->group(function () {
         Route::get('stle', [StleController::class, 'index'])->middleware('menu:stle,view')->name('stle.index');
         Route::post('stle', [StleController::class, 'store'])->middleware('menu:stle,edit')->name('stle.store');
         Route::delete('stle/{stle}', [StleController::class, 'destroy'])->middleware('menu:stle,edit')->name('stle.destroy');
+
+        Route::get('hps', [HpsController::class, 'index'])->middleware('menu:hps,view')->name('hps.index');
+        Route::whereIn('type', ['hp', 'laptop'])->group(function () {
+            Route::get('hps/{type}/format', [HpsController::class, 'template'])->middleware('menu:hps,view')->name('hps.template');
+            Route::post('hps/{type}/upload', [HpsController::class, 'upload'])->middleware('menu:hps,edit')->name('hps.upload');
+        });
 
         Route::get('delegasi', [DelegationController::class, 'index'])->middleware('menu:delegasi,view')->name('delegations.index');
         Route::post('delegasi', [DelegationController::class, 'store'])->middleware('menu:delegasi,edit')->name('delegations.store');

@@ -109,6 +109,7 @@ class HandleInertiaRequests extends Middleware
                 ['LTV', route('master.deviation.index', ['type' => 'ltv']), $request->is('master/deviasi/ltv*'), $user->can('menu', 'ltv')],
                 ['Biaya Admin', route('master.admin-fees.index'), $request->routeIs('master.admin-fees.*'), $user->can('menu', 'biaya_admin')],
                 ['STLE', route('master.stle.index'), $request->routeIs('master.stle.*'), $user->can('menu', 'stle')],
+                ['HPS', route('master.hps.index'), $request->routeIs('master.hps.*'), $user->can('menu', 'hps')],
             ],
             ($user->isAdmin() ? 'Admin' : 'Pengawasan') => [
                 ['Pengguna', route('master.users.index'), $request->routeIs('master.users.*'), $user->can('menu', 'pengguna')],

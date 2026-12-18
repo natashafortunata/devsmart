@@ -3,6 +3,7 @@
 namespace Tests\DemoSite;
 
 use App\Enums\AttachmentType;
+use App\Enums\HpsType;
 use App\Enums\SubmissionStatus;
 use App\Models\ApprovalStep;
 use App\Models\AppSetting;
@@ -10,6 +11,8 @@ use App\Models\CollateralCategory;
 use App\Models\Product;
 use App\Models\Submission;
 use App\Models\User;
+use App\Services\HpsImporter;
+use App\Support\XlsxWriter;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,7 +70,7 @@ class BuildDemoSiteTest extends TestCase
     /**
      * Halaman yang tidak dirender (unduhan, keluar, endpoint latar belakang).
      */
-    private const SKIPPED = '#^/(logout|sesi/|verifikasi/|lampiran/|notifikasi/|arsip/excel|arsip/\d+/(unduh|tanda-tangan-basah)|pengajuan/\d+/pdf|master/log-audit/excel)#';
+    private const SKIPPED = '#^/(logout|sesi/|verifikasi/|lampiran/|notifikasi/|arsip/excel|arsip/\d+/(unduh|tanda-tangan-basah)|pengajuan/\d+/pdf|master/log-audit/excel|master/hps/)#';
 
     private const MAX_PAGES_PER_ROLE = 90;
 
@@ -135,11 +138,39 @@ class BuildDemoSiteTest extends TestCase
     }
 
     /**
+     * Contoh Master HPS fiktif (Handphone dan Laptop), diunggah lewat importer yang sama dengan menu Master HPS.
+     */
+    private function sampleHps(): void
+    {
+        $rows = [
+            HpsType::Handphone->value => [
+                [1, 'ALL', 'SAMSUNG', 'GALAXY A15', 'SM-A155F', 8, 128, 1_650_000],
+                [2, 'ALL', 'SAMSUNG', 'GALAXY A55 5G', 'SM-A556E', 8, 256, 3_900_000],
+                [3, 'ALL', 'XIAOMI', 'REDMI NOTE 13', '-', 8, 256, 1_900_000],
+                [4, 'ALL', 'OPPO', 'RENO 11F 5G', 'CPH2603', 8, 256, 2_600_000],
+                [5, 'ALL', 'APPLE', 'IPHONE 13', 'IBOX', '-', 128, 5_200_000],
+            ],
+            HpsType::Laptop->value => [
+                [1, 'ALL', 'ASUS', 'VIVOBOOK 14', 'A1404ZA', 8, 512, 'SSD', 'INTEL UHD', 2023, 4_200_000],
+                [2, 'ALL', 'LENOVO', 'IDEAPAD SLIM 3', '15IAH8', 16, 512, 'SSD', 'INTEL UHD', 2024, 5_100_000],
+            ],
+        ];
+
+        foreach (HpsType::cases() as $type) {
+            $path = tempnam(sys_get_temp_dir(), 'demo-hps').'.xlsx';
+            XlsxWriter::write($path, 'HPS', array_keys($type->columns()), $rows[$type->value]);
+            app(HpsImporter::class)->import($type, new UploadedFile($path, 'Contoh HPS '.$type->label().'.xlsx', null, null, true), $this->user('admin'));
+        }
+    }
+
+    /**
      * Pengajuan contoh dalam berbagai status: disetujui (SBG belum dan sudah diisi), menunggu approval,
      * perlu revisi, ditolak, dan draf.
      */
     private function createSampleSubmissions(): void
     {
+        $this->sampleHps();
+
         $approved = $this->draft('kacab.jnp', 'Siti Rahmawati', 93, 13_900_000);
         $this->submit($approved, 'kacab.jnp');
         $this->approveAll($approved);

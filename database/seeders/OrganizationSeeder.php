@@ -32,6 +32,8 @@ class OrganizationSeeder extends Seeder
             ['name' => 'Perhiasan produk Hartadinata', 'requires_karat' => false],
             ['name' => 'Perhiasan non produk Hartadinata 16-23 karat', 'requires_karat' => true, 'karat_from' => 16, 'karat_to' => 24],
             ['name' => 'Perhiasan non produk Hartadinata < 16 karat', 'requires_karat' => true, 'karat_from' => 6, 'karat_to' => 16],
+            ['name' => 'Handphone', 'requires_karat' => false, 'hps_type' => 'hp'],
+            ['name' => 'Laptop', 'requires_karat' => false, 'hps_type' => 'laptop'],
         ] as $index => $category) {
             CollateralCategory::create($category + ['sort_order' => $index + 1]);
         }

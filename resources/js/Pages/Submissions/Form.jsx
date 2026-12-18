@@ -8,11 +8,70 @@ let nextKey = 0;
 const withKey = (item) => ({ ...item, key: nextKey++ });
 
 /**
+ * Pilihan barang Handphone/Laptop dari Master HPS: merk, lalu type, lalu spesifikasi (berikut harganya).
+ * Menggantikan isian nama/uraian, karatase, dan berat untuk kategori HPS.
+ */
+function HpsPicker({ item, index, options, label, required, onChange }) {
+    const brands = [...new Set(options.map((price) => price.brand))];
+    const names = [...new Set(options.filter((price) => price.brand === item.hps_brand).map((price) => price.name))];
+    const specs = options.filter((price) => price.brand === item.hps_brand && price.name === item.hps_name);
+
+    if (options.length === 0) {
+        return <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 sm:col-span-7">Belum ada data HPS {label} yang berlaku untuk PT ini. Hubungi Admin untuk upload Master HPS {label}.</p>;
+    }
+
+    return (
+        <>
+            <div className="sm:col-span-7">
+                <label className="form-label" htmlFor={`collateral_hps_brand_${index}`}>
+                    Merk {required}
+                </label>
+                <select id={`collateral_hps_brand_${index}`} value={item.hps_brand} onChange={(event) => onChange('hps_brand', event.target.value)} className="form-input" required>
+                    <option value="">Pilih merk ({label})</option>
+                    {brands.map((brand) => (
+                        <option key={brand} value={brand}>
+                            {brand}
+                        </option>
+                    ))}
+                </select>
+            </div>
+            <div className="sm:col-span-4">
+                <label className="form-label" htmlFor={`collateral_hps_name_${index}`}>
+                    Type {required}
+                </label>
+                <select id={`collateral_hps_name_${index}`} value={item.hps_name} onChange={(event) => onChange('hps_name', event.target.value)} className="form-input" disabled={!item.hps_brand} required>
+                    <option value="">{item.hps_brand ? 'Pilih type' : 'Pilih merk dulu'}</option>
+                    {names.map((name) => (
+                        <option key={name} value={name}>
+                            {name}
+                        </option>
+                    ))}
+                </select>
+            </div>
+            <div className="sm:col-span-4">
+                <label className="form-label" htmlFor={`collateral_hps_price_${index}`}>
+                    Spesifikasi (harga HPS) {required}
+                </label>
+                <select id={`collateral_hps_price_${index}`} value={item.market_price_id} onChange={(event) => onChange('market_price_id', event.target.value)} className="form-input" disabled={!item.hps_name} required>
+                    <option value="">{item.hps_name ? 'Pilih spesifikasi' : 'Pilih type dulu'}</option>
+                    {specs.map((price) => (
+                        <option key={price.id} value={price.id}>
+                            {price.spec} · {formatRupiah(price.price)}
+                            {price.scope !== 'ALL' ? ` (khusus ${price.scope})` : ''}
+                        </option>
+                    ))}
+                </select>
+            </div>
+        </>
+    );
+}
+
+/**
  * Form pengajuan (buat dan ubah): taksiran dihitung langsung dari karat, STLE, dan berat bersih; deviasi dievaluasi
  * langsung dari Master Pinjaman, Master Sewa, Master LTV, dan Master Biaya Administrasi.
  */
 export default function SubmissionForm(props) {
-    const { isEdit, action, cancelUrl, evaluateUrl, initial, branches, showBranch, products, categories, units, deviationChecklist, transactionTypes, stleByBranch, maxKarat, preciousMetalKarat, oneObligorLimit, today } = props;
+    const { isEdit, action, cancelUrl, evaluateUrl, initial, branches, showBranch, products, categories, units, deviationChecklist, transactionTypes, stleByBranch, maxKarat, preciousMetalKarat, oneObligorLimit, today, hpsPrices = [], branchCompanies = {} } = props;
     const { errors } = usePage().props;
 
     const preciousMetalIds = useMemo(() => categories.filter((category) => category.isPreciousMetal).map((category) => category.id), [categories]);
@@ -28,10 +87,17 @@ export default function SubmissionForm(props) {
         const karat = Number(item.karat);
         return { ...item, max_karat: maxKarat, karat: item.karat !== '' && (karat < from || karat > to) ? '' : item.karat };
     };
-    const blankCollateral = () => ({ collateral_category_id: '', description: '', quantity: 1, unit: 'pcs', karat: '', max_karat: maxKarat, gross_weight: '', net_weight: '' });
+    // Kategori HPS (Handphone/Laptop): barang dipilih dari Master HPS (merk, type, spesifikasi); tanpa uraian, karatase, dan berat.
+    const hpsTypeOf = (item) => categories.find((category) => category.id === String(item.collateral_category_id))?.hpsType ?? null;
+    const priceById = useMemo(() => Object.fromEntries(hpsPrices.map((price) => [price.id, price])), [hpsPrices]);
+    const withHpsSelection = (item) => {
+        const price = priceById[String(item.market_price_id ?? '')];
+        return { ...item, hps_brand: price?.brand ?? item.hps_brand ?? '', hps_name: price?.name ?? item.hps_name ?? '' };
+    };
+    const blankCollateral = () => ({ collateral_category_id: '', market_price_id: '', hps_brand: '', hps_name: '', description: '', quantity: 1, unit: 'pcs', karat: '', max_karat: maxKarat, gross_weight: '', net_weight: '' });
 
     const [data, setData] = useState(() => ({ ...initial }));
-    const [collaterals, setCollaterals] = useState(() => (initial.collaterals.length ? initial.collaterals : [blankCollateral()]).map((item) => withKey(applyCategoryKarat({ ...blankCollateral(), ...item }))));
+    const [collaterals, setCollaterals] = useState(() => (initial.collaterals.length ? initial.collaterals : [blankCollateral()]).map((item) => withKey(withHpsSelection(applyCategoryKarat({ ...blankCollateral(), ...item })))));
     const [activeLoans, setActiveLoans] = useState(() => initial.active_loans.map((loan) => withKey({ disbursed_on: '', sbg_number: '', amount: '', ...loan, amount: digitsOnly(loan.amount) })));
     const [evaluation, setEvaluation] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -47,8 +113,17 @@ export default function SubmissionForm(props) {
     // STLE normal perusahaan cabang terpilih (Master STLE).
     const stle = Number(stleByBranch?.[data.branch_id] ?? Object.values(stleByBranch ?? {})[0] ?? 0) || null;
 
-    /** Taksiran = (karat / karat maksimal) x STLE x berat bersih. */
+    // HPS yang berlaku untuk PT cabang terpilih: NAMA PT "ALL" atau kode PT tersebut.
+    const companyCode = branchCompanies?.[data.branch_id] ?? Object.values(branchCompanies ?? {})[0];
+    const hpsOptions = (type) => hpsPrices.filter((price) => price.type === type && (price.scope === 'ALL' || price.scope === companyCode));
+    const hpsLabel = (type) => (type === 'laptop' ? 'Laptop' : 'Handphone');
+
+    /** Taksiran = (karat / karat maksimal) x STLE x berat bersih; barang HPS: harga HPS x jumlah. */
     const appraisal = (item) => {
+        if (hpsTypeOf(item)) {
+            const price = priceById[String(item.market_price_id)];
+            return price ? Math.round(price.price * (Number(item.quantity) || 0) * 100) / 100 : null;
+        }
         const karat = Number(item.karat);
         const max = Number(item.max_karat) || maxKarat;
         const weight = Number(item.net_weight);
@@ -57,7 +132,13 @@ export default function SubmissionForm(props) {
         }
         return Math.round((karat / max) * stle * weight * 100) / 100;
     };
-    const appraisalFormula = (item) => `${item.karat || '?'}/${Number(item.max_karat) || maxKarat} × ${stle ? formatRupiah(stle) : 'STLE'} × ${item.net_weight || '?'} gr`;
+    const appraisalFormula = (item) => {
+        if (hpsTypeOf(item)) {
+            const price = priceById[String(item.market_price_id)];
+            return price ? `HPS ${formatRupiah(price.price)} × ${item.quantity || '?'} ${item.unit || 'pcs'}` : 'Pilih merk, type, dan spesifikasi dari HPS';
+        }
+        return `${item.karat || '?'}/${Number(item.max_karat) || maxKarat} × ${stle ? formatRupiah(stle) : 'STLE'} × ${item.net_weight || '?'} gr`;
+    };
     const totalAppraisal = Math.round(collaterals.reduce((sum, item) => sum + (appraisal(item) || 0), 0) * 100) / 100;
     const totalActiveLoans = activeLoans.reduce((sum, loan) => sum + (Number(loan.amount) || 0), 0);
     const isOneObligor = oneObligorLimit > 0 && totalActiveLoans > oneObligorLimit;
@@ -145,7 +226,17 @@ export default function SubmissionForm(props) {
                     return item;
                 }
                 const next = { ...item, [key]: value };
-                return key === 'collateral_category_id' ? applyCategoryKarat(next) : next;
+                if (key === 'collateral_category_id') {
+                    return applyCategoryKarat(hpsTypeOf(next) === hpsTypeOf(item) ? next : { ...next, market_price_id: '', hps_brand: '', hps_name: '' });
+                }
+                // Pilihan HPS bertingkat: ganti merk mengosongkan type dan spesifikasi; ganti type mengosongkan spesifikasi.
+                if (key === 'hps_brand') {
+                    return { ...next, hps_name: '', market_price_id: '' };
+                }
+                if (key === 'hps_name') {
+                    return { ...next, market_price_id: '' };
+                }
+                return next;
             }),
         );
     const updateLoan = (index, key, value) => setActiveLoans((loans) => loans.map((loan, position) => (position === index ? { ...loan, [key]: value } : loan)));
@@ -161,7 +252,12 @@ export default function SubmissionForm(props) {
             ltv_requested: isSelected('ltv') ? data.ltv_requested : null,
             rate_requested: isSelected('rate') ? data.rate_requested : null,
             admin_fee_requested: isSelected('admin') ? data.admin_fee_requested : null,
-            collaterals: collaterals.map(({ key, ...item }) => item),
+            // Barang HPS hanya mengirim pilihan HPS, jumlah, dan satuan; barang emas mengirim uraian, karatase, dan berat.
+            collaterals: collaterals.map(({ key, hps_brand, hps_name, market_price_id, ...item }) =>
+                hpsTypeOf(item)
+                    ? { collateral_category_id: item.collateral_category_id, market_price_id, quantity: item.quantity, unit: item.unit }
+                    : { collateral_category_id: item.collateral_category_id, description: item.description, quantity: item.quantity, unit: item.unit, karat: item.karat, max_karat: item.max_karat, gross_weight: item.gross_weight, net_weight: item.net_weight },
+            ),
             active_loans: isSelected('one_obligor') ? activeLoans.map(({ key, ...loan }) => loan) : undefined,
         };
         const options = { preserveScroll: true, preserveState: 'errors', onStart: () => setProcessing(true), onFinish: () => setProcessing(false) };
@@ -280,12 +376,16 @@ export default function SubmissionForm(props) {
                                                     ))}
                                                 </select>
                                             </div>
-                                            <div className="sm:col-span-7">
-                                                <label className="form-label" htmlFor={`collateral_description_${index}`}>
-                                                    Nama / uraian barang {required}
-                                                </label>
-                                                <input id={`collateral_description_${index}`} value={item.description} onChange={(event) => updateCollateral(index, 'description', event.target.value)} placeholder="mis. Kalung, Cincin DTM, Emasku" className="form-input" required />
-                                            </div>
+                                            {hpsTypeOf(item) ? (
+                                                <HpsPicker item={item} index={index} options={hpsOptions(hpsTypeOf(item))} label={hpsLabel(hpsTypeOf(item))} required={required} onChange={(key, value) => updateCollateral(index, key, value)} />
+                                            ) : (
+                                                <div className="sm:col-span-7">
+                                                    <label className="form-label" htmlFor={`collateral_description_${index}`}>
+                                                        Nama / uraian barang {required}
+                                                    </label>
+                                                    <input id={`collateral_description_${index}`} value={item.description} onChange={(event) => updateCollateral(index, 'description', event.target.value)} placeholder="mis. Kalung, Cincin DTM, Emasku" className="form-input" required />
+                                                </div>
+                                            )}
                                             <div className="sm:col-span-2">
                                                 <label className="form-label" htmlFor={`collateral_quantity_${index}`}>
                                                     Jumlah {required}
@@ -298,45 +398,49 @@ export default function SubmissionForm(props) {
                                                 </label>
                                                 <input list="collateral-units" maxLength={20} id={`collateral_unit_${index}`} value={item.unit} onChange={(event) => updateCollateral(index, 'unit', event.target.value)} placeholder="pcs" className="form-input" required />
                                             </div>
-                                            <div className="sm:col-span-2">
-                                                <label className="form-label" htmlFor={`collateral_karat_${index}`}>
-                                                    Karatase {required}
-                                                </label>
-                                                <input
-                                                    type="number"
-                                                    min={karatRange(item)[0]}
-                                                    max={karatRange(item)[1]}
-                                                    step="1"
-                                                    id={`collateral_karat_${index}`}
-                                                    value={item.karat}
-                                                    onChange={(event) => updateCollateral(index, 'karat', event.target.value)}
-                                                    placeholder={`${karatRange(item)[0]}–${karatRange(item)[1]}`}
-                                                    title={`Karatase ${karatRange(item)[0]} sampai ${karatRange(item)[1]} karat`}
-                                                    className={cx('form-input', readOnlyClass(item))}
-                                                    readOnly={isPreciousMetal(item)}
-                                                    required
-                                                />
-                                            </div>
-                                            <div className="sm:col-span-2">
-                                                <label className="form-label" htmlFor={`collateral_max_karat_${index}`}>
-                                                    Karat maks.
-                                                </label>
-                                                <input type="number" id={`collateral_max_karat_${index}`} value={maxKarat} className="form-input bg-slate-50 text-slate-500" disabled title={`Karat maksimal tetap ${maxKarat} karat`} />
-                                            </div>
-                                            <div className="sm:col-span-2">
-                                                <label className="form-label" htmlFor={`collateral_gross_${index}`}>
-                                                    Berat kotor (gr) {required}
-                                                </label>
-                                                <input type="number" min="0.01" step="0.01" id={`collateral_gross_${index}`} value={item.gross_weight} onChange={(event) => updateCollateral(index, 'gross_weight', event.target.value)} placeholder="mis. 8,51" className="form-input" required />
-                                            </div>
-                                            <div className="sm:col-span-2">
-                                                <label className="form-label" htmlFor={`collateral_weight_${index}`}>
-                                                    Berat bersih (gr) {required}
-                                                </label>
-                                                <input type="number" min="0.01" step="0.01" max={item.gross_weight || undefined} id={`collateral_weight_${index}`} value={item.net_weight} onChange={(event) => updateCollateral(index, 'net_weight', event.target.value)} placeholder="mis. 8,21" className="form-input" required />
-                                            </div>
-                                            {isPreciousMetal(item) && <p className="text-xs text-slate-500 sm:col-span-12">Kategori logam mulia (LM): karatase tetap {preciousMetalKarat} karat dan tidak perlu diisi.</p>}
-                                            {item.gross_weight !== '' && Number(item.net_weight) > Number(item.gross_weight) && <p className="form-error sm:col-span-12">Berat bersih tidak boleh lebih besar dari berat kotor.</p>}
+                                            {!hpsTypeOf(item) && (
+                                                <>
+                                                    <div className="sm:col-span-2">
+                                                        <label className="form-label" htmlFor={`collateral_karat_${index}`}>
+                                                            Karatase {required}
+                                                        </label>
+                                                        <input
+                                                            type="number"
+                                                            min={karatRange(item)[0]}
+                                                            max={karatRange(item)[1]}
+                                                            step="1"
+                                                            id={`collateral_karat_${index}`}
+                                                            value={item.karat}
+                                                            onChange={(event) => updateCollateral(index, 'karat', event.target.value)}
+                                                            placeholder={`${karatRange(item)[0]}–${karatRange(item)[1]}`}
+                                                            title={`Karatase ${karatRange(item)[0]} sampai ${karatRange(item)[1]} karat`}
+                                                            className={cx('form-input', readOnlyClass(item))}
+                                                            readOnly={isPreciousMetal(item)}
+                                                            required
+                                                        />
+                                                    </div>
+                                                    <div className="sm:col-span-2">
+                                                        <label className="form-label" htmlFor={`collateral_max_karat_${index}`}>
+                                                            Karat maks.
+                                                        </label>
+                                                        <input type="number" id={`collateral_max_karat_${index}`} value={maxKarat} className="form-input bg-slate-50 text-slate-500" disabled title={`Karat maksimal tetap ${maxKarat} karat`} />
+                                                    </div>
+                                                    <div className="sm:col-span-2">
+                                                        <label className="form-label" htmlFor={`collateral_gross_${index}`}>
+                                                            Berat kotor (gr) {required}
+                                                        </label>
+                                                        <input type="number" min="0.01" step="0.01" id={`collateral_gross_${index}`} value={item.gross_weight} onChange={(event) => updateCollateral(index, 'gross_weight', event.target.value)} placeholder="mis. 8,51" className="form-input" required />
+                                                    </div>
+                                                    <div className="sm:col-span-2">
+                                                        <label className="form-label" htmlFor={`collateral_weight_${index}`}>
+                                                            Berat bersih (gr) {required}
+                                                        </label>
+                                                        <input type="number" min="0.01" step="0.01" max={item.gross_weight || undefined} id={`collateral_weight_${index}`} value={item.net_weight} onChange={(event) => updateCollateral(index, 'net_weight', event.target.value)} placeholder="mis. 8,21" className="form-input" required />
+                                                    </div>
+                                                    {isPreciousMetal(item) && <p className="text-xs text-slate-500 sm:col-span-12">Kategori logam mulia (LM): karatase tetap {preciousMetalKarat} karat dan tidak perlu diisi.</p>}
+                                                    {item.gross_weight !== '' && Number(item.net_weight) > Number(item.gross_weight) && <p className="form-error sm:col-span-12">Berat bersih tidak boleh lebih besar dari berat kotor.</p>}
+                                                </>
+                                            )}
                                             <div className="sm:col-span-12">
                                                 <span className="form-label">Taksiran (dihitung sistem)</span>
                                                 <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2 text-sm">
@@ -356,7 +460,7 @@ export default function SubmissionForm(props) {
                                     Total taksiran <span className="font-semibold text-slate-900">{formatRupiah(totalAppraisal)}</span>
                                 </span>
                             </div>
-                            <p className="mt-2 text-xs text-slate-500">Rumus: (karat / karat maksimal) × STLE × berat bersih. Karat maksimal tetap {maxKarat} karat. Karatase dibatasi sesuai kategori (rentangnya tertera di kolom Karatase). Total taksiran = jumlah taksiran semua barang.</p>
+                            <p className="mt-2 text-xs text-slate-500">Rumus emas: (karat / karat maksimal) × STLE × berat bersih. Karat maksimal tetap {maxKarat} karat. Karatase dibatasi sesuai kategori (rentangnya tertera di kolom Karatase). Handphone/Laptop: harga HPS (Master HPS) saat pengajuan × jumlah. Total taksiran = jumlah taksiran semua barang.</p>
                             {!stle && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">STLE perusahaan ini belum diatur di Master STLE, sehingga taksiran belum dapat dihitung. Hubungi Admin.</p>}
                             {errors.stle && <p className="form-error">{errors.stle}</p>}
                         </section>

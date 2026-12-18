@@ -11,6 +11,7 @@ use App\Models\Branch;
 use App\Models\CollateralCategory;
 use App\Models\Company;
 use App\Models\Delegation;
+use App\Models\MarketPrice;
 use App\Models\Product;
 use App\Models\Submission;
 use App\Models\SubmissionCollateral;
@@ -30,6 +31,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
@@ -216,6 +218,7 @@ class SubmissionController extends Controller
                     'category' => $item->category->name,
                     'karat' => $item->karatLabel(),
                     'weight' => $item->weightLabel(),
+                    'hpsPrice' => $item->unit_price !== null ? rupiah($item->unit_price) : null,
                     'appraisal' => rupiah($item->appraisal),
                 ])->values()->all(),
                 'stle' => rupiah($submission->stle),
@@ -457,7 +460,26 @@ class SubmissionController extends Controller
 
         $selected = fn (DeviationType $type) => in_array($type->value, (array) $request->input('deviation_types', []), true);
 
-        $data = $request->validate([
+        // Barang kategori HPS (Handphone/Laptop) cukup memilih barang dari Master HPS; uraian, karatase, dan berat hanya untuk emas.
+        $hpsCategoryIds = CollateralCategory::whereNotNull('hps_type')->pluck('id')->map(fn (int $id) => $id)->all();
+        $collateralRules = [];
+        foreach (array_slice(array_keys((array) $request->input('collaterals', [])), 0, 50) as $index) {
+            if (in_array((int) $request->input("collaterals.{$index}.collateral_category_id"), $hpsCategoryIds, true)) {
+                $collateralRules["collaterals.{$index}.market_price_id"] = ['required', 'integer'];
+
+                continue;
+            }
+
+            $collateralRules += [
+                "collaterals.{$index}.description" => ['required', 'string', 'max:500'],
+                "collaterals.{$index}.karat" => ['required', 'integer', 'min:1', 'max:'.config('smart.max_karat')],
+                "collaterals.{$index}.max_karat" => ['nullable', 'integer', 'min:1', 'max:99'],
+                "collaterals.{$index}.gross_weight" => ['required', 'numeric', 'min:0.01', 'max:99999'],
+                "collaterals.{$index}.net_weight" => ['required', 'numeric', 'min:0.01', 'max:99999', "lte:collaterals.{$index}.gross_weight"],
+            ];
+        }
+
+        $data = $request->validate($collateralRules + [
             // Jenis deviasi yang diajukan (checklist); isian deviasi hanya wajib untuk jenis yang dicentang.
             'deviation_types' => ['required', 'array', 'min:1'],
             'deviation_types.*' => ['distinct', Rule::in(array_map(fn (DeviationType $type) => $type->value, DeviationType::checklist()))],
@@ -466,13 +488,8 @@ class SubmissionController extends Controller
             'product_id' => ['required', $activeOrCurrent('products', array_filter([$submission?->product_id]))],
             'collaterals' => ['required', 'array', 'min:1', 'max:20'],
             'collaterals.*.collateral_category_id' => ['required', $activeOrCurrent('collateral_categories', $currentCategoryIds)],
-            'collaterals.*.description' => ['required', 'string', 'max:500'],
             'collaterals.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
             'collaterals.*.unit' => ['required', 'string', 'max:20'],
-            'collaterals.*.karat' => ['required', 'integer', 'min:1', 'max:'.config('smart.max_karat')],
-            'collaterals.*.max_karat' => ['nullable', 'integer', 'min:1', 'max:99'],
-            'collaterals.*.gross_weight' => ['required', 'numeric', 'min:0.01', 'max:99999'],
-            'collaterals.*.net_weight' => ['required', 'numeric', 'min:0.01', 'max:99999', 'lte:collaterals.*.gross_weight'],
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_address' => ['nullable', 'string', 'max:500'],
             'disbursement' => ['required', 'numeric', 'min:0'],
@@ -495,6 +512,7 @@ class SubmissionController extends Controller
             'reasons.*' => ['nullable', 'string', 'max:2000'],
         ], [
             'collaterals.required' => 'Isi minimal satu barang jaminan.',
+            'collaterals.*.market_price_id.required' => 'Pilih barang dari Master HPS (merk, type, dan spesifikasi).',
             'deviation_types.required' => 'Pilih minimal satu jenis deviasi yang diajukan.',
             'ltv_requested.required' => 'LTV yang diminta wajib diisi karena Deviasi LTV dicentang.',
             'rate_requested.required' => 'Rate sewa yang diminta wajib diisi karena Deviasi Sewa (Rate) dicentang.',
@@ -515,6 +533,7 @@ class SubmissionController extends Controller
             'collaterals.*.max_karat' => 'karatase maksimal',
             'collaterals.*.gross_weight' => 'berat kotor',
             'collaterals.*.net_weight' => 'berat bersih',
+            'collaterals.*.market_price_id' => 'barang HPS',
             'active_loans.*.disbursed_on' => 'tanggal pencairan pinjaman aktif',
             'active_loans.*.sbg_number' => 'nomor SBG pinjaman aktif',
             'active_loans.*.amount' => 'nominal pinjaman aktif',
@@ -522,22 +541,49 @@ class SubmissionController extends Controller
 
         // Karat maksimal selalu 24 (tidak dapat diubah). Karatase dibatasi rentang kategori:
         // logam mulia tetap 24, perhiasan non produk Hartadinata 16-23 karat 16-24, di bawah 16 karat 6-16, lainnya 1-24.
+        // Barang HPS: harga diambil dari baris HPS yang berlaku saat pengajuan (atau yang sudah tersimpan pada pengajuan ini).
+        $data['branch_id'] = $data['branch_id'] ?? $branchIds->first();
+        $company = $submission?->company ?? Branch::with('company')->findOrFail($data['branch_id'])->company;
+        $currentPriceIds = $submission?->collaterals()->whereNotNull('market_price_id')->pluck('market_price_id')->all() ?? [];
         $categories = CollateralCategory::whereIn('id', collect($data['collaterals'])->pluck('collateral_category_id'))->get()->keyBy('id');
-        $karatOutOfRange = [];
+        $collateralErrors = [];
         foreach ($data['collaterals'] as $index => $item) {
             $category = $categories->get((int) $item['collateral_category_id']);
             [$karatFrom, $karatTo] = $category?->karatRange() ?? [1, (int) config('smart.max_karat')];
             $data['collaterals'][$index]['max_karat'] = (int) config('smart.max_karat');
 
-            if ($category?->is_precious_metal) {
+            if ($category?->usesHps()) {
+                $price = MarketPrice::whereKey((int) $item['market_price_id'])->where('type', $category->hps_type)->forCompany($company)
+                    ->where(fn (Builder $query) => $query->where('is_active', true)->orWhereIn('id', $currentPriceIds))
+                    ->first();
+
+                if ($price === null) {
+                    $collateralErrors["collaterals.{$index}.market_price_id"] = 'Harga HPS barang jaminan ke-'.($index + 1).' tidak tersedia atau sudah tidak berlaku. Pilih ulang dari HPS '.$category->hps_type->label().' terbaru.';
+
+                    continue;
+                }
+
+                $data['collaterals'][$index] = [
+                    'collateral_category_id' => $category->id,
+                    'market_price_id' => $price->id,
+                    'unit_price' => (float) $price->price,
+                    'description' => $price->description(),
+                    'quantity' => $item['quantity'],
+                    'unit' => $item['unit'],
+                    'karat' => null,
+                    'max_karat' => (int) config('smart.max_karat'),
+                    'gross_weight' => null,
+                    'net_weight' => null,
+                ];
+            } elseif ($category?->is_precious_metal) {
                 $data['collaterals'][$index]['karat'] = CollateralCategory::PRECIOUS_METAL_KARAT;
             } elseif ((int) $item['karat'] < $karatFrom || (int) $item['karat'] > $karatTo) {
-                $karatOutOfRange["collaterals.{$index}.karat"] = 'Karatase barang jaminan ke-'.($index + 1)." untuk kategori ini harus {$karatFrom} sampai {$karatTo} karat.";
+                $collateralErrors["collaterals.{$index}.karat"] = 'Karatase barang jaminan ke-'.($index + 1)." untuk kategori ini harus {$karatFrom} sampai {$karatTo} karat.";
             }
         }
 
-        if ($karatOutOfRange !== []) {
-            throw ValidationException::withMessages($karatOutOfRange);
+        if ($collateralErrors !== []) {
+            throw ValidationException::withMessages($collateralErrors);
         }
 
         // LTV dan rate yang tidak diisi (atau 0) memakai nilai normal di master deviasi.
@@ -561,9 +607,8 @@ class SubmissionController extends Controller
         $data['collaterals'] = array_values($data['collaterals']);
         $data['active_loans'] = array_values($data['active_loans'] ?? []);
         $data['reasons'] = array_values(array_filter($data['reasons'], fn (?string $reason) => filled($reason)));
-        $data['branch_id'] = $data['branch_id'] ?? $branchIds->first();
 
-        $this->ensureSelectionMatchesMaster($data, $submission?->company ?? Branch::with('company')->findOrFail($data['branch_id'])->company);
+        $this->ensureSelectionMatchesMaster($data, $company);
 
         return $data;
     }
@@ -634,6 +679,7 @@ class SubmissionController extends Controller
                 'reasons' => array_values($submission->reasons ?: ['']),
                 'collaterals' => $isEdit ? $submission->collaterals->map(fn ($item) => [
                     'collateral_category_id' => (string) $item->collateral_category_id,
+                    'market_price_id' => (string) ($item->market_price_id ?? ''),
                     'description' => $item->description,
                     'quantity' => $item->quantity ?: 1,
                     'unit' => $item->unit ?: 'pcs',
@@ -653,7 +699,10 @@ class SubmissionController extends Controller
             'products' => Product::where('is_active', true)->orWhere('id', $submission->product_id)->orderBy('code')->get()
                 ->map(fn (Product $product) => ['id' => (string) $product->id, 'name' => $product->name])->all(),
             'categories' => CollateralCategory::where('is_active', true)->orWhereIn('id', $currentCategoryIds)->orderBy('sort_order')->orderBy('id')->get()
-                ->map(fn (CollateralCategory $category) => ['id' => (string) $category->id, 'name' => $category->name, 'isPreciousMetal' => (bool) $category->is_precious_metal, 'karatRange' => $category->karatRange()])->all(),
+                ->map(fn (CollateralCategory $category) => ['id' => (string) $category->id, 'name' => $category->name, 'isPreciousMetal' => (bool) $category->is_precious_metal, 'karatRange' => $category->karatRange(), 'hpsType' => $category->hps_type?->value])->all(),
+            'hpsPrices' => $this->hpsPrices($branches, $submission),
+            // Kode PT per cabang: HPS bertanda NAMA PT tertentu hanya berlaku untuk cabang PT tersebut.
+            'branchCompanies' => $branches->mapWithKeys(fn (Branch $branch) => [$branch->id => strtoupper($branch->company->code)])->all(),
             'units' => SubmissionCollateral::UNITS,
             'deviationChecklist' => collect(DeviationType::checklist())->map(fn (DeviationType $type) => [
                 'value' => $type->value,
@@ -671,6 +720,35 @@ class SubmissionController extends Controller
     }
 
     /**
+     * Baris HPS yang dapat dipilih di formulir: HPS aktif untuk PT cabang yang tersedia, ditambah baris yang sudah
+     * tersimpan pada pengajuan ini (tetap tampil walau HPS sudah diperbarui).
+     *
+     * @param  Collection<int, Branch>  $branches
+     * @return array<int, array{id: string, type: string, scope: string, brand: string, name: string, spec: string, price: float}>
+     */
+    private function hpsPrices(Collection $branches, Submission $submission): array
+    {
+        if (! CollateralCategory::where('is_active', true)->whereNotNull('hps_type')->exists() && ! $submission->collaterals()->whereNotNull('market_price_id')->exists()) {
+            return [];
+        }
+
+        $currentIds = $submission->exists ? $submission->collaterals()->whereNotNull('market_price_id')->pluck('market_price_id')->all() : [];
+        $scopes = $branches->map(fn (Branch $branch) => strtoupper($branch->company->code))->push(MarketPrice::ALL_COMPANIES)->unique()->values()->all();
+
+        return MarketPrice::where(fn (Builder $query) => $query->where(fn (Builder $active) => $active->where('is_active', true)->whereIn('company_scope', $scopes))->orWhereIn('id', $currentIds))
+            ->orderBy('brand')->orderBy('model')->orderBy('id')->get()
+            ->map(fn (MarketPrice $price) => [
+                'id' => (string) $price->id,
+                'type' => $price->type->value,
+                'scope' => $price->company_scope,
+                'brand' => $price->brand,
+                'name' => trim($price->model.' '.($price->series ?? '')),
+                'spec' => $price->specLabel() ?: '-',
+                'price' => (float) $price->price,
+            ])->all();
+    }
+
+    /**
      * STLE yang dipakai menghitung taksiran: STLE normal perusahaan dari Master STLE.
      *
      * @throws ValidationException
@@ -685,8 +763,9 @@ class SubmissionController extends Controller
     /**
      * Simpan ulang seluruh barang jaminan sesuai urutan di formulir dan hitung taksirannya:
      * taksiran barang = (karat / karat maksimal) x STLE x berat bersih; total taksiran = jumlah taksiran barang.
+     * Barang HPS (Handphone/Laptop): taksiran = harga HPS saat pengajuan x jumlah.
      *
-     * @param  array<int, array{collateral_category_id: int|string, description: string, quantity: int|string, unit: string, karat: int|string, max_karat?: int|string|null, gross_weight: int|float|string, net_weight: int|float|string}>  $items
+     * @param  array<int, array{collateral_category_id: int|string, market_price_id?: int|null, unit_price?: float|null, description: string, quantity: int|string, unit: string, karat: int|string|null, max_karat?: int|string|null, gross_weight: int|float|string|null, net_weight: int|float|string|null}>  $items
      */
     private function syncCollaterals(Submission $submission, array $items, float $stle): void
     {
@@ -695,18 +774,23 @@ class SubmissionController extends Controller
 
         foreach (array_values($items) as $index => $item) {
             $maxKarat = (int) ($item['max_karat'] ?? config('smart.max_karat')) ?: (int) config('smart.max_karat');
-            $appraisal = SubmissionCollateral::appraise((int) $item['karat'], $maxKarat, $stle, (float) $item['net_weight']);
+            $unitPrice = isset($item['unit_price']) ? (float) $item['unit_price'] : null;
+            $appraisal = $unitPrice !== null
+                ? round($unitPrice * (int) $item['quantity'], 2)
+                : SubmissionCollateral::appraise((int) $item['karat'], $maxKarat, $stle, (float) $item['net_weight']);
             $total += $appraisal;
 
             $submission->collaterals()->create([
                 'collateral_category_id' => (int) $item['collateral_category_id'],
+                'market_price_id' => $item['market_price_id'] ?? null,
+                'unit_price' => $unitPrice,
                 'description' => $item['description'],
                 'quantity' => (int) $item['quantity'],
                 'unit' => trim($item['unit']),
-                'karat' => (int) $item['karat'],
+                'karat' => $unitPrice !== null ? null : (int) $item['karat'],
                 'max_karat' => $maxKarat,
-                'gross_weight' => $item['gross_weight'],
-                'net_weight' => $item['net_weight'],
+                'gross_weight' => $item['gross_weight'] ?? null,
+                'net_weight' => $item['net_weight'] ?? null,
                 'appraisal' => $appraisal,
                 'sort_order' => $index + 1,
             ]);

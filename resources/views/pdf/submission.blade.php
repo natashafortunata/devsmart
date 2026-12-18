@@ -92,9 +92,9 @@
 <table class="grid" style="margin-top:6px">
     <tr><th style="width:4%">No</th><th>Barang jaminan</th><th style="width:9%">Jumlah</th><th style="width:22%">Kategori</th><th style="width:8%">Karatase</th><th style="width:15%">Berat kotor / bersih</th><th style="width:13%">Taksiran</th></tr>
     @foreach ($submission->collaterals as $item)
-        <tr><td>{{ $loop->iteration }}</td><td>{{ $item->description }}</td><td>{{ $item->quantityLabel() }}</td><td>{{ $item->category->name }}</td><td>{{ $item->karatLabel() }}</td><td>{{ $item->weightLabel() }}</td><td style="text-align:right">{{ rupiah($item->appraisal, false) }}</td></tr>
+        <tr><td>{{ $loop->iteration }}</td><td>{{ $item->description }}@if ($item->unit_price !== null)<br><small>HPS {{ rupiah($item->unit_price) }} per unit</small>@endif</td><td>{{ $item->quantityLabel() }}</td><td>{{ $item->category->name }}</td><td>{{ $item->karatLabel() }}</td><td>{{ $item->weightLabel() }}</td><td style="text-align:right">{{ rupiah($item->appraisal, false) }}</td></tr>
     @endforeach
-    <tr><td colspan="6" style="text-align:right"><strong>Total taksiran</strong> (karat / karat maks. × STLE {{ rupiah($submission->stle, false) }} × berat bersih)</td><td style="text-align:right"><strong>{{ rupiah($submission->appraisal, false) }}</strong></td></tr>
+    <tr><td colspan="6" style="text-align:right"><strong>Total taksiran</strong> (karat / karat maks. × STLE {{ rupiah($submission->stle, false) }} × berat bersih@if ($submission->collaterals->contains(fn ($item) => $item->unit_price !== null)); barang HPS: harga HPS × jumlah@endif)</td><td style="text-align:right"><strong>{{ rupiah($submission->appraisal, false) }}</strong></td></tr>
 </table>
 <table class="grid" style="margin-top:6px">
     <tr><th style="width:30%">Komponen</th><th>Default</th><th>Diajukan</th><th>Keterangan</th></tr>
