@@ -91,8 +91,7 @@ function ScopeFields({ form }) {
 }
 
 function UserFields({ form }) {
-    const { user, roles, secondaryRoles, signatureImage } = form;
-    const [preview, setPreview] = useState(null);
+    const { user, roles, secondaryRoles, hasSignature } = form;
 
     return (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -175,31 +174,10 @@ function UserFields({ form }) {
                 </div>
             </div>
 
-            {/* Tanda tangan tersimpan: dipakai saat menyetujui; pengguna juga dapat mengunggahnya sendiri di Pengaturan → Tanda Tangan. */}
-            <div className="rounded-2xl border border-dashed border-slate-300 p-4 sm:col-span-2">
-                <p className="text-sm font-semibold text-slate-800">Tanda tangan tersimpan</p>
-                <p className="form-hint mt-0.5">
-                    Dipakai saat pengguna menyetujui pengajuan (bersama kata sandi). Pengguna juga dapat mengunggah atau menggantinya sendiri di Pengaturan → Tanda Tangan. PNG/JPG, maks. 5 MB. Kosongkan bila tidak diubah.
-                </p>
-                <div className="mt-3 grid items-center gap-3 sm:grid-cols-2">
-                    <div className="keep-white flex h-24 items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
-                        {preview ? (
-                            <img src={preview} className="max-h-full max-w-full" alt="Pratinjau tanda tangan baru" />
-                        ) : signatureImage ? (
-                            <img src={signatureImage} className="max-h-full max-w-full" alt="Tanda tangan tersimpan" />
-                        ) : (
-                            <p className="text-xs text-amber-700">Belum ada tanda tangan tersimpan.</p>
-                        )}
-                    </div>
-                    <input
-                        type="file"
-                        name="signature_file"
-                        accept="image/png,image/jpeg"
-                        aria-label="Berkas tanda tangan"
-                        onChange={(event) => setPreview(event.target.files[0] ? URL.createObjectURL(event.target.files[0]) : null)}
-                        className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"
-                    />
-                </div>
+            {/* Tanda tangan wajib diunggah sendiri oleh pengguna; Admin hanya melihat statusnya. */}
+            <div className={cx('rounded-2xl border p-4 text-sm sm:col-span-2', hasSignature ? 'border-slate-200 bg-slate-50' : 'border-amber-200 bg-amber-50')}>
+                <p className={cx('font-semibold', hasSignature ? 'text-slate-800' : 'text-amber-800')}>Tanda tangan tersimpan: {hasSignature ? 'sudah diunggah' : 'belum diunggah'}</p>
+                <p className={cx('mt-0.5 text-xs', hasSignature ? 'text-slate-500' : 'text-amber-700')}>Tanda tangan wajib diunggah sendiri oleh pengguna di Pengaturan → Tanda Tangan. Tanpa tanda tangan tersimpan, pengguna tidak dapat menyetujui pengajuan.</p>
             </div>
             {user && (
                 <label className="flex items-center gap-2 text-sm sm:col-span-2">

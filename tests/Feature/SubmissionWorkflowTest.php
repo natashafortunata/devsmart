@@ -143,30 +143,34 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame(Storage::get($kacab->signature_path), Storage::get($signature->image_path));
     }
 
-    public function test_admin_uploads_stored_signature_in_user_master(): void
+    public function test_stored_signature_is_uploaded_by_the_user_not_by_admin(): void
     {
         $user = $this->user('gm.sd');
         $user->forceFill(['signature_path' => null])->save();
 
         $this->actingAs($this->user('admin'))->get(route('master.users.index'))->assertInertia(fn (Assert $page) => $page
             ->where('users.data', fn ($users) => collect($users)->firstWhere('username', 'gm.sd')['hasSignature'] === false));
+
+        // Master Pengguna tidak menerima unggahan tanda tangan: berkas yang dikirim Admin diabaikan.
         $this->actingAs($this->user('admin'))->put(route('master.users.update', $user), [
             'name' => $user->name, 'username' => $user->username, 'role' => $user->role->value, 'position' => $user->position,
             'is_active' => 1, 'signature_file' => UploadedFile::fake()->image('ttd.png', 300, 120),
         ])->assertSessionHasNoErrors();
+        $this->assertFalse($user->fresh()->hasStoredSignature());
+        $this->actingAs($this->user('admin'))->get(route('master.users.edit', $user))
+            ->assertJsonPath('hasSignature', false)
+            ->assertJsonMissingPath('signatureImage');
 
-        $this->assertTrue($user->fresh()->hasStoredSignature());
-        Storage::assertExists($user->fresh()->signature_path);
-
-        // Batas unggah 5 MB: 4,5 MB diterima, di atas 5 MB ditolak.
+        // Pengguna mengunggah sendiri di Pengaturan → Tanda Tangan; batas 5 MB: 4,5 MB diterima, di atas 5 MB ditolak.
         $this->actingAs($user)
             ->post(route('profile.signature'), ['signature_file' => UploadedFile::fake()->image('ttd.png')->size(4608)])
             ->assertSessionHasNoErrors();
         $this->actingAs($user)
             ->post(route('profile.signature'), ['signature_file' => UploadedFile::fake()->image('ttd.png')->size(5121)])
             ->assertSessionHasErrors('signature_file');
-        $this->actingAs($this->user('admin'))->get(route('master.users.edit', $user))
-            ->assertJsonPath('signatureImage', fn (?string $image) => str_starts_with((string) $image, 'data:image/'));
+        $this->assertTrue($user->fresh()->hasStoredSignature());
+        Storage::assertExists($user->fresh()->signature_path);
+        $this->actingAs($this->user('admin'))->get(route('master.users.edit', $user))->assertJsonPath('hasSignature', true);
     }
 
     public function test_ltv_deviation_for_ghts_goes_through_holding_and_needs_wet_signature(): void

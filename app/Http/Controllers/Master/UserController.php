@@ -10,7 +10,6 @@ use App\Models\Company;
 use App\Models\RoleDefinition;
 use App\Models\User;
 use App\Notifications\PasswordChangedNotification;
-use App\Services\SignatureService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -90,7 +89,8 @@ class UserController extends Controller
                 'secondary_role' => $user->secondary_role?->value ?? '',
                 'secondary_position' => (string) $user->secondary_position,
             ],
-            'signatureImage' => $user ? app(SignatureService::class)->userSignatureDataUri($user) : null,
+            // Tanda tangan wajib diunggah sendiri oleh pengguna (Pengaturan → Tanda Tangan); Admin hanya melihat statusnya.
+            'hasSignature' => (bool) $user?->hasStoredSignature(),
             'roles' => $options(RoleDefinition::options()),
             'secondaryRoles' => $options(self::secondaryRoleOptions()),
             'companies' => Company::ordered()->get()->map(fn (Company $company) => ['id' => (string) $company->id, 'label' => $company->code.' · '.$company->name])->all(),
@@ -104,7 +104,6 @@ class UserController extends Controller
     {
         // Kata sandi dari Admin adalah kata sandi sementara: wajib diganti pengguna pada login pertama.
         $user = User::create($this->validated($request) + ['is_active' => true, 'must_change_password' => true]);
-        $this->storeSignature($request, $user);
 
         return back()->with('success', 'Pengguna ditambahkan. Pengguna wajib mengganti kata sandi sementara saat login pertama.');
     }
@@ -121,7 +120,6 @@ class UserController extends Controller
         }
 
         $user->update($data + ['is_active' => $request->boolean('is_active')]);
-        $this->storeSignature($request, $user);
 
         if ($passwordReset) {
             $user->notify(new PasswordChangedNotification(byAdmin: ! $user->is($request->user()), ipAddress: $request->ip()));
@@ -138,16 +136,6 @@ class UserController extends Controller
         $user->update(['is_active' => false]);
 
         return back()->with('success', 'Pengguna dinonaktifkan.');
-    }
-
-    /**
-     * Admin dapat mengunggah tanda tangan tersimpan atas nama pengguna.
-     */
-    private function storeSignature(Request $request, User $user): void
-    {
-        if ($request->hasFile('signature_file')) {
-            app(SignatureService::class)->storeUserSignature($user, $request->file('signature_file'));
-        }
     }
 
     public function unlock(User $user): RedirectResponse
@@ -174,12 +162,9 @@ class UserController extends Controller
             'branch_id' => ['nullable', 'exists:branches,id'],
             'signing_order' => ['nullable', 'integer', 'min:1', 'max:99'],
             'password' => [$user ? 'nullable' : 'required', Password::min(8)],
-            'signature_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:'.SignatureService::MAX_UPLOAD_KB],
         ], [
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, dan garis bawah.',
-        ], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'secondary_role' => 'jabatan tambahan', 'secondary_position' => 'nama jabatan tambahan', 'password' => 'kata sandi', 'signature_file' => 'gambar tanda tangan', 'signing_order' => 'urutan tanda tangan Direksi']);
-
-        unset($data['signature_file']);
+        ], ['name' => 'nama', 'role' => 'peran', 'position' => 'jabatan', 'secondary_role' => 'jabatan tambahan', 'secondary_position' => 'nama jabatan tambahan', 'password' => 'kata sandi', 'signing_order' => 'urutan tanda tangan Direksi']);
 
         // Peran tambahan disimpan sebagai peran dasarnya (kolom "role") beserta tautan ke peran tambahan tersebut.
         $definition = RoleDefinition::where('code', $data['role'])->firstOrFail();
