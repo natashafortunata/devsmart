@@ -7,6 +7,7 @@
 - **Backend**: Laravel 13 (PHP 8.4) dan PostgreSQL. Seluruh aturan bisnis, validasi, hak akses, rute approval, PDF, dan log audit tetap di Laravel.
 - **Frontend**: React 19 lewat [Inertia.js](https://inertiajs.com) (`inertiajs/inertia-laravel` + `@inertiajs/react`), Tailwind CSS v4, dibundel Vite. Controller mengirim data halaman sebagai props (`Inertia::render('Folder/Halaman', [...])`), dan React merender halamannya tanpa API terpisah.
 - Struktur frontend: `resources/js/Pages` (satu file per halaman, mis. `Submissions/Show.jsx`), `resources/js/Layouts/AppLayout.jsx` (sidebar, jam, notifikasi, batas waktu idle), `resources/js/Components` (dialog, tanda tangan, SBG, komponen master), dan `resources/js/lib` (format Rupiah/persen, kirim formulir, cek kata sandi). Data bersama (pengguna, menu, notifikasi, pengaturan idle) diisi `app/Http/Middleware/HandleInertiaRequests.php`.
+- Bahasa pesan: aplikasi memakai `APP_LOCALE=id`. Pesan validasi bawaan Laravel (mis. "Kata sandi minimal 8 karakter.", "Nama wajib diisi.") berbahasa Indonesia dari `lang/id/validation.php`, beserta `auth.php`, `passwords.php`, dan `pagination.php`; nama isian (`:attribute`) diambil dari nama atribut di setiap controller.
 - Blade hanya tersisa untuk kerangka halaman (`resources/views/app.blade.php`) dan PDF pengajuan (`resources/views/pdf/submission.blade.php`).
 
 ## Fitur

@@ -107,6 +107,21 @@ class PasswordPolicyTest extends TestCase
         $this->assertTrue(AuditLog::where('subject_type', 'User')->where('subject_id', $rina->id)->where('action', AuditAction::Update)->where('admin_only', true)->exists());
     }
 
+    public function test_validation_messages_are_in_indonesian(): void
+    {
+        $admin = $this->user('admin');
+        $rina = ['name' => 'Rina Teller', 'username' => 'rina.jnp', 'role' => 'teller'];
+
+        // Kata sandi sementara terlalu pendek saat Admin mereset (dialog Ubah Pengguna).
+        $this->actingAs($admin)->post(route('master.users.store'), $rina + ['password' => 'sementara123'])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put(route('master.users.update', $this->user('rina.jnp')), $rina + ['password' => 'pendek', 'is_active' => 1])
+            ->assertSessionHasErrors(['password' => 'Kata sandi minimal 8 karakter.']);
+
+        // Pesan bawaan lain juga berbahasa Indonesia, dengan nama isian dari controller.
+        $this->actingAs($admin)->post(route('master.users.store'), ['name' => '', 'username' => 'rina.jnp', 'role' => 'teller', 'password' => 'sementara123'])
+            ->assertSessionHasErrors(['name' => 'Nama wajib diisi.', 'username' => 'Username sudah dipakai.']);
+    }
+
     private function user(string $username): User
     {
         return User::where('username', $username)->firstOrFail();
