@@ -107,6 +107,19 @@ export default function SubmissionForm(props) {
     const formRef = useRef(null);
 
     const set = (key, value) => setData((current) => ({ ...current, [key]: value }));
+    // Produk menentukan dasar taksiran (seperti STLE): produk bertanda HPS (Gadai Elektronik) memakai Master HPS, produk lain memakai STLE.
+    // null = produk belum dipilih (semua kategori tampil).
+    const productUsesHps = (productId) => products.find((product) => product.id === String(productId))?.usesHps ?? null;
+    const usesHps = productUsesHps(data.product_id);
+    const categoryOptions = categories.filter((category) => usesHps === null || Boolean(category.hpsType) === usesHps);
+    // Ganti produk ke dasar taksiran lain: barang yang kategorinya tidak sesuai dikosongkan.
+    const changeProduct = (productId) => {
+        const mode = productUsesHps(productId);
+        set('product_id', productId);
+        if (mode !== null) {
+            setCollaterals((items) => items.map((item) => (item.collateral_category_id !== '' && Boolean(hpsTypeOf(item)) !== mode ? { ...blankCollateral(), key: item.key } : item)));
+        }
+    };
     const isSelected = (type) => data.deviation_types.includes(type);
     const deviationLabels = Object.fromEntries(deviationChecklist.map((type) => [type.value, type.label]));
 
@@ -277,7 +290,7 @@ export default function SubmissionForm(props) {
     const readOnlyClass = (item) => (isPreciousMetal(item) ? 'bg-slate-50 text-slate-500' : '');
 
     return (
-        <AppLayout title={isEdit ? 'Ubah pengajuan' : 'Buat pengajuan deviasi'} subtitle="Taksiran dihitung sistem dari karat, STLE (Master STLE), dan berat bersih; nilai lain diinput sesuai formulir gadai">
+        <AppLayout title={isEdit ? 'Ubah pengajuan' : 'Buat pengajuan deviasi'} subtitle={usesHps ? 'Gadai elektronik: taksiran dihitung sistem dari harga HPS (Master HPS) × jumlah; nilai lain diinput sesuai formulir gadai' : 'Taksiran dihitung sistem dari karat, STLE (Master STLE), dan berat bersih; nilai lain diinput sesuai formulir gadai'}>
             <form ref={formRef} onSubmit={submit}>
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
                     <div className="space-y-6 xl:col-span-2">
@@ -320,7 +333,7 @@ export default function SubmissionForm(props) {
                         <section className="card p-5 sm:p-6">
                             <div className="flex items-center justify-between gap-3">
                                 <div>
-                                    <h2 className="text-base font-semibold text-slate-900">2. Barang jaminan</h2>
+                                    <h2 className="text-base font-semibold text-slate-900">2. Produk dan barang jaminan</h2>
                                     <p className="mt-1 text-xs text-slate-500">Satu SBG boleh berisi beberapa barang jaminan; satu barang hanya boleh dibukukan dalam satu SBG.</p>
                                 </div>
                                 <button
@@ -333,6 +346,28 @@ export default function SubmissionForm(props) {
                                 >
                                     + Tambah barang
                                 </button>
+                            </div>
+
+                            <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:items-start">
+                                <div>
+                                    <label className="form-label" htmlFor="product_id">
+                                        Produk gadai {required}
+                                    </label>
+                                    <select id="product_id" className="form-input" value={data.product_id} onChange={(event) => changeProduct(event.target.value)} required>
+                                        <option value="">Pilih produk</option>
+                                        {products.map((product) => (
+                                            <option key={product.id} value={product.id}>
+                                                {product.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {errors.product_id && <p className="form-error">{errors.product_id}</p>}
+                                </div>
+                                <p className={cx('rounded-xl px-3.5 py-2.5 text-xs sm:mt-6', usesHps ? 'bg-sky-50 text-sky-800' : 'bg-slate-50 text-slate-600')}>
+                                    {usesHps === null && 'Produk menentukan dasar taksiran: produk emas memakai STLE, gadai elektronik memakai HPS.'}
+                                    {usesHps === true && 'Gadai elektronik: barang Handphone/Laptop dipilih dari Master HPS; taksiran = harga HPS × jumlah.'}
+                                    {usesHps === false && 'Produk emas: taksiran = (karat / karat maksimal) × STLE × berat bersih.'}
+                                </p>
                             </div>
 
                             {collateralErrors.length > 0 && (
@@ -369,7 +404,7 @@ export default function SubmissionForm(props) {
                                                 </label>
                                                 <select data-collateral-category id={`collateral_category_${index}`} value={item.collateral_category_id} onChange={(event) => updateCollateral(index, 'collateral_category_id', event.target.value)} className="form-input" required>
                                                     <option value="">Pilih kategori</option>
-                                                    {categories.map((category) => (
+                                                    {categoryOptions.map((category) => (
                                                         <option key={category.id} value={category.id}>
                                                             {category.name}
                                                         </option>
@@ -454,14 +489,27 @@ export default function SubmissionForm(props) {
                             </div>
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-3 text-sm">
                                 <span className="text-slate-600">
-                                    {collaterals.length} barang · STLE <span className="font-semibold">{stle ? formatRupiah(stle) : 'belum diatur'}</span> (Master STLE)
+                                    {collaterals.length} barang ·{' '}
+                                    {usesHps ? (
+                                        <>
+                                            Taksiran <span className="font-semibold">HPS</span> (Master HPS{companyCode ? ` untuk ${companyCode}` : ''})
+                                        </>
+                                    ) : (
+                                        <>
+                                            STLE <span className="font-semibold">{stle ? formatRupiah(stle) : 'belum diatur'}</span> (Master STLE)
+                                        </>
+                                    )}
                                 </span>
                                 <span>
                                     Total taksiran <span className="font-semibold text-slate-900">{formatRupiah(totalAppraisal)}</span>
                                 </span>
                             </div>
-                            <p className="mt-2 text-xs text-slate-500">Rumus emas: (karat / karat maksimal) × STLE × berat bersih. Karat maksimal tetap {maxKarat} karat. Karatase dibatasi sesuai kategori (rentangnya tertera di kolom Karatase). Handphone/Laptop: harga HPS (Master HPS) saat pengajuan × jumlah. Total taksiran = jumlah taksiran semua barang.</p>
-                            {!stle && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">STLE perusahaan ini belum diatur di Master STLE, sehingga taksiran belum dapat dihitung. Hubungi Admin.</p>}
+                            <p className="mt-2 text-xs text-slate-500">
+                                {usesHps
+                                    ? 'Rumus gadai elektronik: harga HPS (Master HPS) saat pengajuan × jumlah. Total taksiran = jumlah taksiran semua barang.'
+                                    : `Rumus emas: (karat / karat maksimal) × STLE × berat bersih. Karat maksimal tetap ${maxKarat} karat. Karatase dibatasi sesuai kategori (rentangnya tertera di kolom Karatase). Total taksiran = jumlah taksiran semua barang.`}
+                            </p>
+                            {!usesHps && !stle && <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">STLE perusahaan ini belum diatur di Master STLE, sehingga taksiran belum dapat dihitung. Hubungi Admin.</p>}
                             {errors.stle && <p className="form-error">{errors.stle}</p>}
                         </section>
 
@@ -499,15 +547,17 @@ export default function SubmissionForm(props) {
                                                         </span>
                                                     </label>
                                                 ))}
-                                                <label className="flex cursor-not-allowed items-start gap-3 rounded-lg px-3 py-2 opacity-60" title="Deviasi STLE ditunda sampai ada keputusan manajemen">
-                                                    <input type="checkbox" disabled className="mt-0.5 rounded border-slate-300" />
-                                                    <span>
-                                                        <span className="block text-sm font-medium text-slate-800">
-                                                            STLE <span className="badge ml-1 bg-slate-100 text-slate-600 ring-slate-300">Ditunda</span>
+                                                {!usesHps && (
+                                                    <label className="flex cursor-not-allowed items-start gap-3 rounded-lg px-3 py-2 opacity-60" title="Deviasi STLE ditunda sampai ada keputusan manajemen">
+                                                        <input type="checkbox" disabled className="mt-0.5 rounded border-slate-300" />
+                                                        <span>
+                                                            <span className="block text-sm font-medium text-slate-800">
+                                                                STLE <span className="badge ml-1 bg-slate-100 text-slate-600 ring-slate-300">Ditunda</span>
+                                                            </span>
+                                                            <span className="block text-xs text-slate-500">Menunggu keputusan manajemen</span>
                                                         </span>
-                                                        <span className="block text-xs text-slate-500">Menunggu keputusan manajemen</span>
-                                                    </span>
-                                                </label>
+                                                    </label>
+                                                )}
                                             </div>
                                         )}
                                     </div>
@@ -533,20 +583,6 @@ export default function SubmissionForm(props) {
                                             </label>
                                         ))}
                                     </div>
-                                </div>
-                                <div>
-                                    <label className="form-label" htmlFor="product_id">
-                                        Produk gadai {required}
-                                    </label>
-                                    <select id="product_id" className="form-input" value={data.product_id} onChange={(event) => set('product_id', event.target.value)} required>
-                                        <option value="">Pilih produk</option>
-                                        {products.map((product) => (
-                                            <option key={product.id} value={product.id}>
-                                                {product.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    {errors.product_id && <p className="form-error">{errors.product_id}</p>}
                                 </div>
                                 <div>
                                     <label className="form-label" htmlFor="disbursement">
@@ -780,8 +816,8 @@ export default function SubmissionForm(props) {
                                                 <dd className="font-semibold">{formatRupiah(evaluation.normals.loan_limit)}</dd>
                                             </div>
                                             <div>
-                                                <dt className="text-slate-500">STLE normal</dt>
-                                                <dd className="font-semibold">{formatRupiah(evaluation.normals.stle)}</dd>
+                                                <dt className="text-slate-500">{usesHps ? 'Dasar taksiran' : 'STLE normal'}</dt>
+                                                <dd className="font-semibold">{usesHps ? 'HPS (Master HPS)' : formatRupiah(evaluation.normals.stle)}</dd>
                                             </div>
                                             <div>
                                                 <dt className="text-slate-500">Default LTV</dt>

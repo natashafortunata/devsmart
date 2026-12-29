@@ -24,6 +24,7 @@ class ProductController extends Controller
                 'id' => $product->id,
                 'code' => $product->code,
                 'name' => $product->name,
+                'usesHps' => (bool) $product->uses_hps,
                 'isActive' => (bool) $product->is_active,
                 'loanCount' => $product->loan_limits_count,
                 'loanUrl' => route('master.deviation.index', 'pinjaman').'#grup-'.$product->id,
@@ -64,7 +65,7 @@ class ProductController extends Controller
     }
 
     /**
-     * @return array{code: string, name: string}
+     * @return array{code: string, name: string, uses_hps: bool}
      */
     private function validated(Request $request, ?Product $product = null): array
     {
@@ -73,6 +74,6 @@ class ProductController extends Controller
         return $request->validate([
             'code' => ['required', 'alpha_num:ascii', 'max:20', Rule::unique('products')->ignore($product)],
             'name' => ['required', 'string', 'max:255'],
-        ], [], ['code' => 'kode produk', 'name' => 'nama produk']);
+        ], [], ['code' => 'kode produk', 'name' => 'nama produk']) + ['uses_hps' => $request->boolean('uses_hps')];
     }
 }

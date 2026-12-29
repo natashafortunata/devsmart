@@ -106,7 +106,7 @@ class SubmissionController extends Controller
         $collaterals = Arr::pull($data, 'collaterals');
         $activeLoans = Arr::pull($data, 'active_loans');
         $branch = Branch::with('company')->findOrFail($data['branch_id']);
-        $stle = $this->stleFor($branch->company);
+        $stle = $this->stleFor($branch->company, Product::findOrFail($data['product_id']));
 
         $submission = DB::transaction(function () use ($data, $collaterals, $activeLoans, $branch, $user, $stle): Submission {
             $submission = Submission::create($data + [
@@ -168,7 +168,7 @@ class SubmissionController extends Controller
             ['Pembiayaan yang diajukan', 'maks. '.rupiah($evaluation['normals']['loan_limit']), rupiah($submission->disbursement), null, $deviation('limit', 'Deviasi Limit Transaksi', 'Dalam limit Kepala Cabang')],
             ['Total taksiran', '-', rupiah($submission->appraisal), null, 'Dihitung dari barang jaminan'],
             ['Maksimal Pembiayaan', rupiah($defaultMaxFinancing), rupiah($submission->maxFinancing($defaultLtv)), null, 'Total taksiran × '.persen($submission->financingLtv($defaultLtv)).' ('.($submission->ltv_requested === null ? 'default LTV' : 'LTV yang diajukan').')'],
-            ['STLE', rupiah($evaluation['normals']['stle']), rupiah($submission->stle), null, 'Deviasi STLE ditunda'],
+            $submission->usesHps() ? null : ['STLE', rupiah($evaluation['normals']['stle']), rupiah($submission->stle), null, 'Deviasi STLE ditunda'],
             ['LTV', persen($submission->ltv_normal ?? $evaluation['normals']['ltv']), persen($submission->ltv_requested ?? $submission->ltv_normal ?? $evaluation['normals']['ltv']), $submission->ltv_requested === null ? '(default)' : null, $deviation('ltv', 'Deviasi LTV', 'Normal')],
             ['Rate sewa', persen($submission->rate_normal ?? $evaluation['normals']['rate']), persen($submission->rate_requested ?? $submission->rate_normal ?? $evaluation['normals']['rate']), $submission->rate_requested === null ? '(default)' : null, $deviation('rate', 'Deviasi Rate', 'Normal')],
             ['Biaya administrasi', rupiah($adminFeeNormal), rupiah($submission->admin_fee_requested ?? $adminFeeNormal), $adminFeeNote, $deviation('admin', 'Deviasi Biaya Administrasi', 'Normal')],
@@ -222,6 +222,7 @@ class SubmissionController extends Controller
                     'appraisal' => rupiah($item->appraisal),
                 ])->values()->all(),
                 'stle' => rupiah($submission->stle),
+                'appraisalBasis' => $submission->usesHps() ? 'HPS (Master HPS) saat pengajuan' : 'STLE '.rupiah($submission->stle).' (Master STLE)',
                 'appraisal' => rupiah($submission->appraisal),
                 'components' => $components,
                 'existingFacility' => $submission->isPerpanjangan() && $submission->existing_facility
@@ -371,7 +372,7 @@ class SubmissionController extends Controller
         $collaterals = Arr::pull($data, 'collaterals');
         $activeLoans = Arr::pull($data, 'active_loans');
         unset($data['branch_id']);
-        $stle = $this->stleFor($submission->company);
+        $stle = $this->stleFor($submission->company, Product::findOrFail($data['product_id']));
 
         DB::transaction(function () use ($submission, $data, $collaterals, $activeLoans, $stle): void {
             $submission->update($data);
@@ -546,11 +547,21 @@ class SubmissionController extends Controller
         $company = $submission?->company ?? Branch::with('company')->findOrFail($data['branch_id'])->company;
         $currentPriceIds = $submission?->collaterals()->whereNotNull('market_price_id')->pluck('market_price_id')->all() ?? [];
         $categories = CollateralCategory::whereIn('id', collect($data['collaterals'])->pluck('collateral_category_id'))->get()->keyBy('id');
+        $product = Product::find($data['product_id']);
         $collateralErrors = [];
         foreach ($data['collaterals'] as $index => $item) {
             $category = $categories->get((int) $item['collateral_category_id']);
             [$karatFrom, $karatTo] = $category?->karatRange() ?? [1, (int) config('smart.max_karat')];
             $data['collaterals'][$index]['max_karat'] = (int) config('smart.max_karat');
+
+            // Produk menentukan dasar taksiran: produk HPS (Gadai Elektronik) hanya untuk kategori HPS, produk emas hanya untuk kategori non-HPS.
+            if ($category !== null && $product !== null && $category->usesHps() !== (bool) $product->uses_hps) {
+                $collateralErrors["collaterals.{$index}.collateral_category_id"] = $product->uses_hps
+                    ? 'Produk '.$product->name.' memakai taksiran HPS: barang jaminan ke-'.($index + 1).' harus kategori Handphone atau Laptop (Master HPS).'
+                    : 'Barang jaminan ke-'.($index + 1).' ('.$category->name.') ditaksir dari HPS sehingga hanya dapat diajukan dengan produk gadai elektronik.';
+
+                continue;
+            }
 
             if ($category?->usesHps()) {
                 $price = MarketPrice::whereKey((int) $item['market_price_id'])->where('type', $category->hps_type)->forCompany($company)
@@ -697,7 +708,7 @@ class SubmissionController extends Controller
             'branches' => $branches->map(fn (Branch $branch) => ['id' => (string) $branch->id, 'name' => $branch->name])->all(),
             'showBranch' => $branches->count() > 1 || ! $user->role->isBranchUser(),
             'products' => Product::where('is_active', true)->orWhere('id', $submission->product_id)->orderBy('code')->get()
-                ->map(fn (Product $product) => ['id' => (string) $product->id, 'name' => $product->name])->all(),
+                ->map(fn (Product $product) => ['id' => (string) $product->id, 'name' => $product->name, 'usesHps' => (bool) $product->uses_hps])->all(),
             'categories' => CollateralCategory::where('is_active', true)->orWhereIn('id', $currentCategoryIds)->orderBy('sort_order')->orderBy('id')->get()
                 ->map(fn (CollateralCategory $category) => ['id' => (string) $category->id, 'name' => $category->name, 'isPreciousMetal' => (bool) $category->is_precious_metal, 'karatRange' => $category->karatRange(), 'hpsType' => $category->hps_type?->value])->all(),
             'hpsPrices' => $this->hpsPrices($branches, $submission),
@@ -750,11 +761,16 @@ class SubmissionController extends Controller
 
     /**
      * STLE yang dipakai menghitung taksiran: STLE normal perusahaan dari Master STLE.
+     * Produk bertanda HPS (Gadai Elektronik) tidak memakai STLE: taksirannya dari harga HPS, sehingga STLE dikosongkan.
      *
      * @throws ValidationException
      */
-    private function stleFor(Company $company): float
+    private function stleFor(Company $company, Product $product): ?float
     {
+        if ($product->uses_hps) {
+            return null;
+        }
+
         return $company->currentStle() ?? throw ValidationException::withMessages([
             'stle' => 'STLE '.$company->code.' belum diatur di Master STLE, sehingga taksiran tidak dapat dihitung. Hubungi Admin.',
         ]);
@@ -767,7 +783,7 @@ class SubmissionController extends Controller
      *
      * @param  array<int, array{collateral_category_id: int|string, market_price_id?: int|null, unit_price?: float|null, description: string, quantity: int|string, unit: string, karat: int|string|null, max_karat?: int|string|null, gross_weight: int|float|string|null, net_weight: int|float|string|null}>  $items
      */
-    private function syncCollaterals(Submission $submission, array $items, float $stle): void
+    private function syncCollaterals(Submission $submission, array $items, ?float $stle): void
     {
         $submission->collaterals()->delete();
         $total = 0.0;

@@ -94,12 +94,12 @@
     @foreach ($submission->collaterals as $item)
         <tr><td>{{ $loop->iteration }}</td><td>{{ $item->description }}@if ($item->unit_price !== null)<br><small>HPS {{ rupiah($item->unit_price) }} per unit</small>@endif</td><td>{{ $item->quantityLabel() }}</td><td>{{ $item->category->name }}</td><td>{{ $item->karatLabel() }}</td><td>{{ $item->weightLabel() }}</td><td style="text-align:right">{{ rupiah($item->appraisal, false) }}</td></tr>
     @endforeach
-    <tr><td colspan="6" style="text-align:right"><strong>Total taksiran</strong> (karat / karat maks. × STLE {{ rupiah($submission->stle, false) }} × berat bersih@if ($submission->collaterals->contains(fn ($item) => $item->unit_price !== null)); barang HPS: harga HPS × jumlah@endif)</td><td style="text-align:right"><strong>{{ rupiah($submission->appraisal, false) }}</strong></td></tr>
+    <tr><td colspan="6" style="text-align:right"><strong>Total taksiran</strong> ({{ $submission->usesHps() ? 'harga HPS saat pengajuan × jumlah' : 'karat / karat maks. × STLE '.rupiah($submission->stle, false).' × berat bersih' }})</td><td style="text-align:right"><strong>{{ rupiah($submission->appraisal, false) }}</strong></td></tr>
 </table>
 <table class="grid" style="margin-top:6px">
     <tr><th style="width:30%">Komponen</th><th>Default</th><th>Diajukan</th><th>Keterangan</th></tr>
     <tr><td>Pembiayaan yang diajukan</td><td>maks. {{ rupiah($submission->loan_limit_normal, false) }}</td><td>{{ rupiah($submission->disbursement, false) }}</td><td>{{ in_array('limit', $submission->deviation_types ?? []) ? 'Deviasi Limit Transaksi' : 'Dalam limit Kepala Cabang' }}</td></tr>
-    <tr><td>Total taksiran (STLE {{ rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Dihitung dari barang jaminan</td></tr>
+    <tr><td>Total taksiran ({{ $submission->usesHps() ? 'HPS' : 'STLE '.rupiah($submission->stle, false) }})</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>{{ rupiah($submission->appraisal, false) }}</td><td>Dihitung dari barang jaminan</td></tr>
     @php $defaultMaxFinancing = $submission->appraisal !== null && $submission->ltv_normal !== null ? round((float) $submission->appraisal * (float) $submission->ltv_normal / 100, 2) : null; @endphp
     <tr><td>Maksimal Pembiayaan</td><td>{{ rupiah($defaultMaxFinancing, false) }}</td><td>{{ rupiah($submission->maxFinancing(), false) }}</td><td>Total taksiran × {{ persen($submission->financingLtv()) }} ({{ $submission->ltv_requested === null ? 'default LTV' : 'LTV yang diajukan' }})</td></tr>
     <tr><td>LTV</td><td>{{ persen($submission->ltv_normal) }}</td><td>{{ persen($submission->ltv_requested ?? $submission->ltv_normal) }}</td><td>{{ in_array('ltv', $submission->deviation_types ?? []) ? 'Deviasi LTV' : 'Normal' }}</td></tr>

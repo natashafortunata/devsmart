@@ -153,6 +153,14 @@ class Submission extends Model
     }
 
     /**
+     * Pengajuan gadai elektronik: seluruh barang jaminannya ditaksir dari HPS (harga HPS × jumlah), bukan dari STLE.
+     */
+    public function usesHps(): bool
+    {
+        return $this->collaterals->isNotEmpty() && $this->collaterals->every(fn (SubmissionCollateral $item) => $item->unit_price !== null);
+    }
+
+    /**
      * Maksimal Pembiayaan = total taksiran × LTV (LTV yang diajukan, atau default LTV bila tidak mengajukan Deviasi LTV).
      */
     public function maxFinancing(?float $defaultLtv = null): ?float

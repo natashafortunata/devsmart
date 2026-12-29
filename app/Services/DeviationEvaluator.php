@@ -9,6 +9,7 @@ use App\Models\ApprovalPosition;
 use App\Models\Company;
 use App\Models\LoanLimit;
 use App\Models\LtvLimit;
+use App\Models\Product;
 use App\Models\RateLimit;
 use Illuminate\Support\Collection;
 
@@ -44,6 +45,11 @@ class DeviationEvaluator
         $deviations = [];
         $errors = [];
         $normals = ['loan_limit' => null, 'ltv' => null, 'rate' => null, 'stle' => $company->currentStle(), 'admin_fee' => null, 'one_obligor_limit' => (float) config('smart.one_obligor_limit')];
+
+        // Produk HPS (Gadai Elektronik) menaksir dari Master HPS sehingga tidak memakai STLE.
+        if ($productId && Product::whereKey($productId)->value('uses_hps')) {
+            $normals['stle'] = null;
+        }
 
         if ($productId) {
             $loanRows = LoanLimit::where('company_id', $company->id)->where('product_id', $productId)->get();

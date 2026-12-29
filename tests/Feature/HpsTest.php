@@ -157,8 +157,8 @@ class HpsTest extends TestCase
             'collaterals' => $collaterals,
             'customer_name' => 'NASABAH HP',
             'disbursement' => 3_000_000,
-            'deviation_types' => ['ltv'],
-            'ltv_requested' => 95,
+            'deviation_types' => ['rate'],
+            'rate_requested' => 7.8,
             'reasons' => ['Nasabah lama.'],
         ];
         $phone = fn (int|string|null $priceId) => ['collateral_category_id' => $handphone->id, 'market_price_id' => $priceId, 'quantity' => 2, 'unit' => 'unit'];
@@ -170,9 +170,15 @@ class HpsTest extends TestCase
             ->assertSessionHasErrors(['collaterals.0.market_price_id' => 'Harga HPS barang jaminan ke-1 tidak tersedia atau sudah tidak berlaku. Pilih ulang dari HPS Handphone terbaru.']);
         $this->assertSame(0, Submission::where('customer_name', 'NASABAH HP')->count());
 
-        // Uraian, karatase, dan berat tidak diisi untuk HP; taksiran = harga HPS x jumlah, ditambah barang emas.
+        // Produk menentukan dasar taksiran (seperti STLE): gadai elektronik hanya untuk barang HPS, produk emas hanya untuk barang emas.
         $gold = ['collateral_category_id' => CollateralCategory::where('sort_order', 5)->value('id'), 'description' => 'Gelang', 'quantity' => 1, 'unit' => 'pcs', 'karat' => 24, 'gross_weight' => 2, 'net_weight' => 2];
-        $this->actingAs($kacab)->post(route('submissions.store'), $payload([$phone($allCompanies->id), $gold]))->assertSessionHasNoErrors();
+        $this->actingAs($kacab)->post(route('submissions.store'), $payload([$phone($allCompanies->id), $gold]))
+            ->assertSessionHasErrors(['collaterals.1.collateral_category_id' => 'Produk Gadai Elektronik memakai taksiran HPS: barang jaminan ke-2 harus kategori Handphone atau Laptop (Master HPS).']);
+        $this->actingAs($kacab)->post(route('submissions.store'), ['product_id' => Product::where('code', 'REG')->value('id')] + $payload([$phone($allCompanies->id)]))
+            ->assertSessionHasErrors(['collaterals.0.collateral_category_id' => 'Barang jaminan ke-1 (Handphone) ditaksir dari HPS sehingga hanya dapat diajukan dengan produk gadai elektronik.']);
+
+        // Uraian, karatase, dan berat tidak diisi untuk HP; taksiran = harga HPS x jumlah, tanpa STLE.
+        $this->actingAs($kacab)->post(route('submissions.store'), $payload([$phone($allCompanies->id), $phone($ownCompany->id)]))->assertSessionHasNoErrors();
 
         $submission = Submission::where('customer_name', 'NASABAH HP')->with('collaterals')->sole();
         $item = $submission->collaterals->firstWhere('market_price_id', $allCompanies->id);
@@ -182,20 +188,47 @@ class HpsTest extends TestCase
         $this->assertNull($item->karat);
         $this->assertNull($item->net_weight);
         $this->assertSame('-', $item->weightLabel());
-        $this->assertEqualsWithDelta(7_000_000 + 2 * (float) $submission->stle, (float) $submission->appraisal, 0.01);
+        $this->assertSame('9000000.00', $submission->appraisal);
+        $this->assertNull($submission->stle);
+        $this->assertTrue($submission->usesHps());
 
         $this->actingAs($kacab)->get(route('submissions.show', $submission))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('submission.collaterals.0.hpsPrice', 'Rp 3.500.000')->where('submission.collaterals.1.hpsPrice', null));
+            ->assertInertia(fn (Assert $page) => $page->where('submission.collaterals.0.hpsPrice', 'Rp 3.500.000')
+                ->where('submission.appraisalBasis', 'HPS (Master HPS) saat pengajuan')
+                ->where('submission.components', fn ($components) => ! collect($components)->contains('label', 'STLE')));
+        $this->actingAs($kacab)->postJson(route('submissions.evaluate'), ['product_id' => $submission->product_id, 'collateral_category_ids' => [$handphone->id]])
+            ->assertOk()->assertJsonPath('normals.stle', null);
 
         // HPS diperbarui: pengajuan yang sudah memakai harga lama tetap dapat diubah dengan harga saat pengajuan.
+        $retired = MarketPrice::factory()->for($upload, 'upload')->create(['price' => 500_000]);
         $upload->update(['is_active' => false]);
         MarketPrice::query()->update(['is_active' => false]);
         $this->actingAs($kacab)->get(route('submissions.edit', $submission))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('initial.collaterals.0.market_price_id', (string) $allCompanies->id)->has('hpsPrices', 1));
-        $this->actingAs($kacab)->put(route('submissions.update', $submission), $payload([$phone($allCompanies->id), $gold]))->assertSessionHasNoErrors();
-        $this->assertSame('7000000.00', $submission->collaterals()->where('market_price_id', $allCompanies->id)->value('appraisal'));
-        $this->actingAs($kacab)->put(route('submissions.update', $submission), $payload([$phone($ownCompany->id)]))
+            ->assertInertia(fn (Assert $page) => $page->where('initial.collaterals.0.market_price_id', (string) $allCompanies->id)->has('hpsPrices', 2)
+                ->where('products', fn ($products) => collect($products)->firstWhere('id', (string) $submission->product_id)['usesHps'] === true));
+        $this->actingAs($kacab)->put(route('submissions.update', $submission), $payload([$phone($allCompanies->id)]))->assertSessionHasNoErrors();
+        $this->assertSame('7000000.00', $submission->fresh()->appraisal);
+        $this->actingAs($kacab)->put(route('submissions.update', $submission), $payload([$phone($retired->id)]))
             ->assertSessionHasErrors('collaterals.0.market_price_id');
+    }
+
+    public function test_product_sets_hps_or_stle_valuation(): void
+    {
+        $admin = $this->user('admin');
+
+        $this->assertTrue(Product::where('code', 'ELK')->value('uses_hps'));
+        $this->assertFalse(Product::where('code', 'REG')->value('uses_hps'));
+
+        $this->actingAs($admin)->post(route('master.products.store'), ['code' => 'gtb', 'name' => 'Gadai Tablet', 'uses_hps' => '1'])->assertSessionHasNoErrors();
+        $tablet = Product::where('code', 'GTB')->sole();
+        $this->assertTrue($tablet->uses_hps);
+
+        $this->actingAs($admin)->put(route('master.products.update', $tablet), ['code' => 'GTB', 'name' => 'Gadai Tablet', 'is_active' => '1'])->assertSessionHasNoErrors();
+        $this->assertFalse($tablet->fresh()->uses_hps);
+
+        $this->actingAs($admin)->get(route('master.products.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('products', fn ($products) => collect($products)->firstWhere('code', 'ELK')['usesHps'] === true
+                && collect($products)->firstWhere('code', 'REG')['usesHps'] === false));
     }
 
     public function test_category_can_be_marked_as_hps(): void

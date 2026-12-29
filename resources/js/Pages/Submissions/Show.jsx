@@ -101,7 +101,7 @@ function DetailTab({ submission, setTab }) {
                             ))}
                             <tr className="bg-slate-50">
                                 <td colSpan={6} className="text-right text-xs text-slate-500">
-                                    Total taksiran · STLE {submission.stle} (Master STLE)
+                                    Total taksiran · {submission.appraisalBasis}
                                 </td>
                                 <td className="text-right font-semibold text-slate-900">{submission.appraisal}</td>
                             </tr>

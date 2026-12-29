@@ -16,6 +16,13 @@ function ProductFields({ product }) {
                     <input id="product-name" name="name" defaultValue={product?.name ?? ''} className="form-input" placeholder="mis. Gadai Reguler" required />
                 </Field>
             </div>
+            <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="uses_hps" value="1" defaultChecked={product?.usesHps ?? false} className="mt-0.5 rounded border-slate-300" />
+                <span>
+                    Taksiran memakai HPS (gadai elektronik)
+                    <span className="block text-xs text-slate-500">Barang jaminan dipilih dari Master HPS (Handphone/Laptop) dan taksiran = harga HPS × jumlah. Tanpa centang, taksiran memakai STLE (karat dan berat emas).</span>
+                </span>
+            </label>
             {product && (
                 <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="is_active" value="1" defaultChecked={product.isActive} className="rounded border-slate-300" /> Aktif (dapat dipilih di formulir pengajuan)
@@ -51,11 +58,12 @@ export default function Products({ products, canEdit, storeUrl }) {
                 )}
             </div>
 
-            <TableCard head={['Kode', 'Nama produk', 'Master Pinjaman', 'Master Sewa', 'Pengajuan', 'Status', '']} empty="Belum ada produk gadai." rows={products.length}>
+            <TableCard head={['Kode', 'Nama produk', 'Taksiran', 'Master Pinjaman', 'Master Sewa', 'Pengajuan', 'Status', '']} empty="Belum ada produk gadai." rows={products.length}>
                 {products.map((product) => (
                     <tr key={product.id}>
                         <td className="font-mono text-xs">{product.code}</td>
                         <td className="font-medium">{product.name}</td>
+                        <td>{product.usesHps ? <span className="badge bg-sky-50 text-sky-700 ring-sky-200">HPS</span> : <span className="badge bg-gold-50 text-gold-600 ring-gold-100">STLE</span>}</td>
                         <td>
                             <LimitLink href={product.loanUrl} count={product.loanCount} />
                         </td>

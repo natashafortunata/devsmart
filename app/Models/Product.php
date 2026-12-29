@@ -9,8 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Master Produk Gadai. Batas pinjaman dan rate per produk diatur di Master Pinjaman dan Master Sewa.
+ * Produk bertanda uses_hps (Gadai Elektronik) menaksir barang jaminan dari Master HPS, bukan dari STLE.
  */
-#[Fillable(['code', 'name', 'is_active'])]
+#[Fillable(['code', 'name', 'uses_hps', 'is_active'])]
 class Product extends Model
 {
     use RecordsAudit;
@@ -21,6 +22,7 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'uses_hps' => 'boolean',
             'is_active' => 'boolean',
         ];
     }

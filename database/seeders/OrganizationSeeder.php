@@ -20,7 +20,7 @@ class OrganizationSeeder extends Seeder
             ['code' => 'REG', 'name' => 'Gadai Reguler'],
             ['code' => 'OPB', 'name' => 'Gadai Opsi Bulanan'],
             ['code' => 'OPH', 'name' => 'Gadai Opsi Hartadinata'],
-            ['code' => 'ELK', 'name' => 'Gadai Elektronik'],
+            ['code' => 'ELK', 'name' => 'Gadai Elektronik', 'uses_hps' => true],
         ] as $product) {
             Product::create($product);
         }
