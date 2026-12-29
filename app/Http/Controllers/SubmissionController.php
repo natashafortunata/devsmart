@@ -475,8 +475,8 @@ class SubmissionController extends Controller
                 "collaterals.{$index}.description" => ['required', 'string', 'max:500'],
                 "collaterals.{$index}.karat" => ['required', 'integer', 'min:1', 'max:'.config('smart.max_karat')],
                 "collaterals.{$index}.max_karat" => ['nullable', 'integer', 'min:1', 'max:99'],
-                "collaterals.{$index}.gross_weight" => ['required', 'numeric', 'min:0.01', 'max:99999'],
-                "collaterals.{$index}.net_weight" => ['required', 'numeric', 'min:0.01', 'max:99999', "lte:collaterals.{$index}.gross_weight"],
+                "collaterals.{$index}.gross_weight" => ['required', 'numeric', 'min:0.01', 'max:99999', "gte:collaterals.{$index}.net_weight"],
+                "collaterals.{$index}.net_weight" => ['required', 'numeric', 'min:0.01', 'max:99999'],
             ];
         }
 
@@ -514,6 +514,7 @@ class SubmissionController extends Controller
         ], [
             'collaterals.required' => 'Isi minimal satu barang jaminan.',
             'collaterals.*.market_price_id.required' => 'Pilih barang dari Master HPS (merk, type, dan spesifikasi).',
+            'collaterals.*.gross_weight.gte' => 'Berat kotor barang jaminan ke-:position tidak boleh lebih kecil dari berat bersih.',
             'deviation_types.required' => 'Pilih minimal satu jenis deviasi yang diajukan.',
             'ltv_requested.required' => 'LTV yang diminta wajib diisi karena Deviasi LTV dicentang.',
             'rate_requested.required' => 'Rate sewa yang diminta wajib diisi karena Deviasi Sewa (Rate) dicentang.',

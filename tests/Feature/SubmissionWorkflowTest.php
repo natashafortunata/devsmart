@@ -405,6 +405,32 @@ class SubmissionWorkflowTest extends TestCase
         $this->assertSame([24], $saved->pluck('max_karat')->map(fn ($value) => (int) $value)->unique()->values()->all());
     }
 
+    public function test_gross_weight_cannot_be_less_than_net_weight(): void
+    {
+        $kacab = $this->user('kacab.jnp');
+        $item = fn (float $gross, float $net) => ['collateral_category_id' => CollateralCategory::where('sort_order', 5)->value('id'), 'karat' => 21, 'quantity' => 1, 'unit' => 'pcs', 'gross_weight' => $gross, 'net_weight' => $net, 'description' => 'Gelang'];
+        $payload = fn (array $collaterals) => [
+            'transaction_type' => 'perpanjangan',
+            'product_id' => Product::where('code', 'REG')->value('id'),
+            'collaterals' => $collaterals,
+            'customer_name' => 'NASABAH BERAT',
+            'disbursement' => 5_000_000,
+            'deviation_types' => ['ltv'],
+            'ltv_requested' => 95,
+            'reasons' => ['Nasabah lama.'],
+        ];
+
+        $this->actingAs($kacab)->from(route('submissions.create'))->post(route('submissions.store'), $payload([$item(8.51, 8.21), $item(8.20, 8.21)]))
+            ->assertRedirect(route('submissions.create'))
+            ->assertSessionHasErrors(['collaterals.1.gross_weight' => 'Berat kotor barang jaminan ke-2 tidak boleh lebih kecil dari berat bersih.'])
+            ->assertSessionDoesntHaveErrors(['collaterals.0.gross_weight', 'collaterals.1.net_weight']);
+        $this->assertSame(0, Submission::where('customer_name', 'NASABAH BERAT')->count());
+
+        // Berat kotor sama dengan berat bersih diterima.
+        $this->actingAs($kacab)->post(route('submissions.store'), $payload([$item(8.21, 8.21)]))->assertSessionHasNoErrors();
+        $this->assertSame(1, Submission::where('customer_name', 'NASABAH BERAT')->count());
+    }
+
     public function test_draft_cannot_be_saved_without_a_reason(): void
     {
         $kacab = $this->user('kacab.jnp');
@@ -1003,7 +1029,7 @@ class SubmissionWorkflowTest extends TestCase
         $update(['net_weight' => 5])->assertSessionHasErrors('collaterals.0.karat');
         $update(['karat' => 24])->assertSessionHasErrors('collaterals.0.net_weight');
         $update(['karat' => 25, 'net_weight' => 5])->assertSessionHasErrors('collaterals.0.karat');
-        $update(['karat' => 24, 'net_weight' => 7])->assertSessionHasErrors('collaterals.0.net_weight');
+        $update(['karat' => 24, 'net_weight' => 7])->assertSessionHasErrors(['collaterals.0.gross_weight' => 'Berat kotor barang jaminan ke-1 tidak boleh lebih kecil dari berat bersih.']);
         $update(['karat' => 24, 'net_weight' => 5, 'unit' => '', 'quantity' => 0])->assertSessionHasErrors(['collaterals.0.unit', 'collaterals.0.quantity']);
         $this->assertCount(2, $submission->fresh()->collaterals);
     }

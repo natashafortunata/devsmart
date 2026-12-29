@@ -230,6 +230,12 @@ export default function SubmissionForm(props) {
         return () => document.removeEventListener('mousedown', onClick);
     }, [deviationOpen]);
 
+    // Berat kotor tidak boleh lebih kecil dari berat bersih: browser menahan simpan draf dan menandai isian berat kotor.
+    const grossBelowNet = (item) => item.gross_weight !== '' && item.net_weight !== '' && Number(item.gross_weight) < Number(item.net_weight);
+    useEffect(() => {
+        collaterals.forEach((item, index) => formRef.current?.querySelector(`#collateral_gross_${index}`)?.setCustomValidity(grossBelowNet(item) ? 'Berat kotor tidak boleh lebih kecil dari berat bersih.' : ''));
+    }, [collaterals]);
+
     const focusLast = (selector) => setTimeout(() => [...(formRef.current?.querySelectorAll(selector) ?? [])].pop()?.focus(), 0);
 
     const updateCollateral = (index, key, value) =>
@@ -464,16 +470,16 @@ export default function SubmissionForm(props) {
                                                         <label className="form-label" htmlFor={`collateral_gross_${index}`}>
                                                             Berat kotor (gr) {required}
                                                         </label>
-                                                        <input type="number" min="0.01" step="0.01" id={`collateral_gross_${index}`} value={item.gross_weight} onChange={(event) => updateCollateral(index, 'gross_weight', event.target.value)} placeholder="mis. 8,51" className="form-input" required />
+                                                        <input type="number" min="0.01" step="0.01" id={`collateral_gross_${index}`} value={item.gross_weight} onChange={(event) => updateCollateral(index, 'gross_weight', event.target.value)} placeholder="mis. 8,51" className={cx('form-input', grossBelowNet(item) && 'border-rose-400 ring-2 ring-rose-100')} aria-invalid={grossBelowNet(item)} required />
                                                     </div>
                                                     <div className="sm:col-span-2">
                                                         <label className="form-label" htmlFor={`collateral_weight_${index}`}>
                                                             Berat bersih (gr) {required}
                                                         </label>
-                                                        <input type="number" min="0.01" step="0.01" max={item.gross_weight || undefined} id={`collateral_weight_${index}`} value={item.net_weight} onChange={(event) => updateCollateral(index, 'net_weight', event.target.value)} placeholder="mis. 8,21" className="form-input" required />
+                                                        <input type="number" min="0.01" step="0.01" id={`collateral_weight_${index}`} value={item.net_weight} onChange={(event) => updateCollateral(index, 'net_weight', event.target.value)} placeholder="mis. 8,21" className="form-input" required />
                                                     </div>
                                                     {isPreciousMetal(item) && <p className="text-xs text-slate-500 sm:col-span-12">Kategori logam mulia (LM): karatase tetap {preciousMetalKarat} karat dan tidak perlu diisi.</p>}
-                                                    {item.gross_weight !== '' && Number(item.net_weight) > Number(item.gross_weight) && <p className="form-error sm:col-span-12">Berat bersih tidak boleh lebih besar dari berat kotor.</p>}
+                                                    {grossBelowNet(item) && <p className="form-error sm:col-span-12">Berat kotor tidak boleh lebih kecil dari berat bersih.</p>}
                                                 </>
                                             )}
                                             <div className="sm:col-span-12">
